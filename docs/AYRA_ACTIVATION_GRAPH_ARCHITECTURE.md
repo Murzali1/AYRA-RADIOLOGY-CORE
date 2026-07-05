@@ -237,12 +237,16 @@ reticulation → subpleural (weight 1.0)
 
 ### Convergence
 
-Propagation halts when:
+Activation reaches stable equilibrium when:
 - All active nodes have been processed
 - No node activation changes by more than ε (typically 0.01) in a round
 - Reaching iteration limit (safety)
 
+The equilibrium persists until new clinical information arrives (new imaging, new answer to a question).
+
 Result: **activation landscape** representing current state of clinical hypothesis space.
+
+**Key:** Equilibrium is not finality. New information will reshape the landscape.
 
 ---
 
@@ -313,48 +317,123 @@ Questions emerge as the natural consequence of "what information would most chan
 
 ---
 
-## 6. Diagnostic Emergence
+## 6. Clinical Activation Landscape
 
-### No Diagnosis Algorithm
+### Diagnosis Does NOT Equal Highest Activation
 
-No special code decides diagnosis.
+**Critical Principle:**
 
-### Pure Activation
+Diagnosis is NOT the node with the highest activation value.
 
-Diagnosis emerges from the **highest-activation diagnostic direction nodes**.
+A diagnostic direction is a **region within the clinical activation landscape**, not a point.
 
-Example end-state activation landscape:
+AYRA does not search for a diagnosis.
+
+AYRA identifies activated diagnostic regions and reduces uncertainty by asking for the highest-value missing evidence.
+
+### Multiple Simultaneous Activations
+
+Example equilibrium state:
 ```
-uip_fibrotic_disease:     0.92
-nsip:                     0.45
-organizing_pneumonia:     0.22
-infection_acute:          0.15
-hypersensitivity_pneumonitis: 0.08
-tuberculosis_active:      0.02
-```
-
-**Interpretation:** System most strongly supports UIP.
-
-### Uncertainty is Native
-
-If top two diagnoses both have activation ≈ 0.6, that's **epistemic truth**, not a bug.
-
-Continue asking questions that might resolve ambiguity.
-
-### Confidence Emerges from Activation
-
-```
-confidence = 
-  (top_diagnosis.activation - second_best.activation)
-  / (top_diagnosis.activation + second_best.activation)
+uip_fibrotic_disease:     0.92 ← high activation
+nsip:                     0.45 ← competing hypothesis
+organizing_pneumonia:     0.22 ← possible but less likely
+infection_acute:          0.15 ← low activation
+hypersensitivity_pneumonitis: 0.08 ← very low
+tuberculosis_active:      0.02 ← minimal
 ```
 
-High activation gap → high confidence
-Low activation gap → high uncertainty
+**What this means:**
+- UIP has strongest support from evidence
+- NSIP remains plausible (0.45 is significant, not negligible)
+- OP is a minor consideration
+- Other diagnoses are low but not zero
+
+**This is NOT:**
+- "UIP is the diagnosis"
+- "System chose UIP"
+- "UIP has won"
+
+**This IS:**
+- "UIP is the most strongly activated hypothesis given current evidence"
+- "NSIP remains a real uncertainty"
+- "Next question should discriminate UIP vs NSIP"
+
+### Uncertainty is Preserved, Not Hidden
+
+If top two diagnoses both activate ≈ 0.6:
+```
+hypothesis_A:  0.58
+hypothesis_B:  0.55
+hypothesis_C:  0.42
+```
+
+This is **clinical truth**, not a system failure.
+
+The system preserves genuine uncertainty.
+
+The next question is selected to reshape this landscape, preferentially activating or suppressing one region.
+
+### Confidence from Landscape Shape
+
+```
+confidence_in_top = 
+  (top.activation - second.activation)
+  / (top.activation + second.activation)
+
+High gap (0.5+)   → clear regional predominance
+Medium gap (0.2-0.5) → competing regions
+Low gap (<0.1)    → multiple equiprobable hypotheses
+```
+
+Example:
+- If UIP=0.92 and NSIP=0.45: gap=0.34 → moderate confidence, ask discriminator
+- If UIP=0.60 and NSIP=0.58: gap=0.02 → high uncertainty, need substantial evidence
+
+Confidence is about landscape topology, not absolute values.
+
+### Why Competing Activation Matters
+
+Multiple simultaneously active diagnostic regions mean:
+- Evidence supports multiple hypotheses
+- Absence of evidence against a hypothesis is not evidence against it
+- Next question must be chosen to maximally reshape the landscape
+- Clinical reasoning continues until uncertainty is acceptable (not eliminated)
 
 ---
 
-## 7. Safety Emergence
+## 7. Core Principle: Uncertainty Reduction, Not Diagnosis Selection
+
+### AYRA Never Searches for a Diagnosis
+
+AYRA does not have a goal to "find the diagnosis."
+
+AYRA has a single goal: **reduce uncertainty within the clinical activation space**.
+
+### Mechanism
+
+1. **Initial State:** Activation landscape shows multiple plausible regions
+2. **Uncertainty Metric:** Calculate entropy of diagnostic region activations
+3. **Next Question:** Select missing evidence node that maximally reduces entropy
+4. **New State:** Add evidence, recompute activations, observe landscape reshaping
+5. **Repeat:** Until uncertainty is acceptable for clinical decision
+
+### Why This Matters
+
+- AYRA is not trying to prove a diagnosis
+- AYRA is trying to narrow the activation space
+- Multiple diagnoses remaining active is normal and preserved
+- The system is doing its job when uncertainty is reduced, not when one hypothesis wins
+
+### Clinical Implication
+
+A clinician might stop AYRA's questioning at any point and say: "Given the activation landscape, I'm comfortable with the clinical decision even though uncertainty remains."
+
+AYRA respects this. Uncertainty is data, not failure.
+
+---
+
+## 8. Safety Emergence
 
 ### Safety as Nodes
 
@@ -391,7 +470,7 @@ If dataset violates safety constraints, graph activation reflects this as anomal
 
 ---
 
-## 8. Graph Evolution
+## 9. Graph Evolution
 
 ### Adding Knowledge
 
@@ -429,7 +508,7 @@ This is empiricism, not specification.
 
 ---
 
-## 9. Scaling to Millions of Nodes
+## 10. Scaling to Millions of Nodes
 
 ### No Scaling Problem
 
@@ -461,7 +540,7 @@ Scales to clinical decision-making ecosystem.
 
 ---
 
-## 10. Future
+## 11. Future
 
 ### Immediate Extensions
 

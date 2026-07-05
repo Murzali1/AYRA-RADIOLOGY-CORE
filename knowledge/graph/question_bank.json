@@ -1,7 +1,7 @@
 {
   "metadata": {
     "version": "1.0",
-    "total_questions": 9,
+    "total_questions": 12,
     "language": "Russian",
     "pattern": "ground_glass"
   },
@@ -203,6 +203,75 @@
       "clinical_weight": 0.50,
       "diagnostic_value": "Can support infection diagnosis, lower priority",
       "rationale": "Pleural effusion supports infection but lower discriminative value"
+    },
+    {
+      "id": "q_cavitation",
+      "question_ru": "Есть ли полости распада (каверны)?",
+      "question_en": "Are there cavitations?",
+      "target_characteristic": "cavitation",
+      "options": [
+        {
+          "value": "cavitation",
+          "label_ru": "Да, полость распада",
+          "label_en": "Yes, cavitation present"
+        },
+        {
+          "value": "no_cavitation",
+          "label_ru": "Нет, полостей нет",
+          "label_en": "No, no cavitation"
+        }
+      ],
+      "asking_order_priority": 4,
+      "clinical_weight": 0.95,
+      "diagnostic_value": "Cavitation at upper lobe with tree-in-bud is hallmark of tuberculosis",
+      "rationale": "Полость распада при tree-in-bud и верхнедолевой локализации - спецификум активного туберкулёза",
+      "clinical_note": "Кавитация имеет высокую специфичность для туберкулёза"
+    },
+    {
+      "id": "q_lymphadenopathy",
+      "question_ru": "Есть ли внутригрудная лимфаденопатия?",
+      "question_en": "Is there mediastinal lymphadenopathy?",
+      "target_characteristic": "lymphadenopathy",
+      "options": [
+        {
+          "value": "lymphadenopathy",
+          "label_ru": "Да, лимфаденопатия",
+          "label_en": "Yes, lymphadenopathy present"
+        },
+        {
+          "value": "no_lymphadenopathy",
+          "label_ru": "Нет, лимфаденопатии нет",
+          "label_en": "No, no lymphadenopathy"
+        }
+      ],
+      "asking_order_priority": 4,
+      "clinical_weight": 0.75,
+      "diagnostic_value": "Lymphadenopathy supports infectious diagnosis, especially TB",
+      "rationale": "Лимфаденопатия помогает поддержать диагноз инфекционно-гранулематозного процесса",
+      "clinical_note": "Внутригрудная лимфаденопатия часто сопровождает туберкулёз"
+    },
+    {
+      "id": "q_upper_lobe",
+      "question_ru": "Есть ли верхнедолевая локализация процесса?",
+      "question_en": "Are changes in upper lobes?",
+      "target_characteristic": "upper_lobe_distribution",
+      "options": [
+        {
+          "value": "upper_lobe_distribution",
+          "label_ru": "Да, верхнедолевая локализация",
+          "label_en": "Yes, upper lobe distribution"
+        },
+        {
+          "value": "no_upper_lobe_distribution",
+          "label_ru": "Нет, поражение в других отделах",
+          "label_en": "No, other location"
+        }
+      ],
+      "asking_order_priority": 4,
+      "clinical_weight": 0.85,
+      "diagnostic_value": "Upper lobe distribution with tree-in-bud indicates tuberculosis",
+      "rationale": "Верхнедолевая локализация при tree-in-bud - важный маркер туберкулёза",
+      "clinical_note": "Верхние доли предпочтительно поражаются при туберкулёзе благодаря особенностям оксигенации"
     }
   ]
 }

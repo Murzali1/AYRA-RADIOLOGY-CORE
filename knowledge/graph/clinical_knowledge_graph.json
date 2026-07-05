@@ -377,9 +377,9 @@
       {
         "id": "cavitation",
         "type": "characteristic",
-        "label_ru": "полость деструкции",
+        "label_ru": "полость распада (каверна)",
         "label_en": "cavitation",
-        "description_ru": "Наличие полости деструкции в паренхиме легкого",
+        "description_ru": "Наличие полости деструкции в паренхиме легкого - спецификум туберкулёза",
         "category": "observation",
         "organ": "lung",
         "system": "respiratory",
@@ -416,7 +416,7 @@
         "type": "characteristic",
         "label_ru": "внутригрудная лимфаденопатия",
         "label_en": "lymphadenopathy",
-        "description_ru": "Увеличение внутригрудных лимфатических узлов",
+        "description_ru": "Увеличение внутригрудных лимфатических узлов - характерно для туберкулёза",
         "category": "observation",
         "organ": "lung",
         "system": "respiratory",
@@ -453,7 +453,7 @@
         "type": "characteristic",
         "label_ru": "верхнедолевая локализация",
         "label_en": "upper lobe distribution",
-        "description_ru": "Предпочтительная локализация изменений в верхних долях",
+        "description_ru": "Предпочтительная локализация изменений в верхних долях - типично для туберкулёза",
         "category": "observation",
         "organ": "lung",
         "system": "respiratory",
@@ -986,23 +986,26 @@
       {
         "id": "q_cavitation",
         "type": "question",
-        "question_ru": "Видны ли полости деструкции?",
+        "question_ru": "Есть ли полости распада (каверны)?",
         "question_en": "Are there cavitations?",
-        "clinical_weight": 0.9
+        "clinical_weight": 0.9,
+        "clinical_note": "Кавитация при tree-in-bud и верхнедолевом поражении - спецификум активного туберкулёза"
       },
       {
         "id": "q_lymphadenopathy",
         "type": "question",
-        "question_ru": "Видна ли внутригрудная лимфаденопатия?",
+        "question_ru": "Есть ли внутригрудная лимфаденопатия?",
         "question_en": "Is there mediastinal lymphadenopathy?",
-        "clinical_weight": 0.7
+        "clinical_weight": 0.7,
+        "clinical_note": "Лимфаденопатия помогает поддержать диагноз инфекционно-гранулематозного процесса (туберкулёз)"
       },
       {
         "id": "q_upper_lobe",
         "type": "question",
-        "question_ru": "Изменения локализованы в верхних долях?",
+        "question_ru": "Есть ли верхнедолевая локализация процесса?",
         "question_en": "Are changes in upper lobes?",
-        "clinical_weight": 0.8
+        "clinical_weight": 0.8,
+        "clinical_note": "Верхнедолевая локализация при tree-in-bud - важный маркер туберкулёзного процесса"
       }
     ],
     "diagnostic_directions": [
@@ -1335,13 +1338,13 @@
       {
         "id": "req_tb_cavitation",
         "type": "required_observation",
-        "label_ru": "требуется: полость деструкции",
+        "label_ru": "требуется: полость распада",
         "label_en": "required: cavitation",
-        "description_ru": "Наличие полости деструкции важно для диагностики ТБ",
+        "description_ru": "Кавитация при tree-in-bud и верхнедолевом поражении - спецификум активного туберкулёза",
         "category": "requirement",
         "required_for_direction": "tuberculosis_active",
         "target_observation": "cavitation",
-        "why_required": "Полость деструкции - специфичный признак туберкулёза, помогает отличить ТБ от других инфекций",
+        "why_required": "Полость распада при tree-in-bud и верхнедолевой локализации усиливает подозрение на активный туберкулёзный процесс. Кавитация имеет высокую специфичность для ТБ.",
         "importance": 9,
         "blocks_completion": true,
         "alternative_observations": [
@@ -1359,11 +1362,11 @@
         "type": "required_observation",
         "label_ru": "требуется: верхнедолевая локализация",
         "label_en": "required: upper lobe distribution",
-        "description_ru": "Верхнедолевая локализация типична для ТБ",
+        "description_ru": "Верхнедолевая локализация при tree-in-bud - важный маркер туберкулёзного процесса",
         "category": "requirement",
         "required_for_direction": "tuberculosis_active",
         "target_observation": "upper_lobe_distribution",
-        "why_required": "Верхнедолевая локализация - типичный признак туберкулёза благодаря особенностям оксигенации",
+        "why_required": "Верхнедолевая локализация при tree-in-bud является типичным маркером туберкулёза. Особая оксигенация верхних долей благоприятна для роста Mycobacterium tuberculosis.",
         "importance": 8,
         "blocks_completion": false,
         "alternative_observations": [
@@ -1381,11 +1384,11 @@
         "type": "required_observation",
         "label_ru": "требуется: лимфаденопатия",
         "label_en": "required: lymphadenopathy",
-        "description_ru": "Лимфаденопатия часто сопровождает ТБ",
+        "description_ru": "Лимфаденопатия поддерживает диагноз инфекционно-гранулематозного процесса",
         "category": "requirement",
         "required_for_direction": "tuberculosis_active",
         "target_observation": "lymphadenopathy",
-        "why_required": "Внутригрудная лимфаденопатия часто встречается при туберкулёзе и помогает в дифференциальной диагностике",
+        "why_required": "Внутригрудная лимфаденопатия часто сопровождает туберкулёз и помогает поддержать диагноз инфекционно-гранулематозного процесса, отличая ТБ от других причин tree-in-bud паттерна.",
         "importance": 7,
         "blocks_completion": false,
         "alternative_observations": [

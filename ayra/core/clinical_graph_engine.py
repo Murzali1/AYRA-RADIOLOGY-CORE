@@ -311,6 +311,63 @@ class ClinicalGraphEngine:
 
         return value
 
+    def adjust_direction_scores_by_context(self, direction_scores: Dict[str, float],
+                                           known_observations: Set[str]) -> Tuple[Dict[str, float], Dict[str, str]]:
+        """Adjust direction scores based on clinical context
+
+        Applies clinical rules to reweight diagnoses based on known findings.
+
+        Args:
+            direction_scores: Raw direction scores from graph
+            known_observations: Set of known findings
+
+        Returns:
+            Tuple of (adjusted_scores, context_flags) where:
+            - adjusted_scores: Direction scores modified by clinical context
+            - context_flags: Dict describing what adjustments were applied
+        """
+        adjusted = dict(direction_scores)
+        flags = {}
+
+        fibrosis_markers = {'reticulation', 'traction_bronchiectasis'}
+        infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
+
+        # Rule 1: If reticulation/traction present, adjust fibrosis vs infection scoring
+        if any(m in known_observations for m in fibrosis_markers):
+            flags['fibrosis_context'] = 'Fibrotic ILD pattern detected'
+
+            # Boost fibrotic directions
+            if 'uip_fibrotic_disease' in adjusted:
+                adjusted['uip_fibrotic_disease'] *= 1.3
+            if 'nsip' in adjusted:
+                adjusted['nsip'] *= 1.2
+            if 'hypersensitivity_pneumonitis' in adjusted:
+                adjusted['hypersensitivity_pneumonitis'] *= 1.1
+
+            # Downweight infection/OP unless strong infection markers present
+            if not any(m in known_observations for m in infection_markers):
+                if 'infection_acute' in adjusted:
+                    adjusted['infection_acute'] *= 0.4
+                    flags['infection_downweighted'] = 'No infection markers (consolidation/tree-in-bud/effusion/bronchogram)'
+                if 'organizing_pneumonia' in adjusted:
+                    adjusted['organizing_pneumonia'] *= 0.5
+                    flags['op_downweighted'] = 'No consolidation support in fibrotic context'
+
+        # Rule 2: If no_honeycombing, adjust UIP scoring
+        if 'no_honeycombing' in known_observations:
+            flags['no_honeycombing_constraint'] = 'Honeycombing absent - weakens but does not exclude UIP'
+
+            if 'uip_fibrotic_disease' in adjusted:
+                adjusted['uip_fibrotic_disease'] *= 0.7  # Weaken UIP but don't eliminate
+
+            # Relatively boost NSIP/HP
+            if 'nsip' in adjusted and adjusted['nsip'] > 0:
+                adjusted['nsip'] *= 1.3
+            if 'hypersensitivity_pneumonitis' in adjusted and adjusted['hypersensitivity_pneumonitis'] > 0:
+                adjusted['hypersensitivity_pneumonitis'] *= 1.2
+
+        return adjusted, flags
+
     def compute_required_observation_context_score(self, req_obs_node: Dict,
                                                    known_observations: Set[str],
                                                    direction_scores: Dict[str, float]) -> float:
@@ -455,6 +512,7 @@ class ClinicalGraphEngine:
         - Required observations from active diagnostic directions
         - Clinical priority weighted by direction activity
         - Supporting context from already-known findings
+        - Clinical context (fibrotic ILD, infections, etc.)
         - Penalizes questions for inactive/contradicted directions
 
         Args:
@@ -466,13 +524,26 @@ class ClinicalGraphEngine:
             - 'question_ru': Question text in Russian
             - 'target_node': Characteristic this question tests
             - 'value_score': Diagnostic value (0-100)
-            - 'active_directions': Diagnostic directions currently open
-            - 'reason': Why this question was selected
+            - 'active_directions': Diagnostically relevant directions (meaningful score)
+            - 'reason': Why this question was selected (based on actual context)
+            - DEBUG FIELDS:
+              - 'raw_direction_scores': Before context adjustment
+              - 'adjusted_direction_scores': After context adjustment
+              - 'context_flags': Explanations of adjustments applied
+              - 'excluded_or_downweighted': Directions downweighted in this context
             Or None if no good question available
         """
         # Activate nodes and score directions
         activated = self.activate_nodes(known_observations)
-        direction_scores = self.score_diagnostic_directions(activated)
+        raw_direction_scores = self.score_diagnostic_directions(activated)
+
+        # Apply clinical context adjustments to direction scores
+        adjusted_direction_scores, context_flags = self.adjust_direction_scores_by_context(
+            raw_direction_scores, known_observations
+        )
+
+        # Use adjusted scores for rest of logic
+        direction_scores = adjusted_direction_scores
 
         # Get regular testable candidates
         testable = self.get_unknown_testable_nodes(activated)
@@ -543,17 +614,51 @@ class ClinicalGraphEngine:
         question_id = test_edge['from']
         question_data = self.question_bank.get(question_id, {})
 
-        # Get active diagnostic directions
-        active_directions = [d_id for d_id, score in direction_scores.items() if score > 0]
+        # Get clinically relevant active directions (meaningful score after adjustment)
+        # Only include directions with significant diagnostic weight (>= 2.0 threshold)
+        meaningful_threshold = 2.0
+        active_directions = sorted(
+            [(d_id, score) for d_id, score in direction_scores.items() if score >= meaningful_threshold],
+            key=lambda x: x[1],
+            reverse=True
+        )
+        active_direction_ids = [d_id for d_id, _ in active_directions]
+
+        # Identify downweighted directions for transparency
+        excluded_or_downweighted = []
+        for d_id, raw_score in raw_direction_scores.items():
+            adj_score = direction_scores.get(d_id, 0.0)
+            if raw_score > 0 and adj_score < meaningful_threshold:
+                reason_text = context_flags.get(f"{d_id}_downweighted",
+                                               f"Context-adjusted below threshold ({raw_score:.1f}→{adj_score:.1f})")
+                excluded_or_downweighted.append(f"{d_id}: {reason_text}")
+
+        # Generate better reason based on actual relevant directions
+        if active_direction_ids:
+            if len(active_direction_ids) == 1:
+                best_reason = f"Distinguishes {active_direction_ids[0]} from other ILD patterns"
+            else:
+                top_3 = ', '.join(active_direction_ids[:3])
+                best_reason = f"Differentiates between {top_3} in fibrotic ILD context"
+        else:
+            best_reason = "Best available discriminator given current findings"
 
         return {
             'question_id': question_id,
             'question_ru': question_data.get('question_ru', f"Какова статус {best_node}?"),
             'target_node': best_node,
             'value_score': best_value,
-            'active_directions': active_directions,
+            'active_directions': active_direction_ids,  # Only clinically relevant directions
             'direction_scores': direction_scores,
-            'reason': best_reason
+            'reason': best_reason,
+            # DEBUG FIELDS
+            '_debug': {
+                'raw_direction_scores': raw_direction_scores,
+                'adjusted_direction_scores': direction_scores,
+                'context_flags': context_flags,
+                'excluded_or_downweighted': excluded_or_downweighted,
+                'meaningful_threshold': meaningful_threshold
+            }
         }
 
     def explain_question_choice(self, question_id: str, target_node: str,

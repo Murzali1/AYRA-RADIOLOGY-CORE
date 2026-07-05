@@ -1,0 +1,280 @@
+"""Conversation Engine — Unified dialogue layer for clinical case interaction
+
+Integrates FreeTextParser, ClinicalKnowledgeState, and QuestionPlanner
+into simple conversational interface without triggering diagnostics.
+
+This is V1 conversational layer - stateful interaction through text → questions → answers.
+"""
+
+from typing import Optional, Dict, Any
+from .free_text_parser import FreeTextParser, StructuredFinding
+from .knowledge_state import ClinicalKnowledgeState
+from .question_planner import QuestionPlanner, NextQuestion
+
+
+class ConversationEngine:
+    """Unified conversational interface for clinical case interaction
+
+    Manages dialogue flow:
+    1. start(text) → Parse + Create State + Choose Question
+    2. answer(question_id, key, value) → Update State + Choose Next Question
+
+    Does NOT trigger diagnostic engines or full question_engine.
+    Pure conversational layer V1.
+    """
+
+    def __init__(self):
+        """Initialize conversation engine with components"""
+        self.parser = FreeTextParser()
+        self.planner = QuestionPlanner()
+        self.state: Optional[ClinicalKnowledgeState] = None
+
+    def start(self, text: str) -> Dict[str, Any]:
+        """Start new case conversation from free text
+
+        Flow:
+        1. Parse radiologist's text description
+        2. Create ClinicalKnowledgeState from finding
+        3. Choose first question based on pattern
+        4. Return known facts and next question
+
+        Args:
+            text: Free text radiological description in Russian
+
+        Returns:
+            Dict with:
+            - 'known_facts': Facts extracted from text
+            - 'next_question': NextQuestion object or None if complete
+            - 'finding': Original StructuredFinding
+        """
+        # Step 1: Parse text
+        finding = self.parser.parse(text)
+
+        # Step 2: Create knowledge state
+        self.state = ClinicalKnowledgeState.from_finding(finding)
+
+        # Step 3: Choose first question
+        next_question = self.planner.choose_next_question(self.state)
+
+        # Step 4: Format response
+        return {
+            'known_facts': self.state.known_facts.copy(),
+            'next_question': {
+                'question_id': next_question.question_id,
+                'text': next_question.text,
+                'target_key': next_question.target_key,
+                'options': next_question.options,
+                'reason': next_question.reason,
+                'priority': next_question.priority,
+            } if next_question else None,
+            'finding': finding.to_dict(),
+            'unknown_facts': self.state.unknown_facts.copy(),
+        }
+
+    def answer(self, question_id: str, key: str, value: Any) -> Dict[str, Any]:
+        """Process answer to current question and select next
+
+        Flow:
+        1. Verify state exists
+        2. Record answer in state
+        3. Choose next question
+        4. Return updated known facts and next question
+
+        Args:
+            question_id: ID of question being answered
+            key: Fact key being answered
+            value: Answer value
+
+        Returns:
+            Dict with:
+            - 'known_facts': Updated facts after answer
+            - 'next_question': NextQuestion object or None if complete
+            - 'answered_fact': {key, value} that was just recorded
+        """
+        if not self.state:
+            return {
+                'error': 'No active conversation. Call start() first.',
+                'known_facts': {},
+                'next_question': None,
+            }
+
+        # Step 1: Record answer
+        self.state.add_answer(question_id, key, value)
+        self.state.mark_question_asked(question_id)
+
+        # Step 2: Choose next question
+        next_question = self.planner.choose_next_question(self.state)
+
+        # Step 3: Format response
+        return {
+            'known_facts': self.state.known_facts.copy(),
+            'next_question': {
+                'question_id': next_question.question_id,
+                'text': next_question.text,
+                'target_key': next_question.target_key,
+                'options': next_question.options,
+                'reason': next_question.reason,
+                'priority': next_question.priority,
+            } if next_question else None,
+            'answered_fact': {
+                'question_id': question_id,
+                'key': key,
+                'value': value,
+            },
+            'unknown_facts': self.state.unknown_facts.copy(),
+            'conversation_status': 'complete' if not next_question else 'continue',
+        }
+
+    def get_state(self) -> Optional[ClinicalKnowledgeState]:
+        """Get current conversation state
+
+        Returns:
+            ClinicalKnowledgeState or None if no active conversation
+        """
+        return self.state
+
+    def reset(self) -> None:
+        """Reset conversation (start fresh case)"""
+        self.state = None
+
+
+def self_test():
+    """Test conversation engine end-to-end"""
+
+    print("\n" + "="*80)
+    print("AYRA CONVERSATION ENGINE — SELF TEST")
+    print("="*80)
+
+    engine = ConversationEngine()
+
+    # Test 1: start() with ground glass
+    print(f"\n[TEST 1] START: Ground Glass Case")
+    text1 = "Вижу локальный очаг матового стекла в средней доле правого легкого"
+    print(f"Input: {text1}")
+
+    result1 = engine.start(text1)
+
+    print(f"\nResponse:")
+    print(f"  known_facts:")
+    for key, value in result1['known_facts'].items():
+        print(f"    {key}: {value}")
+
+    print(f"\n  next_question:")
+    if result1['next_question']:
+        nq = result1['next_question']
+        print(f"    question_id: {nq['question_id']}")
+        print(f"    text: {nq['text']}")
+        print(f"    target_key: {nq['target_key']}")
+        print(f"    options: {nq['options']}")
+        print(f"    priority: {nq['priority']}")
+    else:
+        print(f"    None (case complete)")
+
+    # Verify test 1
+    test1_pass = (
+        result1['known_facts'].get('pattern') == 'ground_glass' and
+        result1['known_facts'].get('side') == 'right' and
+        result1['known_facts'].get('lobe') == 'middle' and
+        result1['known_facts'].get('extent') == 'focal' and
+        result1['next_question'] and
+        result1['next_question']['question_id'] == 'ground_glass_has_consolidation'
+    )
+
+    status1 = '✓ PASS' if test1_pass else '✗ FAIL'
+    print(f"\nTest 1: {status1}")
+
+    # Test 2: answer() to consolidation question
+    print(f"\n[TEST 2] ANSWER: No Consolidation Found")
+    print(f"Question: ground_glass_has_consolidation")
+    print(f"Answer: ['no_consolidation']")
+
+    result2 = engine.answer(
+        question_id='ground_glass_has_consolidation',
+        key='associated_findings',
+        value=['no_consolidation']
+    )
+
+    print(f"\nResponse:")
+    print(f"  known_facts after answer:")
+    for key, value in result2['known_facts'].items():
+        print(f"    {key}: {value}")
+
+    print(f"\n  next_question: {result2['next_question']}")
+    print(f"  conversation_status: {result2['conversation_status']}")
+
+    # Verify test 2
+    test2_pass = (
+        result2['next_question'] is None and
+        result2['conversation_status'] == 'complete' and
+        result2['known_facts'].get('associated_findings') == ['no_consolidation']
+    )
+
+    status2 = '✓ PASS' if test2_pass else '✗ FAIL'
+    print(f"\nTest 2: {status2}")
+
+    # Test 3: Fresh start with reticulation
+    print(f"\n[TEST 3] START: Reticulation Case")
+    text3 = "В нижних долях двусторонне ретикуляция"
+    print(f"Input: {text3}")
+
+    engine.reset()  # Start fresh
+    result3 = engine.start(text3)
+
+    print(f"\nResponse:")
+    print(f"  known_facts:")
+    for key, value in result3['known_facts'].items():
+        print(f"    {key}: {value}")
+
+    print(f"\n  next_question:")
+    if result3['next_question']:
+        nq = result3['next_question']
+        print(f"    question_id: {nq['question_id']}")
+        print(f"    text: {nq['text']}")
+
+    # Verify test 3
+    test3_pass = (
+        result3['known_facts'].get('pattern') == 'reticulation' and
+        result3['next_question'] and
+        result3['next_question']['question_id'] == 'reticulation_has_traction_bronchiectasis'
+    )
+
+    status3 = '✓ PASS' if test3_pass else '✗ FAIL'
+    print(f"\nTest 3: {status3}")
+
+    # Test 4: start() with all facts already known
+    print(f"\n[TEST 4] START: Complete Case (all facts known)")
+    text4 = "В нижних долях двусторонне ретикуляция и тракционные бронхоэктазы"
+    print(f"Input: {text4}")
+
+    engine.reset()  # Start fresh
+    result4 = engine.start(text4)
+
+    print(f"\nResponse:")
+    print(f"  known_facts:")
+    for key, value in result4['known_facts'].items():
+        print(f"    {key}: {value}")
+
+    print(f"\n  next_question: {result4['next_question']}")
+
+    # Verify test 4
+    test4_pass = (
+        result4['known_facts'].get('pattern') == 'reticulation' and
+        result4['known_facts'].get('associated_findings') == ['traction_bronchiectasis'] and
+        result4['next_question'] is None
+    )
+
+    status4 = '✓ PASS' if test4_pass else '✗ FAIL'
+    print(f"\nTest 4: {status4}")
+
+    # Summary
+    print("\n" + "="*80)
+    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass])
+    if all_pass:
+        print("ALL TESTS: ✓ PASS")
+    else:
+        print("SOME TESTS: ✗ FAIL")
+    print("="*80 + "\n")
+
+
+if __name__ == "__main__":
+    self_test()

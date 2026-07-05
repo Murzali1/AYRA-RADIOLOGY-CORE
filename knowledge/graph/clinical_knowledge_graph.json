@@ -373,6 +373,112 @@
         "visibility": "visible",
         "layer": 0,
         "audit_status": "validated"
+      },
+      {
+        "id": "cavitation",
+        "type": "characteristic",
+        "label_ru": "полость деструкции",
+        "label_en": "cavitation",
+        "description_ru": "Наличие полости деструкции в паренхиме легкого",
+        "category": "observation",
+        "organ": "lung",
+        "system": "respiratory",
+        "compartment": "alveolar",
+        "process_types": [
+          "infectious",
+          "fibrotic"
+        ],
+        "possible_causes": [
+          {
+            "mechanism": "tuberculosis",
+            "description": "Туберкулёз с деструкцией"
+          },
+          {
+            "mechanism": "abscess",
+            "description": "Абсцесс лёгкого"
+          },
+          {
+            "mechanism": "fungal_infection",
+            "description": "Грибковая инфекция"
+          }
+        ],
+        "severity_importance": 9,
+        "visibility": "visible_on_ct",
+        "audit_status": "validated",
+        "layer": 1,
+        "clinical_group": "infection_marker",
+        "visual_color": "#8B0000",
+        "visual_icon": "cavity",
+        "importance": 9
+      },
+      {
+        "id": "lymphadenopathy",
+        "type": "characteristic",
+        "label_ru": "внутригрудная лимфаденопатия",
+        "label_en": "lymphadenopathy",
+        "description_ru": "Увеличение внутригрудных лимфатических узлов",
+        "category": "observation",
+        "organ": "lung",
+        "system": "respiratory",
+        "compartment": "mediastinal",
+        "process_types": [
+          "infectious",
+          "neoplastic"
+        ],
+        "possible_causes": [
+          {
+            "mechanism": "tuberculosis",
+            "description": "ТБ с поражением лимфоузлов"
+          },
+          {
+            "mechanism": "fungal_infection",
+            "description": "Грибковая инфекция"
+          },
+          {
+            "mechanism": "malignancy",
+            "description": "Лимфопролиферативное заболевание"
+          }
+        ],
+        "severity_importance": 7,
+        "visibility": "visible_on_ct",
+        "audit_status": "validated",
+        "layer": 1,
+        "clinical_group": "infection_marker",
+        "visual_color": "#DC143C",
+        "visual_icon": "lymph_nodes",
+        "importance": 7
+      },
+      {
+        "id": "upper_lobe_distribution",
+        "type": "characteristic",
+        "label_ru": "верхнедолевая локализация",
+        "label_en": "upper lobe distribution",
+        "description_ru": "Предпочтительная локализация изменений в верхних долях",
+        "category": "observation",
+        "organ": "lung",
+        "system": "respiratory",
+        "compartment": "alveolar",
+        "process_types": [
+          "infectious"
+        ],
+        "possible_causes": [
+          {
+            "mechanism": "tuberculosis",
+            "description": "ТБ с типичной верхнедолевой локализацией"
+          },
+          {
+            "mechanism": "apical_infection",
+            "description": "Первичная инфекция верхушки"
+          }
+        ],
+        "severity_importance": 8,
+        "visibility": "visible_on_ct",
+        "audit_status": "validated",
+        "layer": 1,
+        "clinical_group": "distribution",
+        "visual_color": "#FF4500",
+        "visual_icon": "upper_lobe",
+        "importance": 8
       }
     ],
     "morphologic_patterns": [
@@ -876,6 +982,27 @@
         "visibility": "visible",
         "layer": 4,
         "audit_status": "validated"
+      },
+      {
+        "id": "q_cavitation",
+        "type": "question",
+        "question_ru": "Видны ли полости деструкции?",
+        "question_en": "Are there cavitations?",
+        "clinical_weight": 0.9
+      },
+      {
+        "id": "q_lymphadenopathy",
+        "type": "question",
+        "question_ru": "Видна ли внутригрудная лимфаденопатия?",
+        "question_en": "Is there mediastinal lymphadenopathy?",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "q_upper_lobe",
+        "type": "question",
+        "question_ru": "Изменения локализованы в верхних долях?",
+        "question_en": "Are changes in upper lobes?",
+        "clinical_weight": 0.8
       }
     ],
     "diagnostic_directions": [
@@ -980,6 +1107,28 @@
         "visibility": "visible",
         "layer": 3,
         "audit_status": "validated"
+      },
+      {
+        "id": "tuberculosis_active",
+        "type": "diagnostic_direction",
+        "label_ru": "активный туберкулёз",
+        "label_en": "active tuberculosis",
+        "description_ru": "Направление диагностики активного туберкулёза лёгких",
+        "category": "direction",
+        "clinical_objective": "Выявить признаки активного ТБ процесса",
+        "required_confidence": 0.85,
+        "minimum_required_observations": [
+          "tree_in_bud"
+        ],
+        "cannot_be_excluded_by": [
+          "pleural_effusion"
+        ],
+        "severity_importance": 9,
+        "audit_status": "validated",
+        "layer": 3,
+        "visual_color": "#8B0000",
+        "visual_group": "infectious_direction",
+        "importance": 9
       }
     ],
     "required_observations": [
@@ -1182,6 +1331,72 @@
         "layer": 3.5,
         "audit_status": "validated",
         "clinical_group": "requirement"
+      },
+      {
+        "id": "req_tb_cavitation",
+        "type": "required_observation",
+        "label_ru": "требуется: полость деструкции",
+        "label_en": "required: cavitation",
+        "description_ru": "Наличие полости деструкции важно для диагностики ТБ",
+        "category": "requirement",
+        "required_for_direction": "tuberculosis_active",
+        "target_observation": "cavitation",
+        "why_required": "Полость деструкции - специфичный признак туберкулёза, помогает отличить ТБ от других инфекций",
+        "importance": 9,
+        "blocks_completion": true,
+        "alternative_observations": [
+          "upper_lobe_distribution",
+          "lymphadenopathy"
+        ],
+        "severity_importance": 9,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 9
+      },
+      {
+        "id": "req_tb_upper_lobe_distribution",
+        "type": "required_observation",
+        "label_ru": "требуется: верхнедолевая локализация",
+        "label_en": "required: upper lobe distribution",
+        "description_ru": "Верхнедолевая локализация типична для ТБ",
+        "category": "requirement",
+        "required_for_direction": "tuberculosis_active",
+        "target_observation": "upper_lobe_distribution",
+        "why_required": "Верхнедолевая локализация - типичный признак туберкулёза благодаря особенностям оксигенации",
+        "importance": 8,
+        "blocks_completion": false,
+        "alternative_observations": [
+          "cavitation",
+          "lymphadenopathy"
+        ],
+        "severity_importance": 8,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 8
+      },
+      {
+        "id": "req_tb_lymphadenopathy",
+        "type": "required_observation",
+        "label_ru": "требуется: лимфаденопатия",
+        "label_en": "required: lymphadenopathy",
+        "description_ru": "Лимфаденопатия часто сопровождает ТБ",
+        "category": "requirement",
+        "required_for_direction": "tuberculosis_active",
+        "target_observation": "lymphadenopathy",
+        "why_required": "Внутригрудная лимфаденопатия часто встречается при туберкулёзе и помогает в дифференциальной диагностике",
+        "importance": 7,
+        "blocks_completion": false,
+        "alternative_observations": [
+          "cavitation",
+          "upper_lobe_distribution"
+        ],
+        "severity_importance": 7,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 7
       }
     ],
     "contexts": [
@@ -2323,6 +2538,78 @@
       "from": "infectious_context",
       "to": "pleural_effusion",
       "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "infectious_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "infectious_context",
+      "to": "cavitation",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "infectious_context",
+      "to": "lymphadenopathy",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "infectious_context",
+      "to": "upper_lobe_distribution",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "infection_acute",
+      "relation": "supports",
+      "weight": 2.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "tuberculosis_active",
+      "relation": "supports",
+      "weight": 1.5
+    },
+    {
+      "from": "tuberculosis_active",
+      "to": "req_tb_cavitation",
+      "relation": "requires_observation",
+      "weight": 1.0
+    },
+    {
+      "from": "tuberculosis_active",
+      "to": "req_tb_upper_lobe_distribution",
+      "relation": "requires_observation",
+      "weight": 1.0
+    },
+    {
+      "from": "tuberculosis_active",
+      "to": "req_tb_lymphadenopathy",
+      "relation": "requires_observation",
+      "weight": 0.8
+    },
+    {
+      "from": "q_cavitation",
+      "to": "cavitation",
+      "relation": "tests",
+      "weight": 1.0
+    },
+    {
+      "from": "q_lymphadenopathy",
+      "to": "lymphadenopathy",
+      "relation": "tests",
+      "weight": 1.0
+    },
+    {
+      "from": "q_upper_lobe",
+      "to": "upper_lobe_distribution",
+      "relation": "tests",
       "weight": 1.0
     }
   ]

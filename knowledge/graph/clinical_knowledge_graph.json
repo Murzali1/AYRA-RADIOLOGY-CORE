@@ -1,13 +1,13 @@
 {
   "metadata": {
-    "version": "2.2",
+    "version": "3.0",
     "created": "2026-07-05",
     "updated": "2026-07-05",
     "pattern": "ground_glass",
     "architecture": "single_clinical_graph_brain",
     "active_reasoning_engine": "ClinicalGraphEngine",
     "visualization_ready": true,
-    "description": "Clinical Knowledge Graph with Required Observation Layer",
+    "description": "Clinical Knowledge Graph with context-based reasoning",
     "total_nodes": 61,
     "total_edges": 80,
     "clinical_validated": true,
@@ -17,6 +17,12 @@
       "No new diagnostic logic may be added outside this graph and ClinicalGraphEngine",
       "Every node and edge must have complete visual metadata",
       "Graph is ready for visualization and scaling to multiple patterns"
+    ],
+    "context_relations": [
+      "activates_context",
+      "allows_question",
+      "blocks_question_unless",
+      "suppresses_direction_unless"
     ]
   },
   "nodes": {
@@ -1177,6 +1183,52 @@
         "audit_status": "validated",
         "clinical_group": "requirement"
       }
+    ],
+    "contexts": [
+      {
+        "id": "fibrotic_ild_context",
+        "type": "context",
+        "label_ru": "Фиброзное интерстициальное заболевание",
+        "label_en": "Fibrotic ILD context",
+        "description_ru": "Контекст фиброзных интерстициальных заболеваний легких",
+        "visual_group": "clinical_context",
+        "visual_color": "#FF6B6B",
+        "layer": "context",
+        "audit_status": "reviewed"
+      },
+      {
+        "id": "alveolar_inflammatory_context",
+        "type": "context",
+        "label_ru": "Альвеолярный воспалительный процесс",
+        "label_en": "Alveolar inflammatory context",
+        "description_ru": "Контекст альвеолярных воспалительных процессов",
+        "visual_group": "clinical_context",
+        "visual_color": "#4ECDC4",
+        "layer": "context",
+        "audit_status": "reviewed"
+      },
+      {
+        "id": "small_airway_context",
+        "type": "context",
+        "label_ru": "Поражение мелких дыхательных путей",
+        "label_en": "Small airway context",
+        "description_ru": "Контекст поражения мелких дыхательных путей",
+        "visual_group": "clinical_context",
+        "visual_color": "#95E1D3",
+        "layer": "context",
+        "audit_status": "reviewed"
+      },
+      {
+        "id": "infectious_context",
+        "type": "context",
+        "label_ru": "Инфекционный процесс",
+        "label_en": "Infectious context",
+        "description_ru": "Контекст инфекционных процессов",
+        "visual_group": "clinical_context",
+        "visual_color": "#FFE66D",
+        "layer": "context",
+        "audit_status": "reviewed"
+      }
     ]
   },
   "edges": [
@@ -2188,6 +2240,90 @@
       "animation_type": "pulse",
       "visibility": "visible",
       "audit_status": "validated"
+    },
+    {
+      "from": "reticulation",
+      "to": "fibrotic_ild_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "traction_bronchiectasis",
+      "to": "fibrotic_ild_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "consolidation",
+      "to": "alveolar_inflammatory_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "air_trapping",
+      "to": "small_airway_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "infectious_context",
+      "relation": "activates_context",
+      "weight": 1.0
+    },
+    {
+      "from": "fibrotic_ild_context",
+      "to": "honeycombing",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "fibrotic_ild_context",
+      "to": "air_trapping",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "fibrotic_ild_context",
+      "to": "centrilobular_nodules",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "alveolar_inflammatory_context",
+      "to": "air_bronchogram",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "alveolar_inflammatory_context",
+      "to": "tree_in_bud",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "alveolar_inflammatory_context",
+      "to": "pleural_effusion",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "small_airway_context",
+      "to": "centrilobular_nodules",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "infectious_context",
+      "to": "consolidation",
+      "relation": "allows_question",
+      "weight": 1.0
+    },
+    {
+      "from": "infectious_context",
+      "to": "pleural_effusion",
+      "relation": "allows_question",
+      "weight": 1.0
     }
   ]
 }

@@ -311,62 +311,69 @@ class ClinicalGraphEngine:
 
         return value
 
-    def adjust_direction_scores_by_context(self, direction_scores: Dict[str, float],
-                                           known_observations: Set[str]) -> Tuple[Dict[str, float], Dict[str, str]]:
-        """Adjust direction scores based on clinical context
+    def get_active_contexts(self, known_observations: Set[str]) -> Tuple[Set[str], Dict[str, str]]:
+        """Determine active clinical contexts from known findings
 
-        Applies clinical rules to reweight diagnoses based on known findings.
+        Contexts are activated through graph edges: observation --activates_context--> context
 
         Args:
-            direction_scores: Raw direction scores from graph
             known_observations: Set of known findings
 
         Returns:
-            Tuple of (adjusted_scores, context_flags) where:
-            - adjusted_scores: Direction scores modified by clinical context
-            - context_flags: Dict describing what adjustments were applied
+            Tuple of (active_contexts, context_reasons) where:
+            - active_contexts: Set of context node IDs currently active
+            - context_reasons: Dict mapping context_id → activation reason
         """
-        adjusted = dict(direction_scores)
-        flags = {}
+        active_contexts = set()
+        context_reasons = {}
 
-        fibrosis_markers = {'reticulation', 'traction_bronchiectasis'}
-        infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
+        # Find all context-activating edges
+        for edge in self.edges:
+            if edge.get('relation') == 'activates_context' and edge['from'] in known_observations:
+                context_id = edge['to']
+                active_contexts.add(context_id)
+                context_node = self.nodes.get(context_id, {})
+                context_reasons[context_id] = f"Activated by {edge['from']}: {context_node.get('label_ru', context_id)}"
 
-        # Rule 1: If reticulation/traction present, adjust fibrosis vs infection scoring
-        if any(m in known_observations for m in fibrosis_markers):
-            flags['fibrosis_context'] = 'Fibrotic ILD pattern detected'
+        return active_contexts, context_reasons
 
-            # Boost fibrotic directions
-            if 'uip_fibrotic_disease' in adjusted:
-                adjusted['uip_fibrotic_disease'] *= 1.3
-            if 'nsip' in adjusted:
-                adjusted['nsip'] *= 1.2
-            if 'hypersensitivity_pneumonitis' in adjusted:
-                adjusted['hypersensitivity_pneumonitis'] *= 1.1
+    def get_context_allowed_questions(self, active_contexts: Set[str]) -> Set[str]:
+        """Get questions allowed by active contexts
 
-            # Downweight infection/OP unless strong infection markers present
-            if not any(m in known_observations for m in infection_markers):
-                if 'infection_acute' in adjusted:
-                    adjusted['infection_acute'] *= 0.4
-                    flags['infection_downweighted'] = 'No infection markers (consolidation/tree-in-bud/effusion/bronchogram)'
-                if 'organizing_pneumonia' in adjusted:
-                    adjusted['organizing_pneumonia'] *= 0.5
-                    flags['op_downweighted'] = 'No consolidation support in fibrotic context'
+        Uses graph edges: context --allows_question--> characteristic
 
-        # Rule 2: If no_honeycombing, adjust UIP scoring
-        if 'no_honeycombing' in known_observations:
-            flags['no_honeycombing_constraint'] = 'Honeycombing absent - weakens but does not exclude UIP'
+        Args:
+            active_contexts: Set of active context node IDs
 
-            if 'uip_fibrotic_disease' in adjusted:
-                adjusted['uip_fibrotic_disease'] *= 0.7  # Weaken UIP but don't eliminate
+        Returns:
+            Set of characteristic node IDs allowed by these contexts
+        """
+        allowed = set()
 
-            # Relatively boost NSIP/HP
-            if 'nsip' in adjusted and adjusted['nsip'] > 0:
-                adjusted['nsip'] *= 1.3
-            if 'hypersensitivity_pneumonitis' in adjusted and adjusted['hypersensitivity_pneumonitis'] > 0:
-                adjusted['hypersensitivity_pneumonitis'] *= 1.2
+        for edge in self.edges:
+            if edge.get('relation') == 'allows_question' and edge['from'] in active_contexts:
+                allowed.add(edge['to'])
 
-        return adjusted, flags
+        return allowed
+
+    def get_context_blocked_questions(self, known_observations: Set[str]) -> Set[str]:
+        """Get questions blocked in current context (unless specific markers present)
+
+        Uses graph edges: context --blocks_question_unless--> characteristic
+
+        Args:
+            known_observations: Set of known findings
+
+        Returns:
+            Set of characteristic node IDs blocked in this context
+        """
+        blocked = set()
+
+        # Currently no explicit blocks_question_unless edges in graph
+        # This method is here for future extensibility
+        # For now, blocking is implicit through lack of allows_question edge
+
+        return blocked
 
     def compute_required_observation_context_score(self, req_obs_node: Dict,
                                                    known_observations: Set[str],
@@ -506,14 +513,12 @@ class ClinicalGraphEngine:
         return result
 
     def choose_next_question(self, known_observations: Set[str]) -> Optional[Dict[str, any]]:
-        """Select best next question given current state (CLINICAL CONTEXT-AWARE)
+        """Select best next question using graph-based context gates
 
-        Improved scoring that considers:
-        - Required observations from active diagnostic directions
-        - Clinical priority weighted by direction activity
-        - Supporting context from already-known findings
-        - Clinical context (fibrotic ILD, infections, etc.)
-        - Penalizes questions for inactive/contradicted directions
+        Uses Clinical Knowledge Graph to determine:
+        1. Active clinical contexts (activated through observation edges)
+        2. Questions allowed in those contexts (through allows_question edges)
+        3. Required observations for active directions (through required_observation logic)
 
         Args:
             known_observations: Set of known characteristic/finding nodes
@@ -524,78 +529,71 @@ class ClinicalGraphEngine:
             - 'question_ru': Question text in Russian
             - 'target_node': Characteristic this question tests
             - 'value_score': Diagnostic value (0-100)
-            - 'active_directions': Diagnostically relevant directions (meaningful score)
-            - 'reason': Why this question was selected (based on actual context)
+            - 'active_directions': Diagnostically relevant directions
+            - 'active_contexts': Clinical contexts currently active
+            - 'reason': Why this question was selected
             - DEBUG FIELDS:
-              - 'raw_direction_scores': Before context adjustment
-              - 'adjusted_direction_scores': After context adjustment
-              - 'context_flags': Explanations of adjustments applied
-              - 'excluded_or_downweighted': Directions downweighted in this context
+              - 'context_reasons': How each context was activated
+              - 'allowed_by_context': Questions filtered by context gates
+              - 'blocked_candidates': Questions excluded by context
             Or None if no good question available
         """
         # Activate nodes and score directions
         activated = self.activate_nodes(known_observations)
-        raw_direction_scores = self.score_diagnostic_directions(activated)
+        direction_scores = self.score_diagnostic_directions(activated)
 
-        # Apply clinical context adjustments to direction scores
-        adjusted_direction_scores, context_flags = self.adjust_direction_scores_by_context(
-            raw_direction_scores, known_observations
-        )
+        # Determine active clinical contexts from graph
+        active_contexts, context_reasons = self.get_active_contexts(known_observations)
 
-        # Use adjusted scores for rest of logic
-        direction_scores = adjusted_direction_scores
+        # Get questions allowed by active contexts
+        context_allowed_questions = self.get_context_allowed_questions(active_contexts)
 
-        # Get regular testable candidates
+        # Get testable candidates
         testable = self.get_unknown_testable_nodes(activated)
 
         if not testable and not direction_scores:
             return None
 
-        # Get required observation targets with context scores
+        # Get required observation targets
         req_obs_targets = self.get_required_observation_targets(known_observations, direction_scores)
 
-        # Score regular candidates
+        # GATE 1: Filter candidates by context
+        # Questions must be either:
+        # 1. Allowed by active contexts (has allows_question edge), OR
+        # 2. Required by active diagnostic directions (required_observation)
+        blocked_by_context = []
+        allowed_candidates = []
+
+        for candidate in testable:
+            is_required = any(target == candidate for target, _ in req_obs_targets.items())
+            is_context_allowed = candidate in context_allowed_questions
+
+            if is_required or is_context_allowed or not active_contexts:
+                # No context restriction, or explicitly allowed, or required by direction
+                allowed_candidates.append(candidate)
+            else:
+                blocked_by_context.append(candidate)
+
+        # Score remaining candidates
         best_node = None
         best_value = 0.0
         best_reason = ""
 
-        # First, consider required observation targets
+        # First, prioritize required observations
         for target_obs, (req_obs_id, context_score) in req_obs_targets.items():
-            if target_obs not in testable:
-                # If target_obs has a question, add it to the candidates
-                testable_with_req = list(testable) + [target_obs]
-                value = self.calculate_node_value(target_obs, activated, direction_scores)
-                # Boost value by context score
-                boosted_value = value + context_score * 2.0
-
-                if boosted_value > best_value:
-                    best_value = boosted_value
-                    best_node = target_obs
-                    best_reason = f"Required observation (priority boosted by {context_score:.1f}) for active directions"
-            else:
-                # Target is already in testable, apply context boost
+            if target_obs in allowed_candidates:
                 value = self.calculate_node_value(target_obs, activated, direction_scores)
                 boosted_value = value + context_score * 2.0
 
                 if boosted_value > best_value:
                     best_value = boosted_value
                     best_node = target_obs
-                    best_reason = f"Required observation for active directions"
+                    best_reason = f"Required observation to distinguish active diagnostic paths"
 
-        # If no required observation or not good enough, check regular candidates
+        # If no required observation, choose best regular candidate
         if best_node is None:
-            # Check if in pure fibrosis context (reticulation/traction without infection markers)
-            fibrosis_markers = {'reticulation', 'traction_bronchiectasis'}
-            infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
-            pure_fibrosis_context = (any(m in known_observations for m in fibrosis_markers) and
-                                    not any(m in known_observations for m in infection_markers))
-
-            for candidate in testable:
+            for candidate in allowed_candidates:
                 value = self.calculate_node_value(candidate, activated, direction_scores)
-
-                # Apply penalty for infection-related nodes in pure fibrosis context
-                if pure_fibrosis_context and candidate in infection_markers:
-                    value *= 0.5  # 50% penalty for infection nodes in pure fibrosis context
 
                 if value > best_value:
                     best_value = value
@@ -614,49 +612,38 @@ class ClinicalGraphEngine:
         question_id = test_edge['from']
         question_data = self.question_bank.get(question_id, {})
 
-        # Get clinically relevant active directions (meaningful score after adjustment)
-        # Only include directions with significant diagnostic weight (>= 2.0 threshold)
+        # Get active diagnostic directions (with meaningful score)
         meaningful_threshold = 2.0
-        active_directions = sorted(
-            [(d_id, score) for d_id, score in direction_scores.items() if score >= meaningful_threshold],
-            key=lambda x: x[1],
-            reverse=True
-        )
-        active_direction_ids = [d_id for d_id, _ in active_directions]
+        active_direction_ids = [d_id for d_id, score in direction_scores.items() if score >= meaningful_threshold]
 
-        # Identify downweighted directions for transparency
-        excluded_or_downweighted = []
-        for d_id, raw_score in raw_direction_scores.items():
-            adj_score = direction_scores.get(d_id, 0.0)
-            if raw_score > 0 and adj_score < meaningful_threshold:
-                reason_text = context_flags.get(f"{d_id}_downweighted",
-                                               f"Context-adjusted below threshold ({raw_score:.1f}→{adj_score:.1f})")
-                excluded_or_downweighted.append(f"{d_id}: {reason_text}")
-
-        # Generate better reason based on actual relevant directions
-        if active_direction_ids:
-            if len(active_direction_ids) == 1:
-                best_reason = f"Distinguishes {active_direction_ids[0]} from other ILD patterns"
+        # Generate reason based on context
+        if active_contexts:
+            context_names = [self.nodes.get(ctx, {}).get('label_ru', ctx) for ctx in sorted(active_contexts)]
+            if context_names:
+                best_reason = f"Differentiates diagnoses in {context_names[0]} context"
             else:
-                top_3 = ', '.join(active_direction_ids[:3])
-                best_reason = f"Differentiates between {top_3} in fibrotic ILD context"
+                best_reason = "Context-appropriate discriminator"
         else:
-            best_reason = "Best available discriminator given current findings"
+            active_dirs = [d_id for d_id, score in direction_scores.items() if score > 0]
+            if active_dirs:
+                best_reason = f"Discriminates between {', '.join(active_dirs[:3])}"
+            else:
+                best_reason = "Best available discriminator"
 
         return {
             'question_id': question_id,
             'question_ru': question_data.get('question_ru', f"Какова статус {best_node}?"),
             'target_node': best_node,
             'value_score': best_value,
-            'active_directions': active_direction_ids,  # Only clinically relevant directions
+            'active_directions': active_direction_ids,
+            'active_contexts': sorted(list(active_contexts)),
             'direction_scores': direction_scores,
             'reason': best_reason,
             # DEBUG FIELDS
             '_debug': {
-                'raw_direction_scores': raw_direction_scores,
-                'adjusted_direction_scores': direction_scores,
-                'context_flags': context_flags,
-                'excluded_or_downweighted': excluded_or_downweighted,
+                'context_reasons': context_reasons,
+                'allowed_by_context': sorted(list(context_allowed_questions)) if active_contexts else [],
+                'blocked_candidates': blocked_by_context,
                 'meaningful_threshold': meaningful_threshold
             }
         }

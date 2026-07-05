@@ -57,8 +57,8 @@ class HypothesisEngineV2:
         # Identify open directions
         open_directions = self._identify_open_directions(all_facts)
 
-        # Find critical observation
-        critical_obs = self._find_critical_observation(open_directions)
+        # Find critical observation (Stage 1C: adaptive value-based selection)
+        critical_obs = self._find_critical_observation(open_directions, all_facts)
 
         # Build rationale
         rationale = self._build_rationale(open_directions, critical_obs)
@@ -132,35 +132,66 @@ class HypothesisEngineV2:
 
         return open_directions
 
-    def _find_critical_observation(self, directions: List[DiagnosticDirection]) -> Optional[str]:
-        """Find most valuable observation to discriminate open directions
+    def _find_critical_observation(self, directions: List[DiagnosticDirection], known_facts: set = None) -> Optional[str]:
+        """Find most valuable observation, excluding already-known facts
+
+        STAGE 1C: Conservative adaptive selection
 
         Strategy:
-        1. Count how often each observation appears across all open directions
-        2. Find observations that strongly differentiate directions
-        3. Return the most common and high-value observation
+        1. Count observation frequency across open directions
+        2. EXCLUDE observations that are already known (or their negations)
+        3. Return the most common observation among remaining candidates
+
+        This preserves clinical validity while avoiding redundant questions.
 
         Args:
             directions: List of open DiagnosticDirection objects
+            known_facts: Set of already-known clinical facts
 
         Returns:
-            Most critical missing observation or None
+            Most critical unresolved observation or None
         """
         if not directions:
             return None
 
-        # Count observation frequency across directions
+        if known_facts is None:
+            known_facts = set()
+
+        # Negative pairs: if one is known, the other should not be asked
+        NEGATIVE_PAIRS = {
+            'consolidation': 'no_consolidation',
+            'reticulation': 'no_reticulation',
+            'honeycombing': 'no_honeycombing',
+            'air_trapping': 'no_air_trapping',
+            'tree_in_bud': 'no_tree_in_bud',
+            'traction_bronchiectasis': 'no_traction_bronchiectasis',
+            'pleural_effusion': 'no_pleural_effusion',
+            'centrilobular_nodules': 'no_centrilobular_nodules',
+            'air_bronchogram': 'no_air_bronchogram',
+        }
+
+        # Count observation frequency (only for unresolved, non-known observations)
         obs_counter = Counter()
+
         for direction in directions:
             for obs in direction.unresolved_observations:
+                # Skip if already known (positive)
+                if obs in known_facts:
+                    continue
+
+                # Skip if negative pair is known
+                neg_pair = NEGATIVE_PAIRS.get(obs)
+                if neg_pair and neg_pair in known_facts:
+                    continue
+
+                # Count this observation (it's a valid unresolved fact)
                 obs_counter[obs] += 1
 
         if not obs_counter:
             return None
 
-        # Most common observation across directions
+        # Return the most common observation among valid candidates
         most_common = obs_counter.most_common(1)[0][0]
-
         return most_common
 
     def _build_rationale(self, directions: List[DiagnosticDirection], observation: Optional[str]) -> Optional[str]:

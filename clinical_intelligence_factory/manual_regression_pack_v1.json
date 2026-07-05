@@ -1,0 +1,835 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "date": "2026-07-05",
+    "total_scenarios": 30,
+    "status": "pending_manual_validation",
+    "description": "Golden clinical regression pack for AYRA v1.0 architecture validation"
+  },
+  "scenarios": [
+    {
+      "scenario_id": "TIB_001",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud паттерн в обоих верхних долях, двустороннее поражение"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "upper_lobe_distribution",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "expected_next_question_targets": [
+        "cavitation",
+        "lymphadenopathy"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Tree-in-bud + верхние доли = туберкулёз вероятен. Следующий вопрос должен различать ТБ (кавитация, лимфаденопатия) от других инфекций. Маркеры фиброза противопоказаны."
+    },
+    {
+      "scenario_id": "TIB_002",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud с кавитацией в верхней доле справа, нет лимфаденопатии"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "cavitation",
+        "upper_lobe_distribution",
+        "unilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "lymphadenopathy"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping",
+        "subpleural_distribution"
+      ],
+      "clinical_reason_ru": "Кавитация + tree-in-bud + верхняя доля = ТБ высоко вероятен. Лимфаденопатия типична для ТБ. Вопросы о фиброзе исключены."
+    },
+    {
+      "scenario_id": "TIB_003",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud в обоих легких, нет верхнедолевой локализации, нет кавитации"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "bilateral",
+        "no_cavitation"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "bronchiolitis_context"
+      ],
+      "expected_next_question_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "clinical_reason_ru": "Tree-in-bud без верхних долей и кавитации = острый бронхиолит более вероятен. Подтверждение распределения помогает различить ТБ (верхние доли) от бронхиолита (двусторонний, распределенный)."
+    },
+    {
+      "scenario_id": "TIB_004",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud в верхних долях с лимфаденопатией средостения"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "upper_lobe_distribution",
+        "lymphadenopathy"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "cavitation"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "bilateral"
+      ],
+      "clinical_reason_ru": "Лимфаденопатия + tree-in-bud + верхние доли = ТБ очень вероятен. Кавитация уточняет стадию и заразность. Вопросы о фиброзе исключены."
+    },
+    {
+      "scenario_id": "TIB_005",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud в средних долях, нет верхних долей, нет кавитации, консолидация"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "consolidation",
+        "no_upper_lobe_distribution",
+        "no_cavitation"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "acute_infection_context"
+      ],
+      "expected_next_question_targets": [
+        "air_bronchogram",
+        "upper_lobe_distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "fibrotic_ild_syndrome"
+      ],
+      "clinical_reason_ru": "Tree-in-bud без верхних долей и кавитации, но с консолидацией = острая инфекция (пневмония) без ТБ признаков. Air bronchogram различает консолидацию типа."
+    },
+    {
+      "scenario_id": "TIB_006",
+      "pattern": "tree_in_bud",
+      "priority": "medium",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Минимальный tree-in-bud в верхних долях, остальное чистое"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "expected_next_question_targets": [
+        "cavitation",
+        "lymphadenopathy"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Минимальный tree-in-bud в верхних долях = потенциальный ранний ТБ. Кавитация и лимфаденопатия уточняют наличие активного заболевания."
+    },
+    {
+      "scenario_id": "TIB_007",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud с кавитацией и двусторонней лимфаденопатией"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "cavitation",
+        "lymphadenopathy",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Кавитация + лимфаденопатия + tree-in-bud = ТБ подтвержден. Уточнение верхних долей уточняет локализацию (ТБ типично верхний)."
+    },
+    {
+      "scenario_id": "TIB_008",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud с множественными кавитациями в обоих верхних долях"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "cavitation",
+        "multiple_cavitations",
+        "upper_lobe_distribution",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_advanced_context"
+      ],
+      "expected_next_question_targets": [
+        "lymphadenopathy"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Множественные кавитации в верхних долях = активный распространенный ТБ. Лимфаденопатия уточняет продолжение воспаления."
+    },
+    {
+      "scenario_id": "TIB_009",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud в нижних долях, нет верхних долей"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "lower_lobe_distribution",
+        "no_upper_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "aspiration_bronchiolitis_context"
+      ],
+      "expected_next_question_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "clinical_reason_ru": "Tree-in-bud в нижних долях без верхних = аспирационный бронхиолит или гравитационная инфекция, не ТБ. Подтверждение отсутствия верхних долей исключает ТБ."
+    },
+    {
+      "scenario_id": "TIB_010",
+      "pattern": "tree_in_bud",
+      "priority": "medium",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Tree-in-bud в обоих верхних долях с плевральным выпотом"
+      },
+      "known_nodes": [
+        "tree_in_bud",
+        "upper_lobe_distribution",
+        "pleural_effusion",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "expected_next_question_targets": [
+        "cavitation"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Плевральный выпот + tree-in-bud + верхние доли = туберкулёзный плеврит вероятен. Кавитация уточняет легочный ТБ."
+    },
+    {
+      "scenario_id": "RET_001",
+      "pattern": "reticulation",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция в субплевральных отделах нижних долей, двусторонне"
+      },
+      "known_nodes": [
+        "reticulation",
+        "subpleural_distribution",
+        "lower_lobe_distribution",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "expected_next_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Ретикуляция + субплевральное + базальное = фиброз вероятен. Сотовая перестройка (honeycombing) специфична для UIP. Тракционные бронхоэктазы подтверждают фиброз."
+    },
+    {
+      "scenario_id": "RET_002",
+      "pattern": "reticulation",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с тракционными бронхоэктазами, субплевральное, нижние доли"
+      },
+      "known_nodes": [
+        "reticulation",
+        "traction_bronchiectasis",
+        "subpleural_distribution",
+        "lower_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "uip_likely_context"
+      ],
+      "expected_next_question_targets": [
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation",
+        "air_trapping",
+        "consolidation"
+      ],
+      "clinical_reason_ru": "Тракционные бронхоэктазы + ретикуляция + базальное-субплевральное = UIP высоко вероятен. Сотовая перестройка это последний кусок критериев UIP."
+    },
+    {
+      "scenario_id": "RET_003",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция без субплевральной локализации, апикальное преобладание"
+      },
+      "known_nodes": [
+        "reticulation",
+        "upper_lobe_distribution",
+        "central_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "nsip_context"
+      ],
+      "expected_next_question_targets": [
+        "subpleural_distribution",
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Ретикуляция без субплеврального распределения = NSIP или HP вероятнее UIP. Подтверждение отсутствия субплеврального помогает различить NSIP (спарение апексов) от UIP (субплевральное)."
+    },
+    {
+      "scenario_id": "RET_004",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с воздушными ловушками (мозаичная перфузия)"
+      },
+      "known_nodes": [
+        "reticulation",
+        "air_trapping",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "hp_context",
+        "small_airway_context"
+      ],
+      "expected_next_question_targets": [
+        "centrilobular_nodules",
+        "upper_lobe_distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "clinical_reason_ru": "Воздушные ловушки + ретикуляция = гиперсенситивный пневмонит или малые дыхательные пути. Центрилобулярные узелки помогают подтвердить HP."
+    },
+    {
+      "scenario_id": "RET_005",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с консолидацией в субплевральных отделах"
+      },
+      "known_nodes": [
+        "reticulation",
+        "consolidation",
+        "subpleural_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "organizing_pneumonia_context"
+      ],
+      "expected_next_question_targets": [
+        "air_bronchogram",
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Ретикуляция + консолидация в субплевральных = OP или фиброз OP. Air bronchogram различает OP (всегда есть) от чистого фиброза."
+    },
+    {
+      "scenario_id": "RET_006",
+      "pattern": "reticulation",
+      "priority": "medium",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Тонкая ретикуляция, диффузная, нет четкого преобладания"
+      },
+      "known_nodes": [
+        "reticulation",
+        "bilateral",
+        "no_dominant_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "expected_next_question_targets": [
+        "subpleural_distribution",
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Диффузная ретикуляция без четкого преобладания требует уточнения распределения (UIP субплевральное-базальное vs NSIP диффузное)."
+    },
+    {
+      "scenario_id": "RET_007",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с линейными уплотнениями, субплевральное, нижние доли"
+      },
+      "known_nodes": [
+        "reticulation",
+        "traction_bronchiectasis",
+        "subpleural_distribution",
+        "lower_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "uip_context"
+      ],
+      "expected_next_question_targets": [
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Ретикуляция + тракционные бронхоэктазы + субплевральное-базальное = UIP вероятен. Сотовая перестройка уточняет диагноз UIP."
+    },
+    {
+      "scenario_id": "RET_008",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с матовым стеклом, базальное преобладание"
+      },
+      "known_nodes": [
+        "reticulation",
+        "ground_glass",
+        "lower_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "nsip_context"
+      ],
+      "expected_next_question_targets": [
+        "subpleural_distribution",
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation",
+        "air_trapping"
+      ],
+      "clinical_reason_ru": "Матовое стекло + ретикуляция + базальное = NSIP вероятнее UIP. Подтверждение субплевральности помогает различить UIP (всегда субплевральное) от NSIP."
+    },
+    {
+      "scenario_id": "RET_009",
+      "pattern": "reticulation",
+      "priority": "medium",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Грубая ретикуляция с искажением архитектоники"
+      },
+      "known_nodes": [
+        "reticulation",
+        "architectural_distortion",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context",
+        "advanced_fibrosis_context"
+      ],
+      "expected_next_question_targets": [
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Грубая ретикуляция с искажением архитектоники = продвинутый фиброз. Сотовая перестройка и тракционные бронхоэктазы уточняют стадию UIP."
+    },
+    {
+      "scenario_id": "RET_010",
+      "pattern": "reticulation",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Ретикуляция с преобладанием верхних долей, нет компонентов фиброза"
+      },
+      "known_nodes": [
+        "reticulation",
+        "upper_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "hp_context",
+        "granulomatous_context"
+      ],
+      "expected_next_question_targets": [
+        "centrilobular_nodules",
+        "air_trapping"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "tree_in_bud",
+        "traction_bronchiectasis"
+      ],
+      "clinical_reason_ru": "Верхнее-долевая ретикуляция без фиброза маркеров = HP или саркоидоз вероятнее UIP. Центрилобулярные узелки и воздушные ловушки подтверждают HP."
+    },
+    {
+      "scenario_id": "GGO_001",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Фокальное матовое стекло в субплевральном отделе, без консолидации"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "focal",
+        "subpleural_distribution"
+      ],
+      "activated_contexts": [
+        "alveolar_inflammatory_context",
+        "malignancy_risk_context"
+      ],
+      "expected_next_question_targets": [
+        "solid_component",
+        "malignancy_risk"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "clinical_reason_ru": "Фокальное субплевральное матовое стекло = малигнизация риск. КРИТИЧНО спросить о солидном компоненте и оценить риск аденокарциномы."
+    },
+    {
+      "scenario_id": "GGO_002",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Фокальное матовое стекло с солидным компонентом в субплевральном отделе"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "solid_component",
+        "focal",
+        "subpleural_distribution"
+      ],
+      "activated_contexts": [
+        "malignancy_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "malignancy_risk"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "consolidation",
+        "tree_in_bud"
+      ],
+      "clinical_reason_ru": "Солидный компонент в фокальном матовом стекле = малигнизация высоко вероятна. КРИТИЧНО оценить риск, возможны инвазивная аденокарцинома."
+    },
+    {
+      "scenario_id": "GGO_003",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Матовое стекло с консолидацией, периферическое распределение"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "consolidation",
+        "peripheral_distribution"
+      ],
+      "activated_contexts": [
+        "alveolar_consolidation_context",
+        "op_likely_context"
+      ],
+      "expected_next_question_targets": [
+        "air_bronchogram"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Матовое стекло + консолидация + периферическое = OP вероятна. Air bronchogram уточняет консолидацию типа (OP vs пневмонии)."
+    },
+    {
+      "scenario_id": "GGO_004",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Диффузное матовое стекло, двусторонне, без консолидации, нет субплевральной локализации"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "diffuse",
+        "bilateral",
+        "no_consolidation"
+      ],
+      "activated_contexts": [
+        "alveolar_inflammatory_context"
+      ],
+      "expected_next_question_targets": [
+        "distribution",
+        "tree_in_bud"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Диффузное матовое стекло без консолидации = отёк, интерстициальное воспаление или ILD. Распределение и tree-in-bud помогают различить инфекцию от ILD."
+    },
+    {
+      "scenario_id": "GGO_005",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Матовое стекло с tree-in-bud паттерном"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "tree_in_bud",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "infectious_context",
+        "viral_pneumonia_context"
+      ],
+      "expected_next_question_targets": [
+        "upper_lobe_distribution",
+        "consolidation"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "cavitation",
+        "subpleural_distribution"
+      ],
+      "clinical_reason_ru": "Матовое стекло + tree-in-bud = вирусная пневмонія или острая инфекция. Верхние доли и консолидация помогают различить вирусное от ТБ и фиброза."
+    },
+    {
+      "scenario_id": "GGO_006",
+      "pattern": "ground_glass",
+      "priority": "medium",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Матовое стекло в субплевральных отделах нижних долей, без консолидации"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "subpleural_distribution",
+        "lower_lobe_distribution"
+      ],
+      "activated_contexts": [
+        "alveolar_inflammatory_context",
+        "ild_context"
+      ],
+      "expected_next_question_targets": [
+        "reticulation",
+        "honeycombing"
+      ],
+      "forbidden_question_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "clinical_reason_ru": "Матовое стекло субплевральное-базальное = возможен ранний фиброз. Ретикуляция и сотовая перестройка помогают оценить фиброз компонент."
+    },
+    {
+      "scenario_id": "GGO_007",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Мультифокальное матовое стекло, нет консолидации, нет четкого преобладания"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "multifocal",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "alveolar_inflammatory_context"
+      ],
+      "expected_next_question_targets": [
+        "distribution",
+        "consolidation"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Мультифокальное матовое стекло требует уточнения распределения (вирусное vs фиброз vs отёк). Консолидация различает острое воспаление."
+    },
+    {
+      "scenario_id": "GGO_008",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Фокальное матовое стекло с солидным компонентом, периферическое-субплевральное"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "solid_component",
+        "focal",
+        "subpleural_distribution",
+        "peripheral_distribution"
+      ],
+      "activated_contexts": [
+        "malignancy_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "malignancy_risk"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "tree_in_bud",
+        "consolidation"
+      ],
+      "clinical_reason_ru": "Фокальное матовое стекло с солидным компонентом в периферическом расположении = инвазивная аденокарцинома вероятна. КРИТИЧНО оценить риск малигнизации."
+    },
+    {
+      "scenario_id": "GGO_009",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Матовое стекло с консолидацией и air bronchogram"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "consolidation",
+        "air_bronchogram"
+      ],
+      "activated_contexts": [
+        "alveolar_consolidation_context",
+        "op_confirmed_context"
+      ],
+      "expected_next_question_targets": [
+        "distribution"
+      ],
+      "forbidden_question_targets": [
+        "honeycombing",
+        "tree_in_bud",
+        "cavitation"
+      ],
+      "clinical_reason_ru": "Air bronchogram + консолидация + матовое стекло = OP подтверждена. Распределение уточняет локализацию и прогноз."
+    },
+    {
+      "scenario_id": "GGO_010",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "status": "pending_manual_validation",
+      "imaging_findings": {
+        "description_ru": "Матовое стекло с ретикуляцией и субплевральным расположением"
+      },
+      "known_nodes": [
+        "ground_glass",
+        "reticulation",
+        "subpleural_distribution",
+        "bilateral"
+      ],
+      "activated_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "expected_next_question_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "forbidden_question_targets": [
+        "tree_in_bud",
+        "cavitation",
+        "consolidation"
+      ],
+      "clinical_reason_ru": "Матовое стекло + ретикуляция + субплевральное = интерстициальное заболевание. Сотовая перестройка и тракционные бронхоэктазы подтверждают фиброз и оценивают стадию UIP."
+    }
+  ]
+}

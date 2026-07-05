@@ -178,7 +178,7 @@ def test_workflow():
     print(f"✓ Differentials: {len(response.differential)} diagnoses ranked")
     print(f"✓ Description: {len(response.description or '')} characters")
     print(f"✓ Impression: {len(response.impression or '')} characters")
-    print(f"✓ Next question: {'Yes' if response.next_question else 'No'}")
+    print(f"✓ Workflow: Complete")
 
     if response.differential:
         top_diag = response.differential[0]

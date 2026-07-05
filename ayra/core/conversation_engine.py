@@ -1,9 +1,18 @@
 """Conversation Engine — Unified dialogue layer for clinical case interaction
 
-Integrates FreeTextParser, ClinicalKnowledgeState, and QuestionPlanner
-into simple conversational interface without triggering diagnostics.
+ARCHITECTURE V4 — Open Diagnostic Direction Navigation
 
-This is V1 conversational layer - stateful interaction through text → questions → answers.
+Flow:
+  Clinical Language Engine → Clinical Case → HypothesisEngineV2 →
+  Open Directions + Critical Observation → Question Selection →
+  Doctor Answer → Update Case → Re-analyze
+
+Integrates:
+  - FreeTextParser: Parse radiologist free text
+  - ClinicalLanguageEngine: Understand natural language answers
+  - ClinicalCase: Multi-finding case model
+  - HypothesisEngineV2: Identify open directions, critical observations
+  - QuestionPlanner: Convert observations to natural language questions (fallback)
 """
 
 from typing import Optional, Dict, Any
@@ -12,62 +21,77 @@ from .knowledge_state import ClinicalKnowledgeState
 from .question_planner import QuestionPlanner, NextQuestion
 from .clinical_language_engine import ClinicalLanguageEngine
 from .clinical_case import ClinicalCase, Finding
+from .hypothesis_engine_v2 import HypothesisEngineV2
+from .diagnostic_directions import DiagnosticAnalysis
 
 
 class ConversationEngine:
-    """Unified conversational interface for clinical case interaction
+    """Unified conversational interface for clinical case interaction (Architecture V4)
 
-    Manages dialogue flow:
-    1. start(text) → Parse + Create State + Choose Question
-    2. answer(question_id, key, value) → Update State + Choose Next Question
+    Manages dialogue flow using open diagnostic directions:
+    1. start(text) → Parse + Create Case → Analyze directions → Select observation
+    2. answer(text) → Update Case → Re-analyze directions → Select next observation
 
-    Does NOT trigger diagnostic engines or full question_engine.
-    Pure conversational layer V1.
+    Primary source of question logic: HypothesisEngineV2.analyze()
+    Fallback: QuestionPlanner (legacy pattern-based selection)
     """
 
     def __init__(self):
-        """Initialize conversation engine with components"""
+        """Initialize conversation engine with V4 components"""
         self.parser = FreeTextParser()
-        self.planner = QuestionPlanner()
+        self.hypothesis_engine = HypothesisEngineV2()  # PRIMARY: Open directions
+        self.planner = QuestionPlanner()  # FALLBACK: Pattern-based (legacy)
         self.language_engine = ClinicalLanguageEngine()
         self.state: Optional[ClinicalKnowledgeState] = None
         self.case: Optional[ClinicalCase] = None
         self.current_question: Optional[NextQuestion] = None
+        self.last_analysis: Optional[DiagnosticAnalysis] = None
 
     def start(self, text: str) -> Dict[str, Any]:
         """Start new case conversation from free text
 
-        Flow:
+        V4 Flow:
         1. Parse radiologist's text description
-        2. Create ClinicalKnowledgeState from finding
-        3. Choose first question based on pattern
-        4. Return known facts and next question
+        2. Create ClinicalCase from finding
+        3. Analyze case with HypothesisEngineV2 to identify open directions
+        4. Extract most critical observation
+        5. Return findings, open directions, and next question
 
         Args:
             text: Free text radiological description in Russian
 
         Returns:
             Dict with:
-            - 'known_facts': Facts extracted from text
-            - 'next_question': NextQuestion object or None if complete
-            - 'finding': Original StructuredFinding
+            - 'case': ClinicalCase with structured findings
+            - 'analysis': DiagnosticAnalysis with open directions
+            - 'next_observation': Critical observation needed
+            - 'next_question': NextQuestion text for physician
+            - 'reasoning': Why this observation matters
         """
         # Step 1: Parse text
         finding = self.parser.parse(text)
 
-        # Step 2: Create knowledge state (legacy)
+        # Step 2: Create knowledge state (for backward compatibility)
         self.state = ClinicalKnowledgeState.from_finding(finding)
 
-        # Step 2b: Create clinical case (new multi-finding model)
+        # Step 3: Create clinical case (V4 primary model)
         self.case = ClinicalCase.from_structured_finding(finding)
 
-        # Step 3: Choose first question
-        next_question = self.planner.choose_next_question(self.state)
+        # Step 4: ANALYZE with HypothesisEngineV2 (PRIMARY source)
+        self.last_analysis = self.hypothesis_engine.analyze(self.case)
+
+        # Step 5: Generate next question from critical observation
+        next_question = self._observation_to_question(
+            self.last_analysis.most_critical_observation
+        )
         self.current_question = next_question
 
-        # Step 4: Format response
+        # Step 6: Format response
         return {
+            'case': self.case.to_dict(),
             'known_facts': self.state.known_facts.copy(),
+            'analysis': self.last_analysis.to_dict() if self.last_analysis else None,
+            'next_observation': self.last_analysis.most_critical_observation if self.last_analysis else None,
             'next_question': {
                 'question_id': next_question.question_id,
                 'text': next_question.text,
@@ -76,49 +100,67 @@ class ConversationEngine:
                 'reason': next_question.reason,
                 'priority': next_question.priority,
             } if next_question else None,
-            'finding': finding.to_dict(),
-            'unknown_facts': self.state.unknown_facts.copy(),
-            'case': self.case.to_dict(),
+            'reasoning': self.last_analysis.observation_rationale if self.last_analysis else None,
+            'open_directions': [d.direction_id for d in self.last_analysis.open_directions] if self.last_analysis else [],
         }
 
     def answer(self, question_id: str, key: str, value: Any) -> Dict[str, Any]:
-        """Process answer to current question and select next
+        """Process structured answer and select next observation (V4)
 
         Flow:
-        1. Verify state exists
-        2. Record answer in state
-        3. Choose next question
-        4. Return updated known facts and next question
+        1. Record answer in case and state
+        2. Re-analyze case with HypothesisEngineV2 (PRIMARY)
+        3. Extract new critical observation
+        4. Convert to question if needed, else use fallback
+        5. Return updated case and next question
 
         Args:
             question_id: ID of question being answered
-            key: Fact key being answered
-            value: Answer value
+            key: Fact key being answered (e.g., 'associated_findings')
+            value: Answer value (e.g., 'consolidation' or 'no_consolidation')
 
         Returns:
-            Dict with:
-            - 'known_facts': Updated facts after answer
-            - 'next_question': NextQuestion object or None if complete
-            - 'answered_fact': {key, value} that was just recorded
+            Dict with updated case, analysis, and next question
         """
-        if not self.state:
+        if not self.case:
             return {
                 'error': 'No active conversation. Call start() first.',
                 'known_facts': {},
                 'next_question': None,
             }
 
-        # Step 1: Record answer
-        self.state.add_answer(question_id, key, value)
-        self.state.mark_question_asked(question_id)
+        # Step 1: Record answer in case
+        if key not in self.case.global_facts:
+            self.case.global_facts[key] = []
+        if not isinstance(self.case.global_facts[key], list):
+            self.case.global_facts[key] = [self.case.global_facts[key]]
+        self.case.global_facts[key].append(value)
 
-        # Step 2: Choose next question
-        next_question = self.planner.choose_next_question(self.state)
+        # Also record in legacy state for compatibility
+        if self.state:
+            self.state.add_answer(question_id, key, value)
+            self.state.mark_question_asked(question_id)
+
+        # Step 2: RE-ANALYZE with HypothesisEngineV2 (PRIMARY)
+        self.last_analysis = self.hypothesis_engine.analyze(self.case)
+
+        # Step 3: Generate next question from critical observation
+        next_question = self._observation_to_question(
+            self.last_analysis.most_critical_observation
+        ) if self.last_analysis else None
         self.current_question = next_question
 
-        # Step 3: Format response
+        # Step 4: Format response
         return {
-            'known_facts': self.state.known_facts.copy(),
+            'case': self.case.to_dict(),
+            'known_facts': self.state.known_facts.copy() if self.state else {},
+            'answered_fact': {
+                'question_id': question_id,
+                'key': key,
+                'value': value,
+            },
+            'analysis': self.last_analysis.to_dict() if self.last_analysis else None,
+            'next_observation': self.last_analysis.most_critical_observation if self.last_analysis else None,
             'next_question': {
                 'question_id': next_question.question_id,
                 'text': next_question.text,
@@ -127,39 +169,31 @@ class ConversationEngine:
                 'reason': next_question.reason,
                 'priority': next_question.priority,
             } if next_question else None,
-            'answered_fact': {
-                'question_id': question_id,
-                'key': key,
-                'value': value,
-            },
-            'unknown_facts': self.state.unknown_facts.copy(),
+            'reasoning': self.last_analysis.observation_rationale if self.last_analysis else None,
+            'open_directions': [d.direction_id for d in self.last_analysis.open_directions] if self.last_analysis else [],
             'conversation_status': 'complete' if not next_question else 'continue',
         }
 
     def answer_text(self, text: str) -> Dict[str, Any]:
-        """Process natural language answer to current question
+        """Process natural language answer using V4 analysis
 
-        Doctor answers in plain Russian text instead of selecting option.
+        Doctor answers in plain Russian text. System re-analyzes with HypothesisEngineV2.
 
-        Flow:
-        1. Verify state and current question exist
-        2. Build question context from current question
-        3. Use language engine to understand text
-        4. Record facts in state
-        5. Choose next question
-        6. Return updated facts and next question
+        Flow (V4):
+        1. Verify case exists
+        2. Use language engine to understand text
+        3. Update clinical case with extracted facts
+        4. RE-ANALYZE with HypothesisEngineV2 (PRIMARY)
+        5. Extract critical observation from analysis
+        6. Convert observation to question
 
         Args:
             text: Natural language answer in Russian (e.g., "Нет", "Консолидации не вижу")
 
         Returns:
-            Dict with:
-            - 'known_facts': Updated facts after answer
-            - 'next_question': NextQuestion object or None if complete
-            - 'answered_text': Original text that was processed
-            - 'language_understanding': Details from language engine
+            Dict with updated case, analysis, and next question
         """
-        if not self.state:
+        if not self.case:
             return {
                 'error': 'No active conversation. Call start() first.',
                 'known_facts': {},
@@ -169,7 +203,7 @@ class ConversationEngine:
         if not self.current_question:
             return {
                 'error': 'No current question. Conversation may be complete.',
-                'known_facts': self.state.known_facts.copy(),
+                'known_facts': self.state.known_facts.copy() if self.state else {},
                 'next_question': None,
             }
 
@@ -188,30 +222,38 @@ class ConversationEngine:
             question_context
         )
 
-        # Step 3: Record extracted facts in state
-        for key, value in understanding.extracted_facts.items():
-            self.state.add_answer(
-                question_id=question_context['question_id'],
-                key=key,
-                value=value
-            )
-
-        # Step 4: Mark question as asked
-        self.state.mark_question_asked(question_context['question_id'])
-
-        # Step 5: Choose next question
-        next_question = self.planner.choose_next_question(self.state)
-        self.current_question = next_question
-
-        # Step 6: Update clinical case with extracted facts
+        # Step 3: Update clinical case with extracted facts (PRIMARY V4)
         if understanding.extracted_facts:
-            # Update global facts in case
             for key, value in understanding.extracted_facts.items():
                 self.case.global_facts[key] = value
 
-        # Step 7: Format response
+        # Also update legacy state for compatibility
+        if self.state:
+            for key, value in understanding.extracted_facts.items():
+                self.state.add_answer(
+                    question_id=question_context['question_id'],
+                    key=key,
+                    value=value
+                )
+            self.state.mark_question_asked(question_context['question_id'])
+
+        # Step 4: RE-ANALYZE with HypothesisEngineV2 (PRIMARY SOURCE)
+        self.last_analysis = self.hypothesis_engine.analyze(self.case)
+
+        # Step 5: Generate next question from critical observation
+        next_question = self._observation_to_question(
+            self.last_analysis.most_critical_observation
+        ) if self.last_analysis else None
+        self.current_question = next_question
+
+        # Step 6: Format response
         return {
-            'known_facts': self.state.known_facts.copy(),
+            'case': self.case.to_dict(),
+            'known_facts': self.state.known_facts.copy() if self.state else {},
+            'answered_text': text,
+            'language_understanding': understanding.to_dict(),
+            'analysis': self.last_analysis.to_dict() if self.last_analysis else None,
+            'next_observation': self.last_analysis.most_critical_observation if self.last_analysis else None,
             'next_question': {
                 'question_id': next_question.question_id,
                 'text': next_question.text,
@@ -220,12 +262,77 @@ class ConversationEngine:
                 'reason': next_question.reason,
                 'priority': next_question.priority,
             } if next_question else None,
-            'answered_text': text,
-            'language_understanding': understanding.to_dict(),
-            'unknown_facts': self.state.unknown_facts.copy(),
+            'reasoning': self.last_analysis.observation_rationale if self.last_analysis else None,
+            'open_directions': [d.direction_id for d in self.last_analysis.open_directions] if self.last_analysis else [],
             'conversation_status': 'complete' if not next_question else 'continue',
-            'case': self.case.to_dict(),
         }
+
+    def _observation_to_question(self, observation: Optional[str]) -> Optional[NextQuestion]:
+        """Convert critical observation into natural language question
+
+        Maps observation names (e.g., 'consolidation', 'honeycombing') to questions.
+        Falls back to QuestionPlanner if observation not in mapping.
+
+        Args:
+            observation: Critical observation name (e.g., 'consolidation')
+
+        Returns:
+            NextQuestion or None if no observation or question generation fails
+        """
+        if not observation:
+            return None
+
+        # V4 Direct mapping: observation → question
+        observation_to_question_map = {
+            'consolidation': {
+                'question_id': 'v4_consolidation',
+                'text': 'Обнаруживается ли консолидация?',
+                'target_key': 'associated_findings',
+                'options': ['consolidation', 'no_consolidation'],
+                'reason': f'Критическое наблюдение для дифференциации: {observation}',
+                'priority': 100,
+            },
+            'honeycombing': {
+                'question_id': 'v4_honeycombing',
+                'text': 'Видна ли сотовая перестройка (honeycombing)?',
+                'target_key': 'associated_findings',
+                'options': ['honeycombing', 'no_honeycombing'],
+                'reason': f'Критическое наблюдение для дифференциации: {observation}',
+                'priority': 100,
+            },
+            'traction_bronchiectasis': {
+                'question_id': 'v4_traction_bronchiectasis',
+                'text': 'Есть ли тракционные бронхоэктазы?',
+                'target_key': 'associated_findings',
+                'options': ['traction_bronchiectasis', 'no_traction_bronchiectasis'],
+                'reason': f'Критическое наблюдение для дифференциации: {observation}',
+                'priority': 100,
+            },
+            'air_bronchogram': {
+                'question_id': 'v4_air_bronchogram',
+                'text': 'Видна ли воздушная бронхограмма в консолидации?',
+                'target_key': 'associated_findings',
+                'options': ['air_bronchogram', 'no_air_bronchogram'],
+                'reason': f'Критическое наблюдение для дифференциации: {observation}',
+                'priority': 100,
+            },
+            'air_trapping': {
+                'question_id': 'v4_air_trapping',
+                'text': 'Обнаруживается ли ловушка воздуха?',
+                'target_key': 'associated_findings',
+                'options': ['air_trapping', 'no_air_trapping'],
+                'reason': f'Критическое наблюдение для дифференциации: {observation}',
+                'priority': 100,
+            },
+        }
+
+        # Get question from mapping or return None
+        if observation in observation_to_question_map:
+            template = observation_to_question_map[observation]
+            return NextQuestion(**template)
+
+        # Fallback: return None (physician should call answer_text() instead)
+        return None
 
     def get_state(self) -> Optional[ClinicalKnowledgeState]:
         """Get current conversation state

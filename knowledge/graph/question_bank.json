@@ -1,9 +1,10 @@
 {
   "metadata": {
-    "version": "1.0",
-    "total_questions": 12,
+    "version": "1.1",
+    "total_questions": 20,
     "language": "Russian",
-    "pattern": "ground_glass"
+    "pattern": "ground_glass",
+    "notes": "Added universal distribution layer questions"
   },
   "questions": [
     {
@@ -272,6 +273,138 @@
       "diagnostic_value": "Upper lobe distribution with tree-in-bud indicates tuberculosis",
       "rationale": "Верхнедолевая локализация при tree-in-bud - важный маркер туберкулёза",
       "clinical_note": "Верхние доли предпочтительно поражаются при туберкулёзе благодаря особенностям оксигенации"
+    },
+    {
+      "id": "q_subpleural_distribution",
+      "question_ru": "Есть ли субплевральное расположение изменений?",
+      "question_en": "Is distribution subpleural?",
+      "target_characteristic": "subpleural",
+      "options": [
+        {
+          "value": "subpleural",
+          "label_ru": "Да, субплеврально",
+          "label_en": "Yes, subpleural"
+        },
+        {
+          "value": "no_subpleural",
+          "label_ru": "Нет, центральное или иное расположение",
+          "label_en": "No, central or other"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.9,
+      "diagnostic_value": "Subpleural distribution is hallmark of UIP fibrotic disease",
+      "rationale": "Субплевральное расположение характерно для обычной интерстициальной пневмонии"
+    },
+    {
+      "id": "q_basal_distribution",
+      "question_ru": "Есть ли базальное преобладание изменений?",
+      "question_en": "Is there basal predominance?",
+      "target_characteristic": "basal",
+      "options": [
+        {
+          "value": "basal",
+          "label_ru": "Да, базально",
+          "label_en": "Yes, basal"
+        },
+        {
+          "value": "no_basal",
+          "label_ru": "Нет, апикально или диффузно",
+          "label_en": "No, apical or diffuse"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.9,
+      "diagnostic_value": "Basal predominance supports UIP diagnosis",
+      "rationale": "Базальное преобладание типично для фиброзных интерстициальных заболеваний"
+    },
+    {
+      "id": "q_bilateral_distribution",
+      "question_ru": "Есть ли двустороннее поражение?",
+      "question_en": "Is the involvement bilateral?",
+      "target_characteristic": "bilateral",
+      "options": [
+        {
+          "value": "bilateral",
+          "label_ru": "Да, двустороннее",
+          "label_en": "Yes, bilateral"
+        },
+        {
+          "value": "unilateral",
+          "label_ru": "Нет, одностороннее",
+          "label_en": "No, unilateral"
+        }
+      ],
+      "asking_order_priority": 2,
+      "clinical_weight": 0.8,
+      "diagnostic_value": "Bilateral distribution indicates systemic process",
+      "rationale": "Двусторонность указывает на системный характер процесса"
+    },
+    {
+      "id": "q_peripheral_distribution",
+      "question_ru": "Есть ли периферическое распределение?",
+      "question_en": "Is there peripheral distribution?",
+      "target_characteristic": "peripheral",
+      "options": [
+        {
+          "value": "peripheral",
+          "label_ru": "Да, периферически",
+          "label_en": "Yes, peripheral"
+        },
+        {
+          "value": "central",
+          "label_ru": "Нет, центрально",
+          "label_en": "No, central"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.75,
+      "diagnostic_value": "Peripheral vs central distribution helps differentiate diagnoses",
+      "rationale": "Периферическое распределение помогает отличить ОП и HP от централь но расположенного поражения"
+    },
+    {
+      "id": "q_central_distribution",
+      "question_ru": "Есть ли центральное расположение процесса?",
+      "question_en": "Is there central distribution?",
+      "target_characteristic": "central",
+      "options": [
+        {
+          "value": "central",
+          "label_ru": "Да, централь но",
+          "label_en": "Yes, central"
+        },
+        {
+          "value": "peripheral",
+          "label_ru": "Нет, периферически",
+          "label_en": "No, peripheral"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.7,
+      "diagnostic_value": "Central distribution can indicate aspiration or peribronchovascular disease",
+      "rationale": "Центральное расположение может указывать на аспирацию или перибронховаскулярное поражение"
+    },
+    {
+      "id": "q_lower_lobe_distribution",
+      "question_ru": "Есть ли преобладание в нижних долях?",
+      "question_en": "Is there lower lobe predominance?",
+      "target_characteristic": "lower_lobe",
+      "options": [
+        {
+          "value": "lower_lobe",
+          "label_ru": "Да, нижнедолевая локализация",
+          "label_en": "Yes, lower lobe"
+        },
+        {
+          "value": "no_lower_lobe",
+          "label_ru": "Нет, другое распределение",
+          "label_en": "No, other distribution"
+        }
+      ],
+      "asking_order_priority": 4,
+      "clinical_weight": 0.65,
+      "diagnostic_value": "Lower lobe predominance can indicate aspiration or gravity-dependent disease",
+      "rationale": "Нижнедолевое преобладание может указывать на аспирацию или гравитационно-зависимое поражение"
     }
   ]
 }

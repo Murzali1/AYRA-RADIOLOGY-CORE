@@ -1400,6 +1400,60 @@
         "layer": 2,
         "visual_group": "requirement",
         "clinical_priority": 7
+      },
+      {
+        "id": "req_uip_distribution",
+        "type": "required_observation",
+        "label_ru": "требуется: субплеврально-базальное распределение",
+        "label_en": "required: UIP distribution",
+        "description_ru": "Субплеврально-базальное распределение типично для UIP",
+        "category": "requirement",
+        "required_for_direction": "uip_fibrotic_disease",
+        "target_observation": "subpleural",
+        "why_required": "Субплеврально-базальное распределение помогает отличить UIP от NSIP",
+        "importance": 8,
+        "blocks_completion": false,
+        "severity_importance": 8,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 8
+      },
+      {
+        "id": "req_nsip_distribution",
+        "type": "required_observation",
+        "label_ru": "требуется: субплеврально-спасающее распределение",
+        "label_en": "required: NSIP sparing",
+        "description_ru": "Относительная сохранность субплевральной зоны характерна для NSIP",
+        "category": "requirement",
+        "required_for_direction": "nsip",
+        "target_observation": "basal",
+        "why_required": "Субплевральное спасение помогает отличить NSIP от UIP",
+        "importance": 5,
+        "blocks_completion": false,
+        "severity_importance": 5,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 5
+      },
+      {
+        "id": "req_tb_distribution",
+        "type": "required_observation",
+        "label_ru": "требуется: верхнедолевая локализация",
+        "label_en": "required: TB distribution",
+        "description_ru": "Верхнедолевая локализация типична для туберкулёза",
+        "category": "requirement",
+        "required_for_direction": "tuberculosis_active",
+        "target_observation": "upper_lobe",
+        "why_required": "Верхнедолевое поражение - типичная локализация для активного туберкулёза",
+        "importance": 7,
+        "blocks_completion": false,
+        "severity_importance": 7,
+        "audit_status": "validated",
+        "layer": 2,
+        "visual_group": "requirement",
+        "clinical_priority": 7
       }
     ],
     "contexts": [
@@ -2711,6 +2765,225 @@
       "from": "q_upper_lobe",
       "to": "upper_lobe_distribution",
       "relation": "tests",
+      "weight": 1.0
+    },
+    {
+      "from": "ground_glass",
+      "to": "subpleural",
+      "relation": "allows_distribution",
+      "weight": 1.0,
+      "clinical_note": "GGO typically subpleural"
+    },
+    {
+      "from": "ground_glass",
+      "to": "bilateral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "ground_glass",
+      "to": "peripheral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "consolidation",
+      "to": "bilateral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "consolidation",
+      "to": "peripheral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "consolidation",
+      "to": "central",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "reticulation",
+      "to": "subpleural",
+      "relation": "allows_distribution",
+      "weight": 1.0,
+      "clinical_note": "Reticulation often subpleural"
+    },
+    {
+      "from": "reticulation",
+      "to": "basal",
+      "relation": "allows_distribution",
+      "weight": 1.0,
+      "clinical_note": "ILD typically basal"
+    },
+    {
+      "from": "traction_bronchiectasis",
+      "to": "subpleural",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "traction_bronchiectasis",
+      "to": "basal",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "honeycombing",
+      "to": "subpleural",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "honeycombing",
+      "to": "basal",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "upper_lobe",
+      "relation": "allows_distribution",
+      "weight": 1.0,
+      "clinical_note": "TB typical upper lobe"
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "bilateral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "air_trapping",
+      "to": "bilateral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "air_trapping",
+      "to": "peripheral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "centrilobular_nodules",
+      "to": "bilateral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "centrilobular_nodules",
+      "to": "peripheral",
+      "relation": "allows_distribution",
+      "weight": 1.0
+    },
+    {
+      "from": "subpleural",
+      "to": "uip_fibrotic_disease",
+      "relation": "supports",
+      "weight": 4.0,
+      "clinical_note": "Subpleural distribution is hallmark of UIP"
+    },
+    {
+      "from": "basal",
+      "to": "uip_fibrotic_disease",
+      "relation": "supports",
+      "weight": 4.5,
+      "clinical_note": "Basal predominance typical for UIP"
+    },
+    {
+      "from": "subpleural",
+      "to": "nsip",
+      "relation": "supports",
+      "weight": 3.0
+    },
+    {
+      "from": "peripheral",
+      "to": "organizing_pneumonia",
+      "relation": "supports",
+      "weight": 2.0
+    },
+    {
+      "from": "bilateral",
+      "to": "organizing_pneumonia",
+      "relation": "supports",
+      "weight": 2.0
+    },
+    {
+      "from": "upper_lobe",
+      "to": "tuberculosis_active",
+      "relation": "supports",
+      "weight": 3.0,
+      "clinical_note": "Upper lobe predilection supports TB"
+    },
+    {
+      "from": "bilateral",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 2.5
+    },
+    {
+      "from": "peripheral",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 2.5
+    },
+    {
+      "from": "uip_fibrotic_disease",
+      "to": "req_uip_distribution",
+      "relation": "requires_observation",
+      "weight": 1.5,
+      "clinical_note": "UIP requires subpleural distribution"
+    },
+    {
+      "from": "req_uip_distribution",
+      "to": "subpleural",
+      "relation": "targets_observation",
+      "weight": 1,
+      "clinical_note": "Targets subpleural distribution"
+    },
+    {
+      "from": "subpleural",
+      "to": "req_uip_distribution",
+      "relation": "satisfied_by",
+      "weight": 1.5
+    },
+    {
+      "from": "nsip",
+      "to": "req_nsip_distribution",
+      "relation": "requires_observation",
+      "weight": 1.0
+    },
+    {
+      "from": "req_nsip_distribution",
+      "to": "basal",
+      "relation": "targets_observation",
+      "weight": 1
+    },
+    {
+      "from": "basal",
+      "to": "req_nsip_distribution",
+      "relation": "satisfied_by",
+      "weight": 1.0
+    },
+    {
+      "from": "tuberculosis_active",
+      "to": "req_tb_distribution",
+      "relation": "requires_observation",
+      "weight": 1.0
+    },
+    {
+      "from": "req_tb_distribution",
+      "to": "upper_lobe",
+      "relation": "targets_observation",
+      "weight": 1
+    },
+    {
+      "from": "upper_lobe",
+      "to": "req_tb_distribution",
+      "relation": "satisfied_by",
       "weight": 1.0
     }
   ]

@@ -10,6 +10,7 @@ from typing import Optional, Dict, Any
 from .free_text_parser import FreeTextParser, StructuredFinding
 from .knowledge_state import ClinicalKnowledgeState
 from .question_planner import QuestionPlanner, NextQuestion
+from .clinical_language_engine import ClinicalLanguageEngine
 
 
 class ConversationEngine:
@@ -27,7 +28,9 @@ class ConversationEngine:
         """Initialize conversation engine with components"""
         self.parser = FreeTextParser()
         self.planner = QuestionPlanner()
+        self.language_engine = ClinicalLanguageEngine()
         self.state: Optional[ClinicalKnowledgeState] = None
+        self.current_question: Optional[NextQuestion] = None
 
     def start(self, text: str) -> Dict[str, Any]:
         """Start new case conversation from free text
@@ -55,6 +58,7 @@ class ConversationEngine:
 
         # Step 3: Choose first question
         next_question = self.planner.choose_next_question(self.state)
+        self.current_question = next_question
 
         # Step 4: Format response
         return {
@@ -104,6 +108,7 @@ class ConversationEngine:
 
         # Step 2: Choose next question
         next_question = self.planner.choose_next_question(self.state)
+        self.current_question = next_question
 
         # Step 3: Format response
         return {
@@ -125,6 +130,90 @@ class ConversationEngine:
             'conversation_status': 'complete' if not next_question else 'continue',
         }
 
+    def answer_text(self, text: str) -> Dict[str, Any]:
+        """Process natural language answer to current question
+
+        Doctor answers in plain Russian text instead of selecting option.
+
+        Flow:
+        1. Verify state and current question exist
+        2. Build question context from current question
+        3. Use language engine to understand text
+        4. Record facts in state
+        5. Choose next question
+        6. Return updated facts and next question
+
+        Args:
+            text: Natural language answer in Russian (e.g., "Нет", "Консолидации не вижу")
+
+        Returns:
+            Dict with:
+            - 'known_facts': Updated facts after answer
+            - 'next_question': NextQuestion object or None if complete
+            - 'answered_text': Original text that was processed
+            - 'language_understanding': Details from language engine
+        """
+        if not self.state:
+            return {
+                'error': 'No active conversation. Call start() first.',
+                'known_facts': {},
+                'next_question': None,
+            }
+
+        if not self.current_question:
+            return {
+                'error': 'No current question. Conversation may be complete.',
+                'known_facts': self.state.known_facts.copy(),
+                'next_question': None,
+            }
+
+        # Step 1: Build question context
+        question_context = {
+            'question_id': self.current_question.question_id,
+            'target_key': self.current_question.target_key,
+            'positive_value': self.current_question.options[0] if self.current_question.options else None,
+            'negative_value': self.current_question.options[1] if len(self.current_question.options) > 1 else None,
+        }
+
+        # Step 2: Understand text with language engine
+        understanding = self.language_engine.understand(
+            text,
+            'question_answer',
+            question_context
+        )
+
+        # Step 3: Record extracted facts in state
+        for key, value in understanding.extracted_facts.items():
+            self.state.add_answer(
+                question_id=question_context['question_id'],
+                key=key,
+                value=value
+            )
+
+        # Step 4: Mark question as asked
+        self.state.mark_question_asked(question_context['question_id'])
+
+        # Step 5: Choose next question
+        next_question = self.planner.choose_next_question(self.state)
+        self.current_question = next_question
+
+        # Step 6: Format response
+        return {
+            'known_facts': self.state.known_facts.copy(),
+            'next_question': {
+                'question_id': next_question.question_id,
+                'text': next_question.text,
+                'target_key': next_question.target_key,
+                'options': next_question.options,
+                'reason': next_question.reason,
+                'priority': next_question.priority,
+            } if next_question else None,
+            'answered_text': text,
+            'language_understanding': understanding.to_dict(),
+            'unknown_facts': self.state.unknown_facts.copy(),
+            'conversation_status': 'complete' if not next_question else 'continue',
+        }
+
     def get_state(self) -> Optional[ClinicalKnowledgeState]:
         """Get current conversation state
 
@@ -136,6 +225,7 @@ class ConversationEngine:
     def reset(self) -> None:
         """Reset conversation (start fresh case)"""
         self.state = None
+        self.current_question = None
 
     def diagnose(self) -> Dict[str, Any]:
         """Trigger diagnostic engine on current state
@@ -348,9 +438,63 @@ def self_test():
     status5 = '✓ PASS' if test5_pass else '✗ FAIL'
     print(f"\nTest 5: {status5}")
 
+    # Test 6: answer_text() with natural language
+    print(f"\n[TEST 6] ANSWER_TEXT: Natural Language Answer")
+    engine.reset()
+
+    text6a = "Вижу локальный очаг матового стекла в средней доле правого легкого"
+    result6a = engine.start(text6a)
+    print(f"Start: {text6a}")
+
+    text6b = "Нет, консолидации не вижу"
+    print(f"Answer (text): {text6b}")
+
+    result6 = engine.answer_text(text6b)
+
+    print(f"\nResponse:")
+    print(f"  answered_text: {result6['answered_text']}")
+    print(f"  known_facts.associated_findings: {result6['known_facts'].get('associated_findings')}")
+    print(f"  next_question: {result6['next_question']}")
+    print(f"  conversation_status: {result6['conversation_status']}")
+
+    test6_pass = (
+        result6['known_facts'].get('associated_findings') == ['no_consolidation'] and
+        result6['next_question'] is None and
+        result6['conversation_status'] == 'complete'
+    )
+
+    status6 = '✓ PASS' if test6_pass else '✗ FAIL'
+    print(f"\nTest 6: {status6}")
+
+    # Test 7: answer_text() with severity modifier
+    print(f"\n[TEST 7] ANSWER_TEXT: With Severity Modifier")
+    engine.reset()
+
+    text7a = "Вижу локальный очаг матового стекла в средней доле правого легкого"
+    result7a = engine.start(text7a)
+    print(f"Start: {text7a}")
+
+    text7b = "Есть небольшой участок консолидации"
+    print(f"Answer (text): {text7b}")
+
+    result7 = engine.answer_text(text7b)
+
+    print(f"\nResponse:")
+    print(f"  answered_text: {result7['answered_text']}")
+    print(f"  known_facts.associated_findings: {result7['known_facts'].get('associated_findings')}")
+    print(f"  known_facts.severity: {result7['known_facts'].get('severity')}")
+
+    test7_pass = (
+        result7['known_facts'].get('associated_findings') == ['consolidation'] and
+        result7['known_facts'].get('severity') == 'mild'
+    )
+
+    status7 = '✓ PASS' if test7_pass else '✗ FAIL'
+    print(f"\nTest 7: {status7}")
+
     # Summary
     print("\n" + "="*80)
-    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass, test5_pass])
+    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass, test5_pass, test6_pass, test7_pass])
     if all_pass:
         print("ALL TESTS: ✓ PASS")
     else:

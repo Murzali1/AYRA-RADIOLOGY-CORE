@@ -1516,6 +1516,54 @@
       "audit_status": "validated"
     },
     {
+      "from": "reticulation",
+      "to": "fibrotic_ild_syndrome",
+      "relation": "supports",
+      "weight": 3.0,
+      "clinical_note": "Reticulation is hallmark of fibrotic ILD syndrome",
+      "visual_strength": 3,
+      "visual_color": "green",
+      "animation_type": "flow",
+      "visibility": "visible",
+      "audit_status": "validated"
+    },
+    {
+      "from": "reticulation",
+      "to": "nsip",
+      "relation": "supports",
+      "weight": 3.0,
+      "clinical_note": "Reticulation supports NSIP diagnosis",
+      "visual_strength": 3,
+      "visual_color": "green",
+      "animation_type": "flow",
+      "visibility": "visible",
+      "audit_status": "validated"
+    },
+    {
+      "from": "reticulation",
+      "to": "uip_fibrotic_disease",
+      "relation": "supports",
+      "weight": 3.5,
+      "clinical_note": "Reticulation is foundation pattern for UIP diagnosis",
+      "visual_strength": 4,
+      "visual_color": "green",
+      "animation_type": "flow",
+      "visibility": "visible",
+      "audit_status": "validated"
+    },
+    {
+      "from": "reticulation",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 2.0,
+      "clinical_note": "Reticulation can occur in HP context",
+      "visual_strength": 2,
+      "visual_color": "green",
+      "animation_type": "flow",
+      "visibility": "visible",
+      "audit_status": "validated"
+    },
+    {
       "from": "traction_bronchiectasis",
       "to": "fibrotic_pattern",
       "relation": "supports",
@@ -2488,6 +2536,13 @@
       "to": "infectious_context",
       "relation": "activates_context",
       "weight": 1.0
+    },
+    {
+      "from": "fibrotic_ild_context",
+      "to": "traction_bronchiectasis",
+      "relation": "allows_question",
+      "weight": 1.0,
+      "clinical_note": "Traction bronchiectasis is diagnostic marker of fibrotic disease"
     },
     {
       "from": "fibrotic_ild_context",

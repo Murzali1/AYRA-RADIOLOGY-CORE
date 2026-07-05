@@ -11,6 +11,7 @@ from .free_text_parser import FreeTextParser, StructuredFinding
 from .knowledge_state import ClinicalKnowledgeState
 from .question_planner import QuestionPlanner, NextQuestion
 from .clinical_language_engine import ClinicalLanguageEngine
+from .clinical_case import ClinicalCase, Finding
 
 
 class ConversationEngine:
@@ -30,6 +31,7 @@ class ConversationEngine:
         self.planner = QuestionPlanner()
         self.language_engine = ClinicalLanguageEngine()
         self.state: Optional[ClinicalKnowledgeState] = None
+        self.case: Optional[ClinicalCase] = None
         self.current_question: Optional[NextQuestion] = None
 
     def start(self, text: str) -> Dict[str, Any]:
@@ -53,8 +55,11 @@ class ConversationEngine:
         # Step 1: Parse text
         finding = self.parser.parse(text)
 
-        # Step 2: Create knowledge state
+        # Step 2: Create knowledge state (legacy)
         self.state = ClinicalKnowledgeState.from_finding(finding)
+
+        # Step 2b: Create clinical case (new multi-finding model)
+        self.case = ClinicalCase.from_structured_finding(finding)
 
         # Step 3: Choose first question
         next_question = self.planner.choose_next_question(self.state)
@@ -73,6 +78,7 @@ class ConversationEngine:
             } if next_question else None,
             'finding': finding.to_dict(),
             'unknown_facts': self.state.unknown_facts.copy(),
+            'case': self.case.to_dict(),
         }
 
     def answer(self, question_id: str, key: str, value: Any) -> Dict[str, Any]:
@@ -197,7 +203,13 @@ class ConversationEngine:
         next_question = self.planner.choose_next_question(self.state)
         self.current_question = next_question
 
-        # Step 6: Format response
+        # Step 6: Update clinical case with extracted facts
+        if understanding.extracted_facts:
+            # Update global facts in case
+            for key, value in understanding.extracted_facts.items():
+                self.case.global_facts[key] = value
+
+        # Step 7: Format response
         return {
             'known_facts': self.state.known_facts.copy(),
             'next_question': {
@@ -212,6 +224,7 @@ class ConversationEngine:
             'language_understanding': understanding.to_dict(),
             'unknown_facts': self.state.unknown_facts.copy(),
             'conversation_status': 'complete' if not next_question else 'continue',
+            'case': self.case.to_dict(),
         }
 
     def get_state(self) -> Optional[ClinicalKnowledgeState]:
@@ -222,9 +235,18 @@ class ConversationEngine:
         """
         return self.state
 
+    def get_case(self) -> Optional[ClinicalCase]:
+        """Get current clinical case
+
+        Returns:
+            ClinicalCase or None if no active conversation
+        """
+        return self.case
+
     def reset(self) -> None:
         """Reset conversation (start fresh case)"""
         self.state = None
+        self.case = None
         self.current_question = None
 
     def diagnose(self) -> Dict[str, Any]:
@@ -492,9 +514,67 @@ def self_test():
     status7 = '✓ PASS' if test7_pass else '✗ FAIL'
     print(f"\nTest 7: {status7}")
 
+    # Test 8: Clinical case creation in start()
+    print(f"\n[TEST 8] CLINICAL CASE: Created in start()")
+    engine.reset()
+
+    text8 = "Вижу локальный очаг матового стекла в средней доле правого легкого"
+    result8 = engine.start(text8)
+
+    print(f"Input: {text8}")
+    print(f"\nCase info:")
+    print(f"  case_id: {result8.get('case', {}).get('case_id')}")
+    print(f"  findings_count: {len(result8.get('case', {}).get('findings', []))}")
+
+    case = engine.get_case()
+    if case:
+        print(f"  first finding pattern: {case.findings[0].pattern if case.findings else None}")
+        test8_pass = (
+            len(case.findings) == 1 and
+            case.findings[0].pattern == 'ground_glass'
+        )
+    else:
+        test8_pass = False
+
+    status8 = '✓ PASS' if test8_pass else '✗ FAIL'
+    print(f"\nTest 8: {status8}")
+
+    # Test 9: Clinical case updated in answer_text()
+    print(f"\n[TEST 9] CLINICAL CASE: Updated in answer_text()")
+    text9 = "Нет, консолидации не вижу"
+    print(f"Answer: {text9}")
+
+    result9 = engine.answer_text(text9)
+
+    print(f"\nCase info after answer:")
+    print(f"  findings_count: {len(result9.get('case', {}).get('findings', []))}")
+    print(f"  global_facts: {result9.get('case', {}).get('global_facts', {})}")
+
+    case = engine.get_case()
+    if case:
+        test9_pass = (
+            'no_consolidation' in case.global_facts.get('associated_findings', []) or
+            'associated_findings' in case.global_facts
+        )
+    else:
+        test9_pass = False
+
+    status9 = '✓ PASS' if test9_pass else '✗ FAIL'
+    print(f"\nTest 9: {status9}")
+
+    # Test 10: Clinical case reset
+    print(f"\n[TEST 10] CLINICAL CASE: Reset clears case")
+    engine.reset()
+
+    case = engine.get_case()
+    test10_pass = case is None
+
+    status10 = '✓ PASS' if test10_pass else '✗ FAIL'
+    print(f"Test 10: {status10}")
+
     # Summary
     print("\n" + "="*80)
-    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass, test5_pass, test6_pass, test7_pass])
+    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass, test5_pass, test6_pass, test7_pass, test8_pass, test9_pass, test10_pass])
     if all_pass:
         print("ALL TESTS: ✓ PASS")
     else:

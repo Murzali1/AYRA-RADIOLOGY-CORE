@@ -22,6 +22,200 @@ Think of AYRA not as software, but as a **clinical thinking substrate**—like t
 
 ---
 
+## 1.5. Minimal Ontology Contract (LOCKED ARCHITECTURE)
+
+AYRA's entire reasoning substrate consists of exactly TWO primitives:
+
+### Primitive 1: Node
+
+```
+{
+  id: string,
+  type: string (optional, for classification only),
+  label_ru: string,
+  label_en: string,
+  metadata: object (optional, clinical context)
+}
+```
+
+Any clinical concept is a node. No special types. No privileged categories.
+
+### Primitive 2: Edge
+
+```
+{
+  from: node_id,
+  to: node_id,
+  relation: string (one of: 6 types below),
+  weight: float (positive or negative),
+  conditions: object (optional, context gates),
+  metadata: object (optional, clinical rationale)
+}
+```
+
+Any relationship between concepts is an edge. Weight encodes directionality and strength.
+
+---
+
+## Edge Types (Closed Vocabulary)
+
+AYRA uses exactly 6 edge types. **No new types added without architecture board approval.**
+
+### 1. evidence
+**Purpose:** Clinical evidence connection between concepts.
+
+**Weight:** Positive (supports) or negative (contradicts).
+
+**Examples:**
+```
+honeycombing → uip_fibrotic_disease (weight: +4.0)  [strong support]
+tree_in_bud → uip_fibrotic_disease (weight: -3.0)   [contradicts]
+subpleural → uip (weight: +3.5)                       [support]
+cavitation → organizing_pneumonia (weight: -2.0)    [contradicts]
+```
+
+**Principle:** All clinical reasoning is evidence propagation. Positive weights support activation. Negative weights suppress.
+
+### 2. activation
+**Purpose:** Activates context or semantic region.
+
+**Weight:** Typically positive (context activates when source activates).
+
+**Examples:**
+```
+reticulation → fibrotic_ild_context (weight: +1.0)
+tree_in_bud → infectious_context (weight: +1.0)
+ground_glass → alveolar_inflammatory_context (weight: +1.0)
+```
+
+**Principle:** Contexts gate which questions are allowed, which diagnoses are considered.
+
+### 3. question_target
+**Purpose:** Question node resolves a specific evidence/observation node.
+
+**Weight:** Always 1.0 (binary: either the question addresses this node or not).
+
+**Examples:**
+```
+q_honeycombing → honeycombing (weight: 1.0)
+q_cavitation → cavitation (weight: 1.0)
+q_upper_lobe → upper_lobe_distribution (weight: 1.0)
+```
+
+**Principle:** Questions are semantic handles to activate unknown nodes. One question may target one observation node.
+
+### 4. requirement
+**Purpose:** Target node is a prerequisite/gate for evaluating another node.
+
+**Weight:** Typically 1.0-1.5 (indicates necessity).
+
+**Examples:**
+```
+uip_fibrotic_disease → req_uip_honeycombing (weight: 1.5)
+tuberculosis_active → req_tb_cavitation (weight: 1.5)
+```
+
+**Principle:** Epistemic gates. Some diagnoses cannot be evaluated without resolving specific observations.
+
+### 5. safety
+**Purpose:** Links a node to a must-not-miss clinical risk.
+
+**Weight:** Typically high (3.0-5.0) to signal criticality.
+
+**Examples:**
+```
+focal_ground_glass → adenocarcinoma_risk (weight: 3.0)
+honeycombing → advanced_fibrosis_risk (weight: 4.0)
+cavitation → infection_risk (weight: 4.5)
+```
+
+**Principle:** Safety nodes have high propagation weight. Must-not-miss risks activate whenever their source activates.
+
+### 6. conflict
+**Purpose:** Explicit contradiction or incompatibility between concepts.
+
+**Weight:** Negative (typically -2.0 to -5.0).
+
+**Examples:**
+```
+dominant_consolidation → typical_uip_pattern (weight: -3.0)
+bilateral_symmetric → aspiration_pneumonia (weight: -2.5)
+no_honeycombing → uip_mandatory_diagnostic_gate (weight: -5.0)
+```
+
+**Principle:** Conflicts suppress activation. Negative weight indicates mutual incompatibility.
+
+---
+
+## Adding New Edge Types
+
+**FORBIDDEN** without Chief/Doctor approval:
+
+Adding edge types requires documenting:
+1. Why existing 6 types insufficient
+2. Propagation mechanics (how weight flows)
+3. Clinical interpretation
+4. Example edges with weights
+
+**ALLOWED** without approval:
+
+New edges using existing 6 types + arbitrary metadata.
+
+Example:
+```
+{
+  from: "new_finding",
+  to: "new_diagnosis",
+  relation: "evidence",
+  weight: 2.5,
+  metadata: {
+    clinical_rationale: "High specificity for this condition",
+    peer_reviewed_source: "Citation",
+    evidence_strength: "MODERATE"
+  }
+}
+```
+
+Metadata is free-form. Edge type is constrained.
+
+---
+
+## Philosophical Foundation: Supports/Contradicts Are Not Primitives
+
+**OLD THINKING (Rejected):**
+```
+Primitive concepts:
+- supports
+- contradicts
+- requires
+```
+
+**NEW THINKING (Correct):**
+```
+Primitive concepts:
+- Node (any clinical concept)
+- Edge with weight (direction + strength)
+
+Supports/contradicts are semantic INTERPRETATIONS of weight sign:
+- Positive weight = supports/activates
+- Negative weight = contradicts/suppresses
+- |weight| = magnitude of effect
+```
+
+Example:
+
+```
+honeycombing → uip (weight: +4.0)
+  Interpretation: honeycombing SUPPORTS uip
+  
+tree_in_bud → uip (weight: -3.0)
+  Interpretation: tree_in_bud CONTRADICTS uip
+```
+
+Weight is the fundamental primitive. Semantic labels (supports, contradicts) are derived from weight sign.
+
+---
+
 ## 2. Node Philosophy
 
 ### Primitives
@@ -470,39 +664,147 @@ If dataset violates safety constraints, graph activation reflects this as anomal
 
 ---
 
-## 9. Graph Evolution
+## 9. Adding New Disease or Pattern (Locked Protocol)
 
-### Adding Knowledge
+### What You CAN Do
 
-New pattern (e.g., aspiration):
-1. Add node: aspiration_marker
-2. Add edges: aspiration_marker → alveolar_syndrome (support)
-3. Add edges: lower_lobe_distribution → aspiration (support)
-4. Add edges: aspiration → req_aspiration_location (requires)
-5. Done.
+Add new diagnostic direction or pattern:
 
-No algorithm changes. No code changes.
+1. **Create node for diagnosis/pattern**
+   ```json
+   {
+     "id": "aspiration_pneumonia",
+     "label_ru": "Аспирационная пневмония",
+     "label_en": "Aspiration Pneumonia",
+     "type": "diagnostic_direction"
+   }
+   ```
 
-Propagation automatically incorporates new knowledge.
+2. **Add evidence edges from existing evidence nodes to this diagnosis**
+   ```json
+   {
+     "from": "lower_lobe_distribution",
+     "to": "aspiration_pneumonia",
+     "relation": "evidence",
+     "weight": 3.5,
+     "metadata": {"clinical_rationale": "Aspiration gravity-dependent"}
+   },
+   {
+     "from": "consolidation",
+     "to": "aspiration_pneumonia",
+     "relation": "evidence",
+     "weight": 3.0
+   },
+   {
+     "from": "history_of_aspiration",
+     "to": "aspiration_pneumonia",
+     "relation": "evidence",
+     "weight": 4.0
+   }
+   ```
+
+3. **Add contradiction edges to exclude false positives**
+   ```json
+   {
+     "from": "upper_lobe_distribution",
+     "to": "aspiration_pneumonia",
+     "relation": "evidence",
+     "weight": -2.0
+   },
+   {
+     "from": "bilateral_symmetric",
+     "to": "aspiration_pneumonia",
+     "relation": "conflict",
+     "weight": -3.0
+   }
+   ```
+
+4. **Add context activation (optional)**
+   ```json
+   {
+     "from": "aspiration_pneumonia",
+     "to": "aspiration_context",
+     "relation": "activation",
+     "weight": 1.0
+   }
+   ```
+
+5. **Add requirement gates (optional)**
+   ```json
+   {
+     "from": "aspiration_pneumonia",
+     "to": "req_aspiration_location",
+     "relation": "requirement",
+     "weight": 1.5
+   }
+   ```
+
+6. **Add questions that target evidence nodes**
+   ```json
+   {
+     "from": "q_lower_lobe_distribution",
+     "to": "lower_lobe_distribution",
+     "relation": "question_target",
+     "weight": 1.0
+   }
+   ```
+
+7. **Manual clinical testing**
+   - Create 3-5 test scenarios
+   - Run scenarios through system
+   - Verify activation landscape matches clinical intuition
+   - Adjust edge weights until correct
+
+### What You CANNOT Do
+
+❌ **Add Python logic for this diagnosis**
+```python
+if consolidation and lower_lobe and history_aspiration:
+    return "aspiration_pneumonia"  # FORBIDDEN
+```
+
+❌ **Add second reasoning engine**
+```python
+class AspirationEngine:
+    def score_aspiration(self):  # FORBIDDEN
+```
+
+❌ **Hardcode diagnosis-owned rules**
+```python
+aspiration_requirements = ["lower_lobe", "consolidation"]  # FORBIDDEN
+```
+
+❌ **Add new edge types**
+```json
+{
+  "relation": "aspiration_specific_marker"  # FORBIDDEN — use existing 6 types
+}
+```
+
+### Why This Works
+
+Graph edges encode clinical knowledge.
+
+Activation propagation = clinical reasoning.
+
+New diagnosis = new node with edges to existing evidence nodes.
+
+No code changes because the engine only does one thing: propagate activation.
 
 ### Knowledge Validation
-
-Is new knowledge correct?
 
 Test: Does activation landscape make clinical sense?
 
 ```
 Clinical scenario: lower_lobe + consolidation + no_fever
-Expected: aspiration should activate
-Test: Does graph produce high aspiration activation?
+Expected: aspiration_pneumonia should activate significantly
+Actual: Does graph produce high aspiration_pneumonia activation?
 ```
 
-If yes: knowledge is consistent with existing graph.
-If no: edge weights or relations need adjustment.
+If yes: knowledge correct. Deploy.
+If no: adjust edge weights or add missing evidence nodes.
 
-### Iterative Refinement
-
-Refine by adjusting edge weights until activation landscapes match clinical intuition.
+Iterative refinement: Adjust weights until activation matches clinical intuition.
 
 This is empiricism, not specification.
 
@@ -540,51 +842,172 @@ Scales to clinical decision-making ecosystem.
 
 ---
 
-## 11. Future
+## 11. Core Principle: No Diagnostic Logic in Code
 
-### Immediate Extensions
+### AYRA Contains No Diagnostic Logic
+
+AYRA is **not a decision system**.
+
+AYRA is a **propagation system**.
+
+### What AYRA Does NOT Contain
+
+❌ Diagnostic rules
+```python
+if honeycombing and subpleural and traction:
+    return UIP  # FORBIDDEN
+```
+
+❌ Scoring algorithms
+```python
+def score_uip():
+    return 0.3 * honeycombing + 0.4 * traction + ...  # FORBIDDEN
+```
+
+❌ Decision trees
+```
+if consolidation:
+    if peripheral:
+        return OP
+    else:
+        return pneumonia  # FORBIDDEN
+```
+
+❌ Heuristic rankings
+```python
+candidate_diagnoses = sorted_by_priority(...)  # FORBIDDEN
+```
+
+❌ Workflow logic
+```python
+if diagnosis_probable:
+    ask_next_question()  # FORBIDDEN (should emerge from graph)
+```
+
+### What AYRA Contains Instead
+
+✅ **Weighted edges between nodes**
+```json
+{
+  "from": "honeycombing",
+  "to": "uip_fibrotic_disease",
+  "relation": "evidence",
+  "weight": 4.0
+}
+```
+
+✅ **Activation propagation**
+```
+honeycombing.activation × edge.weight → uip.activation
+```
+
+✅ **Network topology**
+```
+Every clinical relationship is an edge.
+Every node has the same interface.
+No special categories.
+```
+
+### Clinical Reasoning Emerges
+
+Diagnosis emerges from node activation.
+
+Questions emerge from network impact.
+
+Safety emerges from edge topology.
+
+All without a single line of diagnostic logic in code.
+
+---
+
+## 12. AYRA Architecture: Locked Contract
+
+### Immutable Foundation
+
+AYRA architecture is **FIXED as Weighted Clinical Activation Graph.**
+
+No future changes to:
+- Node-Edge primitives
+- Activation propagation mechanics
+- Edge weight semantics
+
+### What Cannot Change
+
+❌ Core assumption: diagnosis = result of Python logic
+❌ Second reasoning engine (safety, utility, readability)
+❌ Hard-coded clinical rules
+❌ Node-type hierarchies
+❌ Special diagnostic ownership
+
+### What CAN Change
+
+✅ Add new nodes (new patterns, diseases, observations)
+✅ Add new edges between nodes (new relationships)
+✅ Adjust edge weights (refine strength of relationships)
+✅ Add edges of existing types (evidence, activation, question_target, requirement, safety, conflict)
+✅ Add metadata to edges and nodes (clinical rationale, sources)
+
+### Architecture Lock: Six Edge Types Only
+
+1. **evidence** — Clinical evidence connection (positive/negative weight)
+2. **activation** — Activates context or region
+3. **question_target** — Question resolves observation node
+4. **requirement** — Prerequisite/gate for evaluation
+5. **safety** — Must-not-miss clinical risk
+6. **conflict** — Explicit contradiction
+
+No new edge types without Chief/Doctor approval AND architectural documentation.
+
+### Version Lock
+
+```
+AYRA Specification: Version 1.0
+Release: 2026-07-05
+Status: LOCKED
+```
+
+Future enhancements require versioning:
+- v1.1: Minor edge weight refinements
+- v2.0: New edge types (requires full board review)
+- v3.0: Changes to activation propagation mechanics (requires full rearchitecture)
+
+---
+
+## 13. Future Extensions (Non-Disruptive)
+
+### Compatible Future Directions
 
 **Temporal Edges**
 ```
 finding_A --before--> finding_B (weight: 1.0)
-```
-Encodes sequential knowledge (e.g., cavitation appears before hemoptysis).
-
-**Modality-Specific Activation**
-```
-ground_glass.activation_from_ct = 0.8
-ground_glass.activation_from_xray = 0.3
-```
-Same node, different input channels.
-
-**Bayesian Edges** (future)
-```
-edge.weight_posterior = bayesian_update(edge.weight_prior, evidence)
+Uses existing relation type: evidence (or new type: temporal — requires v2.0)
 ```
 
-### Philosophical Extensions
+**Modality-Specific Nodes**
+```
+ground_glass_from_ct (activation: 0.8)
+ground_glass_from_xray (activation: 0.3)
+New nodes, same propagation mechanics
+```
 
-**Morphological Consciousness**
-What if we ask: what are the minimally sufficient nodes to maintain system identity?
-
-Remove a node that's never activated → system still works.
-Remove a node that's always active → system breaks.
-
-Minimal nodes form the **cortex**, others are **elaborations**.
+**Bayesian Weight Updates**
+```
+edge.weight_posterior = update(edge.weight_prior, evidence)
+Updates edge weights dynamically; propagation unchanged
+```
 
 **Counterfactual Reasoning**
-Suppress a node artificially (e.g., assume honeycombing absent) and observe cascade.
-
-What diagnoses disappear? What remains?
-
-This is clinical reasoning: "if honeycombing were absent, I would think..."
+```
+Suppress node artificially, observe cascade.
+No code changes; pure graph manipulation.
+```
 
 **Anomaly Detection**
-Pattern in graph: if X activates, Y always follows.
-
+```
+Pattern: if X activates, Y always follows.
 Real case: X activates but Y doesn't.
-
-Flag as anomaly. Possible novel disease, possible error in imaging.
+Flag as anomaly without changing propagation.
+```
 
 ---
 
@@ -593,6 +1016,20 @@ Flag as anomaly. Possible novel disease, possible error in imaging.
 AYRA is not software implementing diagnostic rules.
 
 AYRA is a **weighted network that thinks through activation propagation**.
+
+Two primitives:
+1. **Node:** Any clinical concept
+2. **Edge:** Typed weighted relationship
+
+One mechanism:
+- Activation flows through edges
+- Landscape reshapes with each new evidence
+- Questions emerge from network topology
+
+One engine:
+- ClinicalGraphEngine propagates activation
+- No diagnostic logic in code
+- No second reasoning system
 
 No algorithms. No rule engines. No decision trees.
 
@@ -608,5 +1045,9 @@ This is how AYRA thinks.
 
 ---
 
-**Next:** Implement this architecture in visualization. Make the activation landscape visible. Let clinicians see the thinking.
+**Architecture Status:** LOCKED as Weighted Clinical Activation Graph v1.0
+
+**Immutable Until:** Full architectural review and version bump
+
+**Last Updated:** 2026-07-05
 

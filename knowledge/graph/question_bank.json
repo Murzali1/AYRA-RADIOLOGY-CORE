@@ -1,0 +1,208 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "total_questions": 9,
+    "language": "Russian",
+    "pattern": "ground_glass"
+  },
+  "questions": [
+    {
+      "id": "q_consolidation",
+      "question_ru": "Обнаруживается ли консолидация?",
+      "question_en": "Is consolidation present?",
+      "target_characteristic": "consolidation",
+      "options": [
+        {
+          "value": "consolidation",
+          "label_ru": "Да, консолидация",
+          "label_en": "Yes, consolidation present"
+        },
+        {
+          "value": "no_consolidation",
+          "label_ru": "Нет, консолидации нет",
+          "label_en": "No, no consolidation"
+        }
+      ],
+      "asking_order_priority": 1,
+      "clinical_weight": 0.95,
+      "diagnostic_value": "Distinguishes OP/infection from fibrotic ILD",
+      "rationale": "Consolidation presence is critical first discriminator for GGO patterns"
+    },
+    {
+      "id": "q_reticulation",
+      "question_ru": "Есть ли ретикуляция?",
+      "question_en": "Is reticulation present?",
+      "target_characteristic": "reticulation",
+      "options": [
+        {
+          "value": "reticulation",
+          "label_ru": "Да, ретикуляция",
+          "label_en": "Yes, reticulation present"
+        },
+        {
+          "value": "no_reticulation",
+          "label_ru": "Нет, ретикуляции нет",
+          "label_en": "No, no reticulation"
+        }
+      ],
+      "asking_order_priority": 2,
+      "clinical_weight": 0.90,
+      "diagnostic_value": "Indicates chronic fibrotic process, narrows to ILD vs acute disease",
+      "rationale": "Reticulation signals fibrosis component, directs toward NSIP/UIP"
+    },
+    {
+      "id": "q_traction_bronchiectasis",
+      "question_ru": "Есть ли тракционные бронхоэктазы?",
+      "question_en": "Are traction bronchiectasies present?",
+      "target_characteristic": "traction_bronchiectasis",
+      "options": [
+        {
+          "value": "traction_bronchiectasis",
+          "label_ru": "Да, тракционные бронхоэктазы",
+          "label_en": "Yes, traction bronchiectasies present"
+        },
+        {
+          "value": "no_traction_bronchiectasis",
+          "label_ru": "Нет, тракционных бронхоэктаз нет",
+          "label_en": "No, no traction bronchiectasies"
+        }
+      ],
+      "asking_order_priority": 2,
+      "clinical_weight": 0.95,
+      "diagnostic_value": "Confirms fibrotic component, hallmark of UIP and advanced ILD",
+      "rationale": "Traction bronchiectasis is diagnostic for fibrotic disease"
+    },
+    {
+      "id": "q_honeycombing",
+      "question_ru": "Видна ли сотовая перестройка (honeycombing)?",
+      "question_en": "Is honeycombing present?",
+      "target_characteristic": "honeycombing",
+      "options": [
+        {
+          "value": "honeycombing",
+          "label_ru": "Да, сотовая перестройка",
+          "label_en": "Yes, honeycombing present"
+        },
+        {
+          "value": "no_honeycombing",
+          "label_ru": "Нет, сотовой перестройки нет",
+          "label_en": "No, no honeycombing"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 1.0,
+      "diagnostic_value": "Diagnostic for UIP pattern, most specific finding",
+      "rationale": "Honeycombing is definitive for UIP diagnosis"
+    },
+    {
+      "id": "q_air_trapping",
+      "question_ru": "Есть ли воздушные ловушки (mosaic attenuation)?",
+      "question_en": "Is air trapping present?",
+      "target_characteristic": "air_trapping",
+      "options": [
+        {
+          "value": "air_trapping",
+          "label_ru": "Да, воздушная ловушка",
+          "label_en": "Yes, air trapping present"
+        },
+        {
+          "value": "no_air_trapping",
+          "label_ru": "Нет, воздушной ловушки нет",
+          "label_en": "No, no air trapping"
+        }
+      ],
+      "asking_order_priority": 2,
+      "clinical_weight": 0.85,
+      "diagnostic_value": "Hallmark of hypersensitivity pneumonitis, small airway disease",
+      "rationale": "Mosaic pattern (air trapping) directs toward HP diagnosis"
+    },
+    {
+      "id": "q_centrilobular_nodules",
+      "question_ru": "Видны ли центрилобулярные узелки?",
+      "question_en": "Are centrilobular nodules present?",
+      "target_characteristic": "centrilobular_nodules",
+      "options": [
+        {
+          "value": "centrilobular_nodules",
+          "label_ru": "Да, центрилобулярные узелки",
+          "label_en": "Yes, centrilobular nodules present"
+        },
+        {
+          "value": "no_centrilobular_nodules",
+          "label_ru": "Нет, центрилобулярных узелков нет",
+          "label_en": "No, no centrilobular nodules"
+        }
+      ],
+      "asking_order_priority": 2,
+      "clinical_weight": 0.80,
+      "diagnostic_value": "Characteristic of HP and smoking-related lung disease",
+      "rationale": "Centrilobular pattern supports hypersensitivity pneumonitis"
+    },
+    {
+      "id": "q_tree_in_bud",
+      "question_ru": "Видны ли признаки tree-in-bud паттерна?",
+      "question_en": "Is tree-in-bud pattern present?",
+      "target_characteristic": "tree_in_bud",
+      "options": [
+        {
+          "value": "tree_in_bud",
+          "label_ru": "Да, tree-in-bud паттерн",
+          "label_en": "Yes, tree-in-bud pattern present"
+        },
+        {
+          "value": "no_tree_in_bud",
+          "label_ru": "Нет, tree-in-bud паттерна нет",
+          "label_en": "No, no tree-in-bud pattern"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.75,
+      "diagnostic_value": "Indicates small airway disease, viral or atypical infection",
+      "rationale": "Tree-in-bud pattern suggests infection or small airway pathology"
+    },
+    {
+      "id": "q_air_bronchogram",
+      "question_ru": "Видна ли воздушная бронхограмма в консолидации?",
+      "question_en": "Is air bronchogram present in the consolidation?",
+      "target_characteristic": "air_bronchogram",
+      "options": [
+        {
+          "value": "air_bronchogram",
+          "label_ru": "Да, воздушная бронхограмма",
+          "label_en": "Yes, air bronchogram present"
+        },
+        {
+          "value": "no_air_bronchogram",
+          "label_ru": "Нет, воздушной бронхограммы нет",
+          "label_en": "No, no air bronchogram"
+        }
+      ],
+      "asking_order_priority": 4,
+      "clinical_weight": 0.65,
+      "diagnostic_value": "Confirms active consolidation, supports OP/infection diagnosis",
+      "rationale": "Air bronchogram indicates active consolidation, asked only after consolidation confirmed"
+    },
+    {
+      "id": "q_pleural_effusion",
+      "question_ru": "Есть ли плевральный выпот?",
+      "question_en": "Is pleural effusion present?",
+      "target_characteristic": "pleural_effusion",
+      "options": [
+        {
+          "value": "pleural_effusion",
+          "label_ru": "Да, плевральный выпот",
+          "label_en": "Yes, pleural effusion present"
+        },
+        {
+          "value": "no_pleural_effusion",
+          "label_ru": "Нет, плеврального выпота нет",
+          "label_en": "No, no pleural effusion"
+        }
+      ],
+      "asking_order_priority": 3,
+      "clinical_weight": 0.50,
+      "diagnostic_value": "Can support infection diagnosis, lower priority",
+      "rationale": "Pleural effusion supports infection but lower discriminative value"
+    }
+  ]
+}

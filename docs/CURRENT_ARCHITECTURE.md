@@ -185,6 +185,46 @@ _observation_to_question(observation: str) → NextQuestion
 
 ---
 
+### 8. Clinical Knowledge Graph (`clinical_graph_engine.py`)
+**Status:** ACTIVE (Optional Enhanced Reasoning)  
+**Purpose:** Multi-layer clinical reasoning with intermediate abstractions (V2.0)
+
+**Architecture (V2.0):**
+```
+Observation (characteristic node)
+    ↓ [activates via weight > 0 edges]
+Morphologic Pattern (alveolar, interstitial, fibrotic, bronchiolar, small_airway)
+    ↓ [activates]
+Radiologic Syndrome (inflammatory, fibrosing, small_airway_disease, OP, infection)
+    ↓ [scores]
+Diagnostic Direction (organizing_pneumonia, uip, nsip, hp, infection_acute)
+```
+
+**Knowledge Base:**
+- `knowledge/graph/clinical_knowledge_graph.json` — Graph definition (51 nodes, 49 edges)
+- `knowledge/graph/question_bank.json` — Question definitions
+- `knowledge/graph/relation_types.md` — Edge relation reference
+
+**Key Methods:**
+- `activate_nodes()` — Mark known observations + negations + intermediate patterns/syndromes
+- `score_diagnostic_directions()` — Sum edge weights through all active layers
+- `choose_next_question()` — Select highest-value discriminative question
+
+**Philosophy:**
+- ✅ Explicit clinical reasoning encoded as graph edges
+- ✅ Transparent: Every decision explainable via edge weights and relations
+- ✅ Scalable: New patterns add only ~10-20 edges via shared intermediate layers
+- ✅ Backward compatible: Works alongside HypothesisEngineV2 (not replacement)
+
+**Current Scope:**
+- Ground glass (GGO) pattern fully implemented
+- 5 diagnostic directions: UIP, NSIP, OP, HP, Infection
+- 9 questions for discriminative observation selection
+
+**Future:** Can replace HypothesisEngineV2 logic with pure graph-based reasoning as patterns scale
+
+---
+
 ## Archived Components (LEGACY)
 
 ### ❌ hypothesis_engine.py (V3 - Probability-based)
@@ -372,6 +412,7 @@ print(result['next_observation'])
 | DiagnosticDirections | Rule base | ✅ ACTIVE | `diagnostic_directions.py` |
 | ConversationEngine | Orchestrator | ✅ ACTIVE | `conversation_engine.py` |
 | _observation_to_question | Question mapper | ✅ ACTIVE | `conversation_engine.py` |
+| ClinicalGraphEngine | Multi-layer reasoning (V2.0) | ✅ ACTIVE | `ayra/core/clinical_graph_engine.py` |
 | DiagnosticBridge | V3 compat layer | ✅ COMPAT | `diagnostic_bridge.py` |
 | QuestionPlanner | Pattern templates | 🟡 FALLBACK | `question_planner.py` |
 | hypothesis_engine.py | V3 probability engine | ❌ ARCHIVED | `archive/legacy_v3/` |

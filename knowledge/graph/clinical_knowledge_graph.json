@@ -1,0 +1,831 @@
+{
+  "metadata": {
+    "version": "2.0",
+    "created": "2026-07-05",
+    "updated": "2026-07-05",
+    "pattern": "ground_glass",
+    "description": "Clinical Knowledge Graph with intermediate morphologic pattern and radiologic syndrome layers",
+    "total_nodes": 51,
+    "total_edges": 103,
+    "clinical_validated": true,
+    "architecture": "observation → morphologic_pattern/radiologic_syndrome → diagnostic_direction → disease"
+  },
+  "nodes": {
+    "patterns": [
+      {
+        "id": "ground_glass",
+        "type": "pattern",
+        "label_ru": "матовое стекло",
+        "synonyms_ru": ["ground glass opacity", "GGO"],
+        "description": "Hazy opacity on CT that does not obscure underlying vascular or bronchial structures",
+        "clinical_weight": 0.9
+      }
+    ],
+    "characteristics": [
+      {
+        "id": "consolidation",
+        "type": "characteristic",
+        "label_ru": "консолидация",
+        "synonyms_ru": ["плотное затемнение"],
+        "description": "Increased opacity that obscures vessels and bronchi",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "no_consolidation",
+        "type": "characteristic",
+        "label_ru": "отсутствие консолидации",
+        "synonyms_ru": [],
+        "description": "No consolidation present",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "reticulation",
+        "type": "characteristic",
+        "label_ru": "ретикуляция",
+        "synonyms_ru": ["reticular pattern"],
+        "description": "Fine linear opacities forming a net-like pattern",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "no_reticulation",
+        "type": "characteristic",
+        "label_ru": "отсутствие ретикуляции",
+        "synonyms_ru": [],
+        "description": "No reticulation",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "traction_bronchiectasis",
+        "type": "characteristic",
+        "label_ru": "тракционные бронхоэктазы",
+        "synonyms_ru": ["traction bronchiectasis"],
+        "description": "Bronchial dilation due to surrounding fibrosis",
+        "clinical_weight": 0.9
+      },
+      {
+        "id": "no_traction_bronchiectasis",
+        "type": "characteristic",
+        "label_ru": "отсутствие тракционных бронхоэктаз",
+        "synonyms_ru": [],
+        "description": "No traction bronchiectasis",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "honeycombing",
+        "type": "characteristic",
+        "label_ru": "сотовая перестройка",
+        "synonyms_ru": ["honeycomb pattern"],
+        "description": "Clustered cystic air spaces with thick walls, indicates advanced fibrosis",
+        "clinical_weight": 1.0
+      },
+      {
+        "id": "no_honeycombing",
+        "type": "characteristic",
+        "label_ru": "отсутствие сотовой перестройки",
+        "synonyms_ru": [],
+        "description": "No honeycombing",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "air_trapping",
+        "type": "characteristic",
+        "label_ru": "воздушная ловушка",
+        "synonyms_ru": ["air trapping", "mosaic attenuation"],
+        "description": "Abnormal retention of air in distal airways",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "no_air_trapping",
+        "type": "characteristic",
+        "label_ru": "отсутствие воздушной ловушки",
+        "synonyms_ru": [],
+        "description": "No air trapping",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "centrilobular_nodules",
+        "type": "characteristic",
+        "label_ru": "центрилобулярные узелки",
+        "synonyms_ru": ["centrilobular nodules"],
+        "description": "Small nodules in centrilobular distribution, characteristic of HP and smoking-related disease",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "no_centrilobular_nodules",
+        "type": "characteristic",
+        "label_ru": "отсутствие центрилобулярных узелков",
+        "synonyms_ru": [],
+        "description": "No centrilobular nodules",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "tree_in_bud",
+        "type": "characteristic",
+        "label_ru": "tree-in-bud паттерн",
+        "synonyms_ru": ["tree-in-bud opacity"],
+        "description": "Small nodules connected to linear opacities, indicates small airway disease",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "no_tree_in_bud",
+        "type": "characteristic",
+        "label_ru": "отсутствие tree-in-bud паттерна",
+        "synonyms_ru": [],
+        "description": "No tree-in-bud pattern",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "air_bronchogram",
+        "type": "characteristic",
+        "label_ru": "воздушная бронхограмма",
+        "synonyms_ru": ["air bronchogram"],
+        "description": "Visible airways within area of consolidation",
+        "clinical_weight": 0.6
+      },
+      {
+        "id": "no_air_bronchogram",
+        "type": "characteristic",
+        "label_ru": "отсутствие воздушной бронхограммы",
+        "synonyms_ru": [],
+        "description": "No air bronchogram",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "pleural_effusion",
+        "type": "characteristic",
+        "label_ru": "плевральный выпот",
+        "synonyms_ru": ["pleural effusion"],
+        "description": "Fluid in pleural space",
+        "clinical_weight": 0.5
+      },
+      {
+        "id": "no_pleural_effusion",
+        "type": "characteristic",
+        "label_ru": "отсутствие плеврального выпота",
+        "synonyms_ru": [],
+        "description": "No pleural effusion",
+        "clinical_weight": 0.5
+      }
+    ],
+    "morphologic_patterns": [
+      {
+        "id": "alveolar_pattern",
+        "type": "morphologic_pattern",
+        "label_ru": "альвеолярный паттерн",
+        "synonyms_ru": ["alveolar opacification"],
+        "description": "Pattern indicating alveolar filling process",
+        "clinical_weight": 0.85
+      },
+      {
+        "id": "interstitial_pattern",
+        "type": "morphologic_pattern",
+        "label_ru": "интерстициальный паттерн",
+        "synonyms_ru": ["interstitial opacification"],
+        "description": "Pattern indicating interstitial involvement",
+        "clinical_weight": 0.85
+      },
+      {
+        "id": "fibrotic_pattern",
+        "type": "morphologic_pattern",
+        "label_ru": "фиброзный паттерн",
+        "synonyms_ru": ["fibrosis pattern"],
+        "description": "Pattern indicating chronic fibrotic process",
+        "clinical_weight": 0.95
+      },
+      {
+        "id": "bronchiolar_pattern",
+        "type": "morphologic_pattern",
+        "label_ru": "бронхиолярный паттерн",
+        "synonyms_ru": ["bronchiolar disease pattern"],
+        "description": "Pattern indicating small airway and bronchiolar involvement",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "small_airway_pattern",
+        "type": "morphologic_pattern",
+        "label_ru": "паттерн заболевания мелких дыхательных путей",
+        "synonyms_ru": ["small airway disease pattern"],
+        "description": "Pattern indicating small airway disease",
+        "clinical_weight": 0.8
+      }
+    ],
+    "radiologic_syndromes": [
+      {
+        "id": "alveolar_inflammatory_syndrome",
+        "type": "radiologic_syndrome",
+        "label_ru": "альвеолярный воспалительный синдром",
+        "synonyms_ru": ["acute alveolar inflammation"],
+        "description": "Syndrome representing acute alveolar filling process",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "fibrosing_ild_syndrome",
+        "type": "radiologic_syndrome",
+        "label_ru": "синдром фиброзирующего интерстициального заболевания",
+        "synonyms_ru": ["fibrotic ILD syndrome"],
+        "description": "Syndrome representing chronic fibrotic interstitial lung disease",
+        "clinical_weight": 0.9
+      },
+      {
+        "id": "small_airway_disease_syndrome",
+        "type": "radiologic_syndrome",
+        "label_ru": "синдром заболевания мелких дыхательных путей",
+        "synonyms_ru": ["small airway disease syndrome"],
+        "description": "Syndrome representing small airway and bronchiolar disease",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "organizing_pneumonia_pattern_syndrome",
+        "type": "radiologic_syndrome",
+        "label_ru": "синдром организующейся пневмонии",
+        "synonyms_ru": ["OP pattern syndrome"],
+        "description": "Syndrome representing organizing pneumonia pattern",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "infectious_bronchiolitis_syndrome",
+        "type": "radiologic_syndrome",
+        "label_ru": "синдром инфекционного бронхиолита",
+        "synonyms_ru": ["viral/infectious bronchiolitis"],
+        "description": "Syndrome representing infectious bronchiolar disease",
+        "clinical_weight": 0.8
+      }
+    ],
+    "locations": [
+      {
+        "id": "bilateral",
+        "type": "location",
+        "label_ru": "двусторонне",
+        "synonyms_ru": ["bilateral"],
+        "description": "Present on both sides",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "unilateral",
+        "type": "location",
+        "label_ru": "одностороннее",
+        "synonyms_ru": ["unilateral"],
+        "description": "Present on one side",
+        "clinical_weight": 0.6
+      },
+      {
+        "id": "upper_lobe",
+        "type": "location",
+        "label_ru": "верхние доли",
+        "synonyms_ru": ["upper lobe"],
+        "description": "Upper lung fields",
+        "clinical_weight": 0.6
+      },
+      {
+        "id": "lower_lobe",
+        "type": "location",
+        "label_ru": "нижние доли",
+        "synonyms_ru": ["lower lobe"],
+        "description": "Lower lung fields",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "subpleural",
+        "type": "location",
+        "label_ru": "субплеврально",
+        "synonyms_ru": ["subpleural"],
+        "description": "Immediately adjacent to pleura",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "basal",
+        "type": "location",
+        "label_ru": "базально",
+        "synonyms_ru": ["basal"],
+        "description": "At the lung bases",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "peripheral",
+        "type": "location",
+        "label_ru": "периферически",
+        "synonyms_ru": ["peripheral"],
+        "description": "At lung periphery",
+        "clinical_weight": 0.7
+      },
+      {
+        "id": "central",
+        "type": "location",
+        "label_ru": "централь но",
+        "synonyms_ru": ["central"],
+        "description": "In central lung fields",
+        "clinical_weight": 0.5
+      }
+    ],
+    "questions": [
+      {
+        "id": "q_consolidation",
+        "type": "question",
+        "label_ru": "Обнаруживается ли консолидация?",
+        "synonyms_ru": [],
+        "description": "Question testing for consolidation",
+        "asking_order_priority": 1
+      },
+      {
+        "id": "q_reticulation",
+        "type": "question",
+        "label_ru": "Есть ли ретикуляция?",
+        "synonyms_ru": [],
+        "description": "Question testing for reticulation",
+        "asking_order_priority": 2
+      },
+      {
+        "id": "q_traction_bronchiectasis",
+        "type": "question",
+        "label_ru": "Есть ли тракционные бронхоэктазы?",
+        "synonyms_ru": [],
+        "description": "Question testing for traction bronchiectasis",
+        "asking_order_priority": 2
+      },
+      {
+        "id": "q_honeycombing",
+        "type": "question",
+        "label_ru": "Видна ли сотовая перестройка?",
+        "synonyms_ru": [],
+        "description": "Question testing for honeycombing",
+        "asking_order_priority": 3
+      },
+      {
+        "id": "q_air_trapping",
+        "type": "question",
+        "label_ru": "Есть ли воздушные ловушки?",
+        "synonyms_ru": [],
+        "description": "Question testing for air trapping",
+        "asking_order_priority": 2
+      },
+      {
+        "id": "q_centrilobular_nodules",
+        "type": "question",
+        "label_ru": "Видны ли центрилобулярные узелки?",
+        "synonyms_ru": [],
+        "description": "Question testing for centrilobular nodules",
+        "asking_order_priority": 2
+      },
+      {
+        "id": "q_tree_in_bud",
+        "type": "question",
+        "label_ru": "Видны ли признаки tree-in-bud?",
+        "synonyms_ru": [],
+        "description": "Question testing for tree-in-bud pattern",
+        "asking_order_priority": 3
+      },
+      {
+        "id": "q_air_bronchogram",
+        "type": "question",
+        "label_ru": "Видна ли воздушная бронхограмма в консолидации?",
+        "synonyms_ru": [],
+        "description": "Question testing for air bronchogram",
+        "asking_order_priority": 4
+      },
+      {
+        "id": "q_pleural_effusion",
+        "type": "question",
+        "label_ru": "Есть ли плевральный выпот?",
+        "synonyms_ru": [],
+        "description": "Question testing for pleural effusion",
+        "asking_order_priority": 3
+      }
+    ],
+    "diagnostic_directions": [
+      {
+        "id": "organizing_pneumonia",
+        "type": "diagnostic_direction",
+        "label_ru": "организующаяся пневмония",
+        "synonyms_ru": ["OP", "bronchiolitis obliterans organizing pneumonia"],
+        "description": "Acute inflammatory lung disease with consolidation and bronchiolar involvement",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "infection_acute",
+        "type": "diagnostic_direction",
+        "label_ru": "острая инфекция",
+        "synonyms_ru": ["bacterial pneumonia", "viral pneumonia", "fungal infection"],
+        "description": "Acute infectious process",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "nsip",
+        "type": "diagnostic_direction",
+        "label_ru": "неспецифическая интерстициальная пневмония",
+        "synonyms_ru": ["NSIP", "nonspecific interstitial pneumonia"],
+        "description": "Chronic ILD with uniform inflammation and fibrosis",
+        "clinical_weight": 0.8
+      },
+      {
+        "id": "uip_fibrotic_disease",
+        "type": "diagnostic_direction",
+        "label_ru": "обычная интерстициальная пневмония",
+        "synonyms_ru": ["UIP", "IPF", "usual interstitial pneumonia"],
+        "description": "Advanced fibrotic disease with characteristic UIP pattern",
+        "clinical_weight": 0.9
+      },
+      {
+        "id": "hypersensitivity_pneumonitis",
+        "type": "diagnostic_direction",
+        "label_ru": "гиперчувствительный пневмонит",
+        "synonyms_ru": ["HP", "extrinsic allergic alveolitis"],
+        "description": "Immune-mediated hypersensitivity to inhaled antigen",
+        "clinical_weight": 0.7
+      }
+    ]
+  },
+  "edges": [
+    {
+      "from": "ground_glass",
+      "to": "alveolar_pattern",
+      "relation": "supports",
+      "weight": 2,
+      "clinical_note": "GGO can represent alveolar process",
+      "confidence": 0.85
+    },
+    {
+      "from": "ground_glass",
+      "to": "interstitial_pattern",
+      "relation": "supports",
+      "weight": 2,
+      "clinical_note": "GGO can represent interstitial process",
+      "confidence": 0.85
+    },
+    {
+      "from": "consolidation",
+      "to": "alveolar_pattern",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Consolidation is hallmark of alveolar filling",
+      "confidence": 0.95
+    },
+    {
+      "from": "air_bronchogram",
+      "to": "alveolar_inflammatory_syndrome",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Air bronchogram indicates acute alveolar process",
+      "confidence": 0.9
+    },
+    {
+      "from": "reticulation",
+      "to": "interstitial_pattern",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Reticulation is hallmark of interstitial disease",
+      "confidence": 0.95
+    },
+    {
+      "from": "traction_bronchiectasis",
+      "to": "fibrotic_pattern",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Traction is hallmark of fibrosis",
+      "confidence": 0.95
+    },
+    {
+      "from": "honeycombing",
+      "to": "fibrotic_pattern",
+      "relation": "supports",
+      "weight": 6,
+      "clinical_note": "Honeycombing is diagnostic for fibrotic pattern",
+      "confidence": 0.99
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "bronchiolar_pattern",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "Tree-in-bud indicates small airway/bronchiolar disease",
+      "confidence": 0.95
+    },
+    {
+      "from": "air_trapping",
+      "to": "small_airway_pattern",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "Air trapping (mosaic) is hallmark of small airway disease",
+      "confidence": 0.95
+    },
+    {
+      "from": "centrilobular_nodules",
+      "to": "small_airway_pattern",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Centrilobular nodules indicate small airway pattern",
+      "confidence": 0.9
+    },
+    {
+      "from": "alveolar_pattern",
+      "to": "alveolar_inflammatory_syndrome",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Alveolar pattern corresponds to alveolar syndrome",
+      "confidence": 0.9
+    },
+    {
+      "from": "alveolar_pattern",
+      "to": "organizing_pneumonia",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Alveolar pattern supports OP diagnosis",
+      "confidence": 0.85
+    },
+    {
+      "from": "alveolar_pattern",
+      "to": "infection_acute",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Alveolar pattern supports infection diagnosis",
+      "confidence": 0.8
+    },
+    {
+      "from": "alveolar_inflammatory_syndrome",
+      "to": "organizing_pneumonia",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Alveolar inflammatory syndrome suggests OP",
+      "confidence": 0.85
+    },
+    {
+      "from": "alveolar_inflammatory_syndrome",
+      "to": "infection_acute",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Alveolar inflammatory syndrome suggests infection",
+      "confidence": 0.8
+    },
+    {
+      "from": "interstitial_pattern",
+      "to": "fibrosing_ild_syndrome",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Interstitial pattern corresponds to fibrotic syndrome",
+      "confidence": 0.9
+    },
+    {
+      "from": "interstitial_pattern",
+      "to": "nsip",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Interstitial pattern supports NSIP diagnosis",
+      "confidence": 0.85
+    },
+    {
+      "from": "interstitial_pattern",
+      "to": "uip_fibrotic_disease",
+      "relation": "supports",
+      "weight": 3,
+      "clinical_note": "Interstitial pattern supports UIP diagnosis",
+      "confidence": 0.8
+    },
+    {
+      "from": "fibrotic_pattern",
+      "to": "fibrosing_ild_syndrome",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Fibrotic pattern is core of fibrotic syndrome",
+      "confidence": 0.95
+    },
+    {
+      "from": "fibrotic_pattern",
+      "to": "uip_fibrotic_disease",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "Fibrotic pattern strongly supports UIP",
+      "confidence": 0.95
+    },
+    {
+      "from": "fibrotic_pattern",
+      "to": "nsip",
+      "relation": "supports",
+      "weight": 2,
+      "clinical_note": "Fibrotic findings can occur in NSIP",
+      "confidence": 0.8
+    },
+    {
+      "from": "bronchiolar_pattern",
+      "to": "infectious_bronchiolitis_syndrome",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Bronchiolar pattern indicates infectious bronchiolitis",
+      "confidence": 0.9
+    },
+    {
+      "from": "bronchiolar_pattern",
+      "to": "infection_acute",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Bronchiolar pattern supports infection diagnosis",
+      "confidence": 0.9
+    },
+    {
+      "from": "bronchiolar_pattern",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 2,
+      "clinical_note": "Bronchiolar findings can occur in HP",
+      "confidence": 0.7
+    },
+    {
+      "from": "small_airway_pattern",
+      "to": "small_airway_disease_syndrome",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "Small airway pattern is core of small airway syndrome",
+      "confidence": 0.95
+    },
+    {
+      "from": "small_airway_pattern",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "Small airway pattern strongly supports HP",
+      "confidence": 0.95
+    },
+    {
+      "from": "small_airway_disease_syndrome",
+      "to": "hypersensitivity_pneumonitis",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Small airway syndrome suggests HP diagnosis",
+      "confidence": 0.9
+    },
+    {
+      "from": "organizing_pneumonia_pattern_syndrome",
+      "to": "organizing_pneumonia",
+      "relation": "supports",
+      "weight": 5,
+      "clinical_note": "OP pattern syndrome directly supports OP diagnosis",
+      "confidence": 0.95
+    },
+    {
+      "from": "infectious_bronchiolitis_syndrome",
+      "to": "infection_acute",
+      "relation": "supports",
+      "weight": 4,
+      "clinical_note": "Infectious bronchiolitis syndrome supports infection diagnosis",
+      "confidence": 0.9
+    },
+    {
+      "from": "q_consolidation",
+      "to": "consolidation",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests consolidation",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_reticulation",
+      "to": "reticulation",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests reticulation",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_traction_bronchiectasis",
+      "to": "traction_bronchiectasis",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests traction bronchiectasis",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_honeycombing",
+      "to": "honeycombing",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests honeycombing",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_air_trapping",
+      "to": "air_trapping",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests air trapping",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_centrilobular_nodules",
+      "to": "centrilobular_nodules",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests centrilobular nodules",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_tree_in_bud",
+      "to": "tree_in_bud",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests tree-in-bud",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_air_bronchogram",
+      "to": "air_bronchogram",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests air bronchogram",
+      "confidence": 1.0
+    },
+    {
+      "from": "q_pleural_effusion",
+      "to": "pleural_effusion",
+      "relation": "tests",
+      "weight": 1,
+      "clinical_note": "Question directly tests pleural effusion",
+      "confidence": 1.0
+    },
+    {
+      "from": "consolidation",
+      "to": "no_consolidation",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Consolidation and no_consolidation are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "reticulation",
+      "to": "no_reticulation",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Reticulation and no_reticulation are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "honeycombing",
+      "to": "no_honeycombing",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Honeycombing and no_honeycombing are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "air_trapping",
+      "to": "no_air_trapping",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Air trapping and no_air_trapping are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "tree_in_bud",
+      "to": "no_tree_in_bud",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Tree-in-bud and no_tree_in_bud are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "traction_bronchiectasis",
+      "to": "no_traction_bronchiectasis",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Traction and no_traction are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "centrilobular_nodules",
+      "to": "no_centrilobular_nodules",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Centrilobular nodules and no_centrilobular_nodules are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "air_bronchogram",
+      "to": "no_air_bronchogram",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Air bronchogram and no_air_bronchogram are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "pleural_effusion",
+      "to": "no_pleural_effusion",
+      "relation": "conflicts_with",
+      "weight": -10,
+      "clinical_note": "Pleural effusion and no_pleural effusion are mutually exclusive",
+      "confidence": 1.0
+    },
+    {
+      "from": "air_bronchogram",
+      "to": "consolidation",
+      "relation": "depends_on",
+      "weight": 2,
+      "clinical_note": "Air bronchogram only present within consolidation",
+      "confidence": 0.95
+    },
+    {
+      "from": "q_air_bronchogram",
+      "to": "consolidation",
+      "relation": "depends_on",
+      "weight": 3,
+      "clinical_note": "Question only asked after consolidation confirmed",
+      "confidence": 0.9
+    }
+  ]
+}

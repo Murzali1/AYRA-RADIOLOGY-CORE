@@ -318,6 +318,10 @@ class FreeTextParser:
         # Extract associated findings
         finding.associated_findings = self._extract_associated_findings(normalized)
 
+        # Extract secondary patterns (patterns that are not primary but present in text)
+        secondary_patterns = self._extract_secondary_patterns(normalized, finding.pattern)
+        finding.associated_findings.extend(secondary_patterns)
+
         return finding
 
     def _extract_pattern(self, text: str) -> Optional[str]:
@@ -391,14 +395,67 @@ class FreeTextParser:
         return None
 
     def _extract_associated_findings(self, text: str) -> List[str]:
-        """Extract associated findings"""
+        """Extract associated findings with specificity prioritization
+
+        Removes generic findings if more specific ones are present.
+        Example: if traction_bronchiectasis found, don't add bronchiectasis.
+        """
         findings = []
+        found_terms = {}  # Track which specific terms were found
+
+        # First pass: find all associated findings and their term lengths
         for finding, terms in self.associated_lower.items():
             for term in terms:
                 if term in text:
                     findings.append(finding)
+                    found_terms[finding] = len(term)
                     break
-        return findings
+
+        # Second pass: remove generic findings if more specific ones exist
+        # traction_bronchiectasis is more specific than bronchiectasis
+        if 'traction_bronchiectasis' in findings and 'bronchiectasis' in findings:
+            findings.remove('bronchiectasis')
+
+        # Remove duplicates while preserving order
+        seen = set()
+        unique_findings = []
+        for f in findings:
+            if f not in seen:
+                unique_findings.append(f)
+                seen.add(f)
+
+        return unique_findings
+
+    def _extract_secondary_patterns(self, text: str, primary_pattern: Optional[str]) -> List[str]:
+        """Extract secondary patterns (other patterns that appear but aren't primary)
+
+        If text contains multiple patterns, secondary ones are added to associated_findings.
+        Example: "дерево в почках и инфильтрация" -> primary=tree_in_bud, secondary=consolidation
+        """
+        if not primary_pattern:
+            return []
+
+        secondary_patterns = []
+        found_patterns = {}  # Track which patterns and their term lengths
+
+        # Find all patterns and their specificity (term length)
+        for pattern, terms in self.patterns_lower.items():
+            if pattern == primary_pattern:
+                continue  # Skip primary pattern
+
+            for term in terms:
+                if term in text:
+                    # Only record if we haven't found this pattern already
+                    if pattern not in found_patterns:
+                        found_patterns[pattern] = len(term)
+                    elif len(term) > found_patterns[pattern]:
+                        # Update if we found a longer (more specific) term for this pattern
+                        found_patterns[pattern] = len(term)
+
+        # Add all secondary patterns found
+        secondary_patterns = list(found_patterns.keys())
+
+        return secondary_patterns
 
 
 def self_test():
@@ -416,6 +473,7 @@ def self_test():
                 'lobe': 'middle',
                 'segment': None,
                 'distribution': None,
+                'associated_findings': [],
             }
         },
         {
@@ -427,6 +485,7 @@ def self_test():
                 'segment': 'S10',
                 'extent': None,
                 'distribution': 'subpleural',
+                'associated_findings': ['consolidation'],
             }
         },
         {
@@ -438,6 +497,19 @@ def self_test():
                 'segment': None,
                 'extent': None,
                 'distribution': None,
+                'associated_findings': ['traction_bronchiectasis'],
+            }
+        },
+        {
+            'text': 'В S10 с обеих сторон участки дерева в почках и инфильтрация субплеврально.',
+            'expected': {
+                'pattern': 'tree_in_bud',
+                'side': 'bilateral',
+                'lobe': None,
+                'segment': 'S10',
+                'extent': None,
+                'distribution': 'subpleural',
+                'associated_findings': ['consolidation'],
             }
         },
     ]
@@ -455,14 +527,17 @@ def self_test():
         print(f"\n[TEST {i}]")
         print(f"Input:  {text}")
         print(f"\nExtracted:")
-        print(f"  pattern:       {result.pattern} {'✓' if result.pattern == expected['pattern'] else '✗ (expected: ' + str(expected['pattern']) + ')'}")
-        print(f"  side:          {result.side} {'✓' if result.side == expected['side'] else '✗ (expected: ' + str(expected['side']) + ')'}")
-        print(f"  lobe:          {result.lobe} {'✓' if result.lobe == expected['lobe'] else '✗ (expected: ' + str(expected['lobe']) + ')'}")
-        print(f"  segment:       {result.segment} {'✓' if result.segment == expected['segment'] else '✗ (expected: ' + str(expected['segment']) + ')'}")
-        print(f"  extent:        {result.extent} {'✓' if result.extent == expected['extent'] else '✗ (expected: ' + str(expected['extent']) + ')'}")
-        print(f"  distribution:  {result.distribution} {'✓' if result.distribution == expected['distribution'] else '✗ (expected: ' + str(expected['distribution']) + ')'}")
-        if result.associated_findings:
-            print(f"  associated:    {', '.join(result.associated_findings)}")
+        print(f"  pattern:            {result.pattern} {'✓' if result.pattern == expected['pattern'] else '✗ (expected: ' + str(expected['pattern']) + ')'}")
+        print(f"  side:               {result.side} {'✓' if result.side == expected['side'] else '✗ (expected: ' + str(expected['side']) + ')'}")
+        print(f"  lobe:               {result.lobe} {'✓' if result.lobe == expected['lobe'] else '✗ (expected: ' + str(expected['lobe']) + ')'}")
+        print(f"  segment:            {result.segment} {'✓' if result.segment == expected['segment'] else '✗ (expected: ' + str(expected['segment']) + ')'}")
+        print(f"  extent:             {result.extent} {'✓' if result.extent == expected['extent'] else '✗ (expected: ' + str(expected['extent']) + ')'}")
+        print(f"  distribution:       {result.distribution} {'✓' if result.distribution == expected['distribution'] else '✗ (expected: ' + str(expected['distribution']) + ')'}")
+
+        # Check associated findings
+        expected_associated = expected.get('associated_findings', [])
+        associated_match = set(result.associated_findings) == set(expected_associated)
+        print(f"  associated_findings: {result.associated_findings if result.associated_findings else '[empty]'} {'✓' if associated_match else '✗ (expected: ' + str(expected_associated) + ')'}")
 
         is_valid = result.is_valid()
         print(f"\nValid finding: {'Yes' if is_valid else 'No'} {('✓' if is_valid else '✗')}")

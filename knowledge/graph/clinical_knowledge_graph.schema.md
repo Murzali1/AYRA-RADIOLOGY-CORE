@@ -26,6 +26,23 @@ Observable radiological features and their negations (consolidation, no_consolid
 - Serve as observations/evidence in clinical reasoning
 - Activate morphologic pattern nodes via supporting edges
 
+### Required Observation Nodes (NEW - V2.2)
+Intermediate nodes connecting diagnostic directions to prerequisite observations they require for evaluation.
+- **Purpose:** Enable goal-directed question selection based on what observations are required for active diagnoses
+- **Structure:** req_{direction}_{target}: e.g., req_uip_honeycombing
+- **Clinical Role:** Transform question selection from "what haven't we asked" to "what do we need to evaluate this direction"
+- **Examples:**
+  - req_uip_honeycombing: UIP requires honeycombing check (clinical_priority=10)
+  - req_hp_air_trapping: HP requires air trapping evaluation (clinical_priority=9)
+  - req_op_consolidation: OP requires consolidation confirmation (clinical_priority=8)
+
+**Key Fields:**
+- `required_for_direction`: Which diagnostic direction needs this observation
+- `target_observation`: Which characteristic/morphologic pattern this node targets
+- `clinical_priority`: 1-10 scale for prioritization when multiple requirements are active
+- `if_present_effect`: Clinical impact when target is found (true)
+- `if_absent_effect`: Clinical impact when target is not found (false)
+
 ### Morphologic Pattern Nodes (NEW - V2.0)
 Intermediate abstraction layer representing underlying tissue/cellular processes:
 - **alveolar_pattern**: Alveolar filling process (consolidation, GGO with air bronchogram)
@@ -85,6 +102,27 @@ Clinical risk factors and safety considerations
   - Weight: 1 (fixed, indicates edge exists)
   - Example: q_consolidation→consolidation
 
+### Goal-Directed Question Selection (NEW - V2.2)
+- **requires_observation**: Diagnostic direction requires this observation to be evaluated
+  - Weight: 1-3 (higher = more critical for diagnosis)
+  - Direction: diagnostic_direction → required_observation
+  - Example: uip_fibrotic_disease → req_uip_honeycombing (weight 3)
+
+- **targets_observation**: Required observation targets specific characteristic/morphologic pattern
+  - Weight: 1 (fixed, indicates targeting relationship)
+  - Direction: required_observation → target_observation
+  - Example: req_uip_honeycombing → honeycombing (weight 1)
+
+- **satisfied_by**: Characteristic satisfies a required observation when found
+  - Weight: 1-3 (higher = stronger satisfaction)
+  - Direction: target_observation → required_observation
+  - Example: honeycombing → req_uip_honeycombing (weight 3)
+
+- **negated_by**: Opposite characteristic blocks a required observation
+  - Weight: -1 to -3 (negative indicates negation)
+  - Direction: opposite_observation → required_observation
+  - Example: no_honeycombing → req_uip_honeycombing (weight -3)
+
 ### Logical Conflicts
 - **conflicts_with**: Two nodes cannot both be true
   - Weight: -10 (absolute contradiction)
@@ -113,12 +151,12 @@ Clinical risk factors and safety considerations
 - **decreases_priority**: Reduces diagnostic likelihood
   - Weight: -1 to -5
 
-## Node Structure (V2.1)
+## Node Structure (V2.2)
 
 ```json
 {
   "id": "string (unique identifier)",
-  "type": "string (pattern|characteristic|morphologic_pattern|radiologic_syndrome|question|diagnostic_direction|location)",
+  "type": "string (pattern|characteristic|morphologic_pattern|radiologic_syndrome|question|diagnostic_direction|location|required_observation)",
   
   "label_ru": "string (Russian medical term)",
   "label_en": "string (English medical term)",
@@ -128,25 +166,54 @@ Clinical risk factors and safety considerations
   "clinical_weight": "float (0-1, baseline clinical importance)",
   "importance": "int (1-10, higher = more important)",
   
-  "clinical_group": "string (observation|morphology|syndrome|direction|diagnosis|question|risk)",
-  "layer": "int (0=observation, 1=morphologic_pattern, 2=radiologic_syndrome, 3=diagnostic_direction, 4=question, 5=diagnosis)",
+  "clinical_group": "string (observation|morphology|syndrome|direction|diagnosis|question|risk|requirement)",
+  "layer": "int (0=observation, 1=morphologic_pattern, 2=radiologic_syndrome, 3=diagnostic_direction, 3.5=required_observation, 4=question, 5=diagnosis)",
   "audit_status": "string (draft|reviewed|validated|legacy)",
   
-  "visual_group": "string (input_observation|morphologic_layer|syndrome_layer|diagnostic_direction_layer|question_layer|hidden_support)",
-  "visual_color": "string (blue|purple|green|orange|cyan|red|gray)",
+  "visual_group": "string (input_observation|morphologic_layer|syndrome_layer|diagnostic_direction_layer|required_observation_layer|question_layer|hidden_support)",
+  "visual_color": "string (blue|purple|green|orange|cyan|red|gray|white)",
   "visual_icon": "string (dot|lung|pattern|syndrome|direction|question|warning)",
   "visibility": "string (visible|hidden|developer_only)"
 }
 ```
 
-**New Fields (V2.1):**
+**New in Required Observation Nodes (V2.2):**
+```json
+{
+  "id": "req_uip_honeycombing",
+  "type": "required_observation",
+  "label_ru": "требуется: сотовая перестройка",
+  "label_en": "required: honeycombing",
+  "description_ru": "Сотовая перестройка критична для оценки UIP",
+  
+  "required_for_direction": "uip_fibrotic_disease",
+  "target_observation": "honeycombing",
+  "clinical_priority": 10,
+  "if_present_effect": "strongly supports UIP/fibrotic ILD",
+  "if_absent_effect": "weakens typical UIP, keeps NSIP/HP open",
+  
+  "visual_group": "required_observation_layer",
+  "visual_color": "white",
+  "visual_icon": "question",
+  "importance": 10,
+  "layer": 3.5,
+  "audit_status": "validated"
+}
+```
+
+**Fields (V2.2):**
 - `label_en`: English translation for UI
-- `description_ru`: Moved from 'description' for clarity
+- `description_ru`: Clinical meaning and context
 - `importance`: Clinical importance score (1-10)
-- `clinical_group`: Classification for analysis and filtering
-- `layer`: Reasoning layer for visualization hierarchy
+- `clinical_group`: Classification (required is new)
+- `layer`: Reasoning layer (3.5 for required_observation layer)
 - `audit_status`: Clinical validation status
 - `visual_*`: Complete visualization configuration
+- `required_for_direction`: (NEW) Direction this node serves
+- `target_observation`: (NEW) What observation to target
+- `clinical_priority`: (NEW) Priority 1-10
+- `if_present_effect`: (NEW) Clinical impact when true
+- `if_absent_effect`: (NEW) Clinical impact when false
 
 ## Edge Structure (V2.1)
 
@@ -189,31 +256,43 @@ Clinical risk factors and safety considerations
 - `fade` → subtle for dependencies
 - `none` → static edge
 
-## Graph Metadata (V2.1)
+## Graph Metadata (V2.2)
 
 ```json
 {
   "metadata": {
-    "version": "2.1",
-    "architecture": "single_clinical_graph_brain",
+    "version": "2.2",
+    "architecture": "single_clinical_graph_brain_with_goal_selection",
     "active_reasoning_engine": "ClinicalGraphEngine",
     "visualization_ready": true,
-    "total_nodes": 51,
-    "total_edges": 49,
+    "total_nodes": 61,
+    "total_edges": 80,
+    "required_observation_count": 10,
     "rules": [
       "ClinicalGraphEngine is the only active reasoning engine",
       "All clinical knowledge lives in this graph",
-      "No new diagnostic logic may be added outside graph"
+      "No new diagnostic logic may be added outside graph",
+      "Required Observation Layer enables goal-directed question selection"
     ]
   }
 }
 ```
 
-**Metadata Purpose:**
+**Metadata Purpose (V2.2):**
 - Governs graph behavior and visualization readiness
 - Declares active reasoning engine (ClinicalGraphEngine)
 - Enforces separation of concerns (all logic in graph, not code)
 - Indicates visualization UI readiness status
+- Tracks Required Observation Layer implementation
+
+**Layer Definitions (V2.2):**
+- Layer 0: Observation (characteristics, patterns)
+- Layer 1: Morphologic Pattern (tissue/cellular abstraction)
+- Layer 2: Radiologic Syndrome (clinical entities)
+- Layer 3: Diagnostic Direction (open diagnostic pathways)
+- Layer 3.5: Required Observation (NEW - prerequisite observations for directions)
+- Layer 4: Question (radiologist prompts)
+- Layer 5: Diagnosis (final diagnoses)
 
 ## Query Operations (V2.0 Multi-Layer)
 

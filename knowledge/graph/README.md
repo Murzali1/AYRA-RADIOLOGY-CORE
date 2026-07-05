@@ -10,23 +10,26 @@ The Clinical Knowledge Graph represents medical reasoning as a scalable, maintai
 
 ## Architecture
 
-**Version 2.1:** Multi-layer clinical reasoning with complete visual metadata for UI and scaling.
+**Version 2.2:** Multi-layer clinical reasoning with complete visual metadata for UI, scaling, and goal-directed question selection via Required Observation Layer.
 
 ### Components
 
-1. **clinical_knowledge_graph.json** — Knowledge base (V2.1)
-   - 51 nodes with complete visual metadata:
+1. **clinical_knowledge_graph.json** — Knowledge base (V2.2)
+   - 61 nodes with complete visual metadata:
      - 1 pattern (ground_glass)
      - 18 characteristics (+/- pairs)
      - 5 morphologic patterns (intermediate layer)
      - 5 radiologic syndromes (intermediate layer)
+     - 10 required observations (goal-directed layer - NEW V2.2)
      - 9 questions
      - 5 diagnostic directions
      - 8 locations
-   - 49 edges with animation and visualization config
+   - 80 edges with animation and visualization config
    - Core relation types: supports, tests, conflicts_with, depends_on
    - **NEW (V2.1):** Visual colors, icons, layers, importance scores, audit status
+   - **NEW (V2.2):** Required Observation Layer (requires_observation, targets_observation, satisfied_by, negated_by)
    - Intermediate layers enable observation → pattern → syndrome → diagnosis reasoning
+   - Required Observation Layer enables goal-directed question selection
    - Ready for visualization UI
    - Ready for scaling to multiple patterns
 
@@ -178,6 +181,17 @@ direction_score = Σ(edge_weight) for all edges FROM known nodes TO direction
 - **Every edge has:** visual_strength, visual_color, animation_type (flow/pulse/fade/none), audit_status
 - **Enables:** UI visualization, clinical audit trails, scaling support
 - **Example colors:** blue=observation, purple=morphology, green=syndrome, orange=direction, cyan=question
+
+### 7. Required Observation Layer for Goal-Directed Selection (V2.2)
+- **10 required observation nodes:** One per active diagnostic direction
+- **Purpose:** Transform question selection from "what haven't we asked" to "what do we need to evaluate this direction"
+- **Architecture:** diagnostic_direction → required_observation → target_observation
+- **Enables:** Clinical goal-directed workflow (evaluate prerequisites for each direction)
+- **Clinical Priority:** Each required_observation has 1-10 priority score
+- **Examples:** 
+  - UIP requires honeycombing (priority 10)
+  - HP requires air trapping (priority 9)
+  - OP requires consolidation (priority 8)
 
 ## Scaling Properties
 

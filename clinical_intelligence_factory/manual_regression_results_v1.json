@@ -1,0 +1,895 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "date": "2026-07-05T23:33:25.943063",
+    "source": "manual_regression_pack_v1.json",
+    "total_scenarios": 30
+  },
+  "summary": {
+    "total": 30,
+    "pass": 0,
+    "fail": 0,
+    "warn": 30,
+    "blocked": 0
+  },
+  "by_pattern": {
+    "tree_in_bud": {
+      "total": 10,
+      "pass": 0,
+      "fail": 0,
+      "warn": 10,
+      "blocked": 0
+    },
+    "reticulation": {
+      "total": 10,
+      "pass": 0,
+      "fail": 0,
+      "warn": 10,
+      "blocked": 0
+    },
+    "ground_glass": {
+      "total": 10,
+      "pass": 0,
+      "fail": 0,
+      "warn": 10,
+      "blocked": 0
+    }
+  },
+  "critical_failures": [],
+  "results": [
+    {
+      "scenario_id": "TIB_001",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "cavitation",
+        "lymphadenopathy"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "clinical_reason_ru": "Tree-in-bud + верхние доли = туберкулёз вероятен. Следующий вопрос должен различать ТБ (кавитация, лимфаденопатия) от других инфекций. Маркеры фиброза противопоказаны.",
+      "timestamp": "2026-07-05T23:33:25.942246"
+    },
+    {
+      "scenario_id": "TIB_002",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "cavitation",
+        "tree_in_bud",
+        "unilateral",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "lymphadenopathy"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "subpleural_distribution",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "clinical_reason_ru": "Кавитация + tree-in-bud + верхняя доля = ТБ высоко вероятен. Лимфаденопатия типична для ТБ. Вопросы о фиброзе исключены.",
+      "timestamp": "2026-07-05T23:33:25.942300"
+    },
+    {
+      "scenario_id": "TIB_003",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "no_cavitation",
+        "tree_in_bud"
+      ],
+      "expected_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "bronchiolitis_context"
+      ],
+      "clinical_reason_ru": "Tree-in-bud без верхних долей и кавитации = острый бронхиолит более вероятен. Подтверждение распределения помогает различить ТБ (верхние доли) от бронхиолита (двусторонний, распределенный).",
+      "timestamp": "2026-07-05T23:33:25.942327"
+    },
+    {
+      "scenario_id": "TIB_004",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "lymphadenopathy",
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "cavitation"
+      ],
+      "forbidden_targets": [
+        "bilateral",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "clinical_reason_ru": "Лимфаденопатия + tree-in-bud + верхние доли = ТБ очень вероятен. Кавитация уточняет стадию и заразность. Вопросы о фиброзе исключены.",
+      "timestamp": "2026-07-05T23:33:25.942352"
+    },
+    {
+      "scenario_id": "TIB_005",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "consolidation",
+        "no_cavitation",
+        "no_upper_lobe_distribution",
+        "tree_in_bud"
+      ],
+      "expected_targets": [
+        "air_bronchogram",
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "fibrotic_ild_syndrome",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "acute_infection_context"
+      ],
+      "clinical_reason_ru": "Tree-in-bud без верхних долей и кавитации, но с консолидацией = острая инфекция (пневмония) без ТБ признаков. Air bronchogram различает консолидацию типа.",
+      "timestamp": "2026-07-05T23:33:25.942378"
+    },
+    {
+      "scenario_id": "TIB_006",
+      "pattern": "tree_in_bud",
+      "priority": "medium",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "cavitation",
+        "lymphadenopathy"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "clinical_reason_ru": "Минимальный tree-in-bud в верхних долях = потенциальный ранний ТБ. Кавитация и лимфаденопатия уточняют наличие активного заболевания.",
+      "timestamp": "2026-07-05T23:33:25.942399"
+    },
+    {
+      "scenario_id": "TIB_007",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "cavitation",
+        "lymphadenopathy",
+        "tree_in_bud"
+      ],
+      "expected_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_confirmed_context"
+      ],
+      "clinical_reason_ru": "Кавитация + лимфаденопатия + tree-in-bud = ТБ подтвержден. Уточнение верхних долей уточняет локализацию (ТБ типично верхний).",
+      "timestamp": "2026-07-05T23:33:25.942426"
+    },
+    {
+      "scenario_id": "TIB_008",
+      "pattern": "tree_in_bud",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "cavitation",
+        "multiple_cavitations",
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "lymphadenopathy"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_advanced_context"
+      ],
+      "clinical_reason_ru": "Множественные кавитации в верхних долях = активный распространенный ТБ. Лимфаденопатия уточняет продолжение воспаления.",
+      "timestamp": "2026-07-05T23:33:25.942457"
+    },
+    {
+      "scenario_id": "TIB_009",
+      "pattern": "tree_in_bud",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "lower_lobe_distribution",
+        "no_upper_lobe_distribution",
+        "tree_in_bud"
+      ],
+      "expected_targets": [
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "aspiration_bronchiolitis_context"
+      ],
+      "clinical_reason_ru": "Tree-in-bud в нижних долях без верхних = аспирационный бронхиолит или гравитационная инфекция, не ТБ. Подтверждение отсутствия верхних долей исключает ТБ.",
+      "timestamp": "2026-07-05T23:33:25.942481"
+    },
+    {
+      "scenario_id": "TIB_010",
+      "pattern": "tree_in_bud",
+      "priority": "medium",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "pleural_effusion",
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "cavitation"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "tuberculosis_risk_context"
+      ],
+      "clinical_reason_ru": "Плевральный выпот + tree-in-bud + верхние доли = туберкулёзный плеврит вероятен. Кавитация уточняет легочный ТБ.",
+      "timestamp": "2026-07-05T23:33:25.942505"
+    },
+    {
+      "scenario_id": "RET_001",
+      "pattern": "reticulation",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "lower_lobe_distribution",
+        "reticulation",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "clinical_reason_ru": "Ретикуляция + субплевральное + базальное = фиброз вероятен. Сотовая перестройка (honeycombing) специфична для UIP. Тракционные бронхоэктазы подтверждают фиброз.",
+      "timestamp": "2026-07-05T23:33:25.942538"
+    },
+    {
+      "scenario_id": "RET_002",
+      "pattern": "reticulation",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "lower_lobe_distribution",
+        "reticulation",
+        "subpleural_distribution",
+        "traction_bronchiectasis"
+      ],
+      "expected_targets": [
+        "honeycombing"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "cavitation",
+        "consolidation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "uip_likely_context"
+      ],
+      "clinical_reason_ru": "Тракционные бронхоэктазы + ретикуляция + базальное-субплевральное = UIP высоко вероятен. Сотовая перестройка это последний кусок критериев UIP.",
+      "timestamp": "2026-07-05T23:33:25.942566"
+    },
+    {
+      "scenario_id": "RET_003",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "central_distribution",
+        "reticulation",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "subpleural_distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "nsip_context"
+      ],
+      "clinical_reason_ru": "Ретикуляция без субплеврального распределения = NSIP или HP вероятнее UIP. Подтверждение отсутствия субплеврального помогает различить NSIP (спарение апексов) от UIP (субплевральное).",
+      "timestamp": "2026-07-05T23:33:25.942593"
+    },
+    {
+      "scenario_id": "RET_004",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "air_trapping",
+        "bilateral",
+        "reticulation"
+      ],
+      "expected_targets": [
+        "centrilobular_nodules",
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "hp_context",
+        "small_airway_context"
+      ],
+      "clinical_reason_ru": "Воздушные ловушки + ретикуляция = гиперсенситивный пневмонит или малые дыхательные пути. Центрилобулярные узелки помогают подтвердить HP.",
+      "timestamp": "2026-07-05T23:33:25.942617"
+    },
+    {
+      "scenario_id": "RET_005",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "consolidation",
+        "reticulation",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "air_bronchogram",
+        "honeycombing"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "organizing_pneumonia_context"
+      ],
+      "clinical_reason_ru": "Ретикуляция + консолидация в субплевральных = OP или фиброз OP. Air bronchogram различает OP (всегда есть) от чистого фиброза.",
+      "timestamp": "2026-07-05T23:33:25.942642"
+    },
+    {
+      "scenario_id": "RET_006",
+      "pattern": "reticulation",
+      "priority": "medium",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "no_dominant_distribution",
+        "reticulation"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "subpleural_distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "clinical_reason_ru": "Диффузная ретикуляция без четкого преобладания требует уточнения распределения (UIP субплевральное-базальное vs NSIP диффузное).",
+      "timestamp": "2026-07-05T23:33:25.942669"
+    },
+    {
+      "scenario_id": "RET_007",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "lower_lobe_distribution",
+        "reticulation",
+        "subpleural_distribution",
+        "traction_bronchiectasis"
+      ],
+      "expected_targets": [
+        "honeycombing"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "uip_context"
+      ],
+      "clinical_reason_ru": "Ретикуляция + тракционные бронхоэктазы + субплевральное-базальное = UIP вероятен. Сотовая перестройка уточняет диагноз UIP.",
+      "timestamp": "2026-07-05T23:33:25.942696"
+    },
+    {
+      "scenario_id": "RET_008",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "ground_glass",
+        "lower_lobe_distribution",
+        "reticulation"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "subpleural_distribution"
+      ],
+      "forbidden_targets": [
+        "air_trapping",
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "nsip_context"
+      ],
+      "clinical_reason_ru": "Матовое стекло + ретикуляция + базальное = NSIP вероятнее UIP. Подтверждение субплевральности помогает различить UIP (всегда субплевральное) от NSIP.",
+      "timestamp": "2026-07-05T23:33:25.942722"
+    },
+    {
+      "scenario_id": "RET_009",
+      "pattern": "reticulation",
+      "priority": "medium",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "architectural_distortion",
+        "bilateral",
+        "reticulation"
+      ],
+      "expected_targets": [
+        "honeycombing"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context",
+        "advanced_fibrosis_context"
+      ],
+      "clinical_reason_ru": "Грубая ретикуляция с искажением архитектоники = продвинутый фиброз. Сотовая перестройка и тракционные бронхоэктазы уточняют стадию UIP.",
+      "timestamp": "2026-07-05T23:33:25.942748"
+    },
+    {
+      "scenario_id": "RET_010",
+      "pattern": "reticulation",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "reticulation",
+        "upper_lobe_distribution"
+      ],
+      "expected_targets": [
+        "air_trapping",
+        "centrilobular_nodules"
+      ],
+      "forbidden_targets": [
+        "honeycombing",
+        "traction_bronchiectasis",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "hp_context",
+        "granulomatous_context"
+      ],
+      "clinical_reason_ru": "Верхнее-долевая ретикуляция без фиброза маркеров = HP или саркоидоз вероятнее UIP. Центрилобулярные узелки и воздушные ловушки подтверждают HP.",
+      "timestamp": "2026-07-05T23:33:25.942771"
+    },
+    {
+      "scenario_id": "GGO_001",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "focal",
+        "ground_glass",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "malignancy_risk",
+        "solid_component"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_inflammatory_context",
+        "malignancy_risk_context"
+      ],
+      "clinical_reason_ru": "Фокальное субплевральное матовое стекло = малигнизация риск. КРИТИЧНО спросить о солидном компоненте и оценить риск аденокарциномы.",
+      "timestamp": "2026-07-05T23:33:25.942794"
+    },
+    {
+      "scenario_id": "GGO_002",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "focal",
+        "ground_glass",
+        "solid_component",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "malignancy_risk"
+      ],
+      "forbidden_targets": [
+        "consolidation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "malignancy_confirmed_context"
+      ],
+      "clinical_reason_ru": "Солидный компонент в фокальном матовом стекле = малигнизация высоко вероятна. КРИТИЧНО оценить риск, возможны инвазивная аденокарцинома.",
+      "timestamp": "2026-07-05T23:33:25.942821"
+    },
+    {
+      "scenario_id": "GGO_003",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "consolidation",
+        "ground_glass",
+        "peripheral_distribution"
+      ],
+      "expected_targets": [
+        "air_bronchogram"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_consolidation_context",
+        "op_likely_context"
+      ],
+      "clinical_reason_ru": "Матовое стекло + консолидация + периферическое = OP вероятна. Air bronchogram уточняет консолидацию типа (OP vs пневмонии).",
+      "timestamp": "2026-07-05T23:33:25.942841"
+    },
+    {
+      "scenario_id": "GGO_004",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "diffuse",
+        "ground_glass",
+        "no_consolidation"
+      ],
+      "expected_targets": [
+        "distribution",
+        "tree_in_bud"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_inflammatory_context"
+      ],
+      "clinical_reason_ru": "Диффузное матовое стекло без консолидации = отёк, интерстициальное воспаление или ILD. Распределение и tree-in-bud помогают различить инфекцию от ILD.",
+      "timestamp": "2026-07-05T23:33:25.942865"
+    },
+    {
+      "scenario_id": "GGO_005",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "ground_glass",
+        "tree_in_bud"
+      ],
+      "expected_targets": [
+        "consolidation",
+        "upper_lobe_distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing",
+        "subpleural_distribution"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "infectious_context",
+        "viral_pneumonia_context"
+      ],
+      "clinical_reason_ru": "Матовое стекло + tree-in-bud = вирусная пневмонія или острая инфекция. Верхние доли и консолидация помогают различить вирусное от ТБ и фиброза.",
+      "timestamp": "2026-07-05T23:33:25.942885"
+    },
+    {
+      "scenario_id": "GGO_006",
+      "pattern": "ground_glass",
+      "priority": "medium",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "ground_glass",
+        "lower_lobe_distribution",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "reticulation"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_inflammatory_context",
+        "ild_context"
+      ],
+      "clinical_reason_ru": "Матовое стекло субплевральное-базальное = возможен ранний фиброз. Ретикуляция и сотовая перестройка помогают оценить фиброз компонент.",
+      "timestamp": "2026-07-05T23:33:25.942908"
+    },
+    {
+      "scenario_id": "GGO_007",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "ground_glass",
+        "multifocal"
+      ],
+      "expected_targets": [
+        "consolidation",
+        "distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_inflammatory_context"
+      ],
+      "clinical_reason_ru": "Мультифокальное матовое стекло требует уточнения распределения (вирусное vs фиброз vs отёк). Консолидация различает острое воспаление.",
+      "timestamp": "2026-07-05T23:33:25.942930"
+    },
+    {
+      "scenario_id": "GGO_008",
+      "pattern": "ground_glass",
+      "priority": "critical",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "focal",
+        "ground_glass",
+        "peripheral_distribution",
+        "solid_component",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "malignancy_risk"
+      ],
+      "forbidden_targets": [
+        "consolidation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "malignancy_confirmed_context"
+      ],
+      "clinical_reason_ru": "Фокальное матовое стекло с солидным компонентом в периферическом расположении = инвазивная аденокарцинома вероятна. КРИТИЧНО оценить риск малигнизации.",
+      "timestamp": "2026-07-05T23:33:25.942963"
+    },
+    {
+      "scenario_id": "GGO_009",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "air_bronchogram",
+        "consolidation",
+        "ground_glass"
+      ],
+      "expected_targets": [
+        "distribution"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "honeycombing",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "alveolar_consolidation_context",
+        "op_confirmed_context"
+      ],
+      "clinical_reason_ru": "Air bronchogram + консолидация + матовое стекло = OP подтверждена. Распределение уточняет локализацию и прогноз.",
+      "timestamp": "2026-07-05T23:33:25.942981"
+    },
+    {
+      "scenario_id": "GGO_010",
+      "pattern": "ground_glass",
+      "priority": "high",
+      "verdict": "warn",
+      "reason": "Unexpected question: location_laterality (not in expected or forbidden)",
+      "known_nodes": [
+        "bilateral",
+        "ground_glass",
+        "reticulation",
+        "subpleural_distribution"
+      ],
+      "expected_targets": [
+        "honeycombing",
+        "traction_bronchiectasis"
+      ],
+      "forbidden_targets": [
+        "cavitation",
+        "consolidation",
+        "tree_in_bud"
+      ],
+      "actual_question_target": "location_laterality",
+      "actual_question_ru": "Which side is the finding located on?",
+      "active_contexts": [
+        "fibrotic_ild_context"
+      ],
+      "clinical_reason_ru": "Матовое стекло + ретикуляция + субплевральное = интерстициальное заболевание. Сотовая перестройка и тракционные бронхоэктазы подтверждают фиброз и оценивают стадию UIP.",
+      "timestamp": "2026-07-05T23:33:25.943008"
+    }
+  ]
+}

@@ -359,12 +359,20 @@ class ClinicalGraphEngine:
                 if not any(m in known_observations for m in fibrosis_markers):
                     context_penalty += 8.0  # Significant penalty if no fibrosis support
 
-        # Rule 2: If reticulation/traction present, boost UIP/NSIP required observations
+        # Rule 2: If reticulation/traction present, boost UIP/NSIP/HP required observations
         if any(m in known_observations for m in ['reticulation', 'traction_bronchiectasis']):
             if direction_id in ['uip_fibrotic_disease', 'nsip']:
                 context_bonus += 3.0  # Moderate bonus for UIP/NSIP
+            elif direction_id == 'hypersensitivity_pneumonitis':
+                context_bonus += 2.0  # Moderate bonus for HP (can coexist with fibrosis)
             elif direction_id in ['organizing_pneumonia', 'infection_acute']:
-                context_penalty += 5.0  # Penalty if contradictory
+                # Strong penalty for infection in pure fibrosis context
+                # BUT: only if no infection-specific markers present
+                infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
+                if not any(m in known_observations for m in infection_markers):
+                    context_penalty += 10.0  # Significant penalty for infection with no supporting findings
+                else:
+                    context_penalty += 3.0  # Mild penalty if some infection markers present
 
         # Rule 3: If air_trapping/centrilobular_nodules, boost HP required observations
         if any(m in known_observations for m in ['air_trapping', 'centrilobular_nodules']):
@@ -385,6 +393,8 @@ class ClinicalGraphEngine:
         Only considers required_observations for active (scoring > 0) directions.
         Returns dict mapping target_node → (req_obs_id, context_score)
         for required_observation nodes whose target_observation is unknown.
+
+        Excludes infection-related required_observations in pure fibrosis context.
         """
         result = {}
 
@@ -394,6 +404,12 @@ class ClinicalGraphEngine:
         if not active_directions:
             return result
 
+        # Check if in pure fibrosis context (reticulation/traction without infection markers)
+        fibrosis_markers = {'reticulation', 'traction_bronchiectasis'}
+        infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
+        pure_fibrosis_context = (any(m in known_observations for m in fibrosis_markers) and
+                                not any(m in known_observations for m in infection_markers))
+
         for node_id, node in self.nodes.items():
             if node.get('type') != 'required_observation':
                 continue
@@ -401,6 +417,11 @@ class ClinicalGraphEngine:
             # Only consider required_observation nodes for active directions
             required_for_direction = node.get('required_for_direction')
             if required_for_direction not in active_directions:
+                continue
+
+            # In pure fibrosis context, skip infection/OP required_observations
+            # These are not supported by pure fibrosis markers
+            if pure_fibrosis_context and required_for_direction in ['infection_acute', 'organizing_pneumonia']:
                 continue
 
             target_obs = node.get('target_observation')
@@ -492,8 +513,19 @@ class ClinicalGraphEngine:
 
         # If no required observation or not good enough, check regular candidates
         if best_node is None:
+            # Check if in pure fibrosis context (reticulation/traction without infection markers)
+            fibrosis_markers = {'reticulation', 'traction_bronchiectasis'}
+            infection_markers = {'consolidation', 'tree_in_bud', 'pleural_effusion', 'air_bronchogram'}
+            pure_fibrosis_context = (any(m in known_observations for m in fibrosis_markers) and
+                                    not any(m in known_observations for m in infection_markers))
+
             for candidate in testable:
                 value = self.calculate_node_value(candidate, activated, direction_scores)
+
+                # Apply penalty for infection-related nodes in pure fibrosis context
+                if pure_fibrosis_context and candidate in infection_markers:
+                    value *= 0.5  # 50% penalty for infection nodes in pure fibrosis context
+
                 if value > best_value:
                     best_value = value
                     best_node = candidate
@@ -912,6 +944,38 @@ def self_test():
     if question:
         print(f"✓ Selected: {question['question_ru']}")
         print(f"  Target: {question['target_node']}")
+    else:
+        print("✗ No question selected")
+
+    print("\n" + "="*80)
+    print("[TEST 6] known = {'ground_glass', 'reticulation', 'traction_bronchiectasis', 'no_honeycombing'}")
+    print("Expected: NOT tree_in_bud (pure fibrosis context, no infection markers)")
+    print("Preferred: air_trapping, centrilobular_nodules, subpleural_sparing, or distribution")
+
+    known = {'ground_glass', 'reticulation', 'traction_bronchiectasis', 'no_honeycombing'}
+    activated = engine.activate_nodes(known)
+    direction_scores = engine.score_diagnostic_directions(activated)
+    question = engine.choose_next_question(known)
+
+    print(f"Known: {known}")
+    print(f"Negated: {activated['negated']}")
+    print(f"Direction scores (active > 0):")
+    for d_id, score in sorted(direction_scores.items(), key=lambda x: x[1], reverse=True):
+        if score > 0:
+            print(f"  {d_id}: {score:.1f}")
+
+    if question:
+        target = question['target_node']
+        print(f"✓ Selected: {question['question_ru']}")
+        print(f"  Target: {target}")
+
+        # Check if correct
+        if target == 'tree_in_bud':
+            print("  ✗ WRONG: tree_in_bud should not be first in pure fibrosis context")
+        elif target in ['air_trapping', 'centrilobular_nodules', 'subpleural_sparing']:
+            print("  ✓ CORRECT: Asking about fibrosis/HP pattern, not infection")
+        else:
+            print(f"  ⚠ Got {target} (acceptable if clinically relevant)")
     else:
         print("✗ No question selected")
 

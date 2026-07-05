@@ -1,0 +1,491 @@
+{
+  "graph_stats": {
+    "total_nodes": 75,
+    "total_edges": 106,
+    "node_types": 9,
+    "nodes_by_type": {
+      "pattern": 1,
+      "characteristic": 21,
+      "morphologic_pattern": 5,
+      "radiologic_syndrome": 5,
+      "location": 8,
+      "question": 12,
+      "diagnostic_direction": 6,
+      "required_observation": 13,
+      "context": 4
+    }
+  },
+  "average_completeness": 95.68,
+  "weakest_10": [
+    {
+      "id": "no_consolidation",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_reticulation",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_traction_bronchiectasis",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_honeycombing",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_air_trapping",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_centrilobular_nodules",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_tree_in_bud",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_air_bronchogram",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "no_pleural_effusion",
+      "type": "characteristic",
+      "score": 72.0,
+      "missing": 4
+    },
+    {
+      "id": "consolidation",
+      "type": "characteristic",
+      "score": 92.0,
+      "missing": 3
+    }
+  ],
+  "strongest_10": [
+    {
+      "id": "infectious_context",
+      "type": "context",
+      "score": 100.0
+    },
+    {
+      "id": "small_airway_context",
+      "type": "context",
+      "score": 100.0
+    },
+    {
+      "id": "alveolar_inflammatory_context",
+      "type": "context",
+      "score": 100.0
+    },
+    {
+      "id": "fibrotic_ild_context",
+      "type": "context",
+      "score": 100.0
+    },
+    {
+      "id": "req_tb_lymphadenopathy",
+      "type": "required_observation",
+      "score": 100.0
+    },
+    {
+      "id": "req_tb_upper_lobe_distribution",
+      "type": "required_observation",
+      "score": 100.0
+    },
+    {
+      "id": "req_tb_cavitation",
+      "type": "required_observation",
+      "score": 100.0
+    },
+    {
+      "id": "req_nsip_reticulation",
+      "type": "required_observation",
+      "score": 100.0
+    },
+    {
+      "id": "req_infection_pleural_effusion",
+      "type": "required_observation",
+      "score": 100.0
+    },
+    {
+      "id": "req_infection_tree_in_bud",
+      "type": "required_observation",
+      "score": 100.0
+    }
+  ],
+  "dead_nodes": [
+    "ground_glass",
+    "organizing_pneumonia_pattern_syndrome",
+    "bilateral",
+    "unilateral",
+    "upper_lobe",
+    "lower_lobe",
+    "subpleural",
+    "basal",
+    "peripheral",
+    "central",
+    "q_consolidation",
+    "q_reticulation",
+    "q_traction_bronchiectasis",
+    "q_honeycombing",
+    "q_air_trapping",
+    "q_centrilobular_nodules",
+    "q_tree_in_bud",
+    "q_air_bronchogram",
+    "q_pleural_effusion",
+    "q_cavitation",
+    "q_lymphadenopathy",
+    "q_upper_lobe"
+  ],
+  "dead_ends": [
+    "no_consolidation",
+    "no_reticulation",
+    "no_traction_bronchiectasis",
+    "no_air_trapping",
+    "no_centrilobular_nodules",
+    "no_tree_in_bud",
+    "no_air_bronchogram",
+    "pleural_effusion",
+    "no_pleural_effusion",
+    "cavitation",
+    "lymphadenopathy",
+    "upper_lobe_distribution",
+    "fibrosing_ild_syndrome",
+    "bilateral",
+    "unilateral",
+    "upper_lobe",
+    "lower_lobe",
+    "subpleural",
+    "basal",
+    "peripheral",
+    "central",
+    "q_pleural_effusion",
+    "q_cavitation",
+    "q_lymphadenopathy",
+    "q_upper_lobe",
+    "req_infection_pleural_effusion",
+    "req_tb_cavitation",
+    "req_tb_upper_lobe_distribution",
+    "req_tb_lymphadenopathy"
+  ],
+  "overconnected_nodes": [],
+  "all_completeness": [
+    [
+      "no_consolidation",
+      72.0
+    ],
+    [
+      "no_reticulation",
+      72.0
+    ],
+    [
+      "no_traction_bronchiectasis",
+      72.0
+    ],
+    [
+      "no_honeycombing",
+      72.0
+    ],
+    [
+      "no_air_trapping",
+      72.0
+    ],
+    [
+      "no_centrilobular_nodules",
+      72.0
+    ],
+    [
+      "no_tree_in_bud",
+      72.0
+    ],
+    [
+      "no_air_bronchogram",
+      72.0
+    ],
+    [
+      "no_pleural_effusion",
+      72.0
+    ],
+    [
+      "consolidation",
+      92.0
+    ],
+    [
+      "reticulation",
+      92.0
+    ],
+    [
+      "traction_bronchiectasis",
+      92.0
+    ],
+    [
+      "honeycombing",
+      92.0
+    ],
+    [
+      "air_trapping",
+      92.0
+    ],
+    [
+      "centrilobular_nodules",
+      92.0
+    ],
+    [
+      "tree_in_bud",
+      92.0
+    ],
+    [
+      "air_bronchogram",
+      92.0
+    ],
+    [
+      "pleural_effusion",
+      92.0
+    ],
+    [
+      "ground_glass",
+      100.0
+    ],
+    [
+      "cavitation",
+      100.0
+    ],
+    [
+      "lymphadenopathy",
+      100.0
+    ],
+    [
+      "upper_lobe_distribution",
+      100.0
+    ],
+    [
+      "alveolar_pattern",
+      100.0
+    ],
+    [
+      "interstitial_pattern",
+      100.0
+    ],
+    [
+      "fibrotic_pattern",
+      100.0
+    ],
+    [
+      "bronchiolar_pattern",
+      100.0
+    ],
+    [
+      "small_airway_pattern",
+      100.0
+    ],
+    [
+      "alveolar_inflammatory_syndrome",
+      100.0
+    ],
+    [
+      "fibrosing_ild_syndrome",
+      100.0
+    ],
+    [
+      "small_airway_disease_syndrome",
+      100.0
+    ],
+    [
+      "organizing_pneumonia_pattern_syndrome",
+      100.0
+    ],
+    [
+      "infectious_bronchiolitis_syndrome",
+      100.0
+    ],
+    [
+      "bilateral",
+      100.0
+    ],
+    [
+      "unilateral",
+      100.0
+    ],
+    [
+      "upper_lobe",
+      100.0
+    ],
+    [
+      "lower_lobe",
+      100.0
+    ],
+    [
+      "subpleural",
+      100.0
+    ],
+    [
+      "basal",
+      100.0
+    ],
+    [
+      "peripheral",
+      100.0
+    ],
+    [
+      "central",
+      100.0
+    ],
+    [
+      "q_consolidation",
+      100.0
+    ],
+    [
+      "q_reticulation",
+      100.0
+    ],
+    [
+      "q_traction_bronchiectasis",
+      100.0
+    ],
+    [
+      "q_honeycombing",
+      100.0
+    ],
+    [
+      "q_air_trapping",
+      100.0
+    ],
+    [
+      "q_centrilobular_nodules",
+      100.0
+    ],
+    [
+      "q_tree_in_bud",
+      100.0
+    ],
+    [
+      "q_air_bronchogram",
+      100.0
+    ],
+    [
+      "q_pleural_effusion",
+      100.0
+    ],
+    [
+      "q_cavitation",
+      100.0
+    ],
+    [
+      "q_lymphadenopathy",
+      100.0
+    ],
+    [
+      "q_upper_lobe",
+      100.0
+    ],
+    [
+      "organizing_pneumonia",
+      100.0
+    ],
+    [
+      "infection_acute",
+      100.0
+    ],
+    [
+      "nsip",
+      100.0
+    ],
+    [
+      "uip_fibrotic_disease",
+      100.0
+    ],
+    [
+      "hypersensitivity_pneumonitis",
+      100.0
+    ],
+    [
+      "tuberculosis_active",
+      100.0
+    ],
+    [
+      "req_uip_honeycombing",
+      100.0
+    ],
+    [
+      "req_uip_traction_bronchiectasis",
+      100.0
+    ],
+    [
+      "req_hp_air_trapping",
+      100.0
+    ],
+    [
+      "req_hp_centrilobular_nodules",
+      100.0
+    ],
+    [
+      "req_op_consolidation",
+      100.0
+    ],
+    [
+      "req_op_air_bronchogram",
+      100.0
+    ],
+    [
+      "req_infection_consolidation",
+      100.0
+    ],
+    [
+      "req_infection_tree_in_bud",
+      100.0
+    ],
+    [
+      "req_infection_pleural_effusion",
+      100.0
+    ],
+    [
+      "req_nsip_reticulation",
+      100.0
+    ],
+    [
+      "req_tb_cavitation",
+      100.0
+    ],
+    [
+      "req_tb_upper_lobe_distribution",
+      100.0
+    ],
+    [
+      "req_tb_lymphadenopathy",
+      100.0
+    ],
+    [
+      "fibrotic_ild_context",
+      100.0
+    ],
+    [
+      "alveolar_inflammatory_context",
+      100.0
+    ],
+    [
+      "small_airway_context",
+      100.0
+    ],
+    [
+      "infectious_context",
+      100.0
+    ]
+  ]
+}

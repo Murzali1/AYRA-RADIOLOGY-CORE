@@ -82,35 +82,24 @@ def interactive_workflow():
 
         question_count += 1
         next_q = result['next_question']
-        text, options = format_question(next_q)
 
         print_section(f"Question {question_count}")
-        print(f"\n{text}\n")
-        print("Options:")
-        for i, option in enumerate(options, 1):
-            print(f"  {i}. {option}")
+        print(f"\n{next_q['text']}\n")
+
+        # Get user's natural language answer
+        user_answer = input("Your answer: ").strip()
+        if not user_answer:
+            print("Error: Empty answer")
+            continue
+
         print()
 
-        # Get user's answer
-        while True:
-            try:
-                choice = input("Select option (number): ").strip()
-                choice_idx = int(choice) - 1
-                if 0 <= choice_idx < len(options):
-                    break
-                print(f"Error: Select 1-{len(options)}")
-            except ValueError:
-                print("Error: Enter a number")
+        # Record answer using natural language understanding
+        result = engine.answer_text(user_answer)
 
-        selected_option = options[choice_idx]
-        print(f"✓ Selected: {selected_option}\n")
-
-        # Record answer
-        result = engine.answer(
-            question_id=next_q['question_id'],
-            key=next_q['target_key'],
-            value=[selected_option]
-        )
+        if 'error' in result:
+            print(f"Error: {result['error']}")
+            continue
 
         print("Known facts:")
         print(format_known_facts(result['known_facts']))
@@ -194,15 +183,15 @@ def test_workflow():
     """Run automated test workflow"""
     print_banner()
 
-    print_section("AUTOMATED TEST: Ground Glass Case")
+    print_section("AUTOMATED TEST: Ground Glass Case with Natural Language")
 
     engine = ConversationEngine()
 
     # Test case: Ground glass in middle lobe, right side
     test_text = "Вижу локальный очаг матового стекла в средней доле правого легкого"
-    print(f"Input: {test_text}\n")
+    print(f"Description: {test_text}\n")
 
-    # Step 1: Start
+    # Step 1: Start conversation
     print("STEP 1: start()")
     result1 = engine.start(test_text)
 
@@ -216,28 +205,26 @@ def test_workflow():
     assert result1['known_facts'].get('lobe') == 'middle', "Lobe mismatch"
     print("  ✓ Parsing correct")
 
-    # Step 2: Check question
+    # Step 2: Check first question
     print("\nSTEP 2: next_question")
     question = result1.get('next_question')
     assert question is not None, "No question generated"
-    print(f"  Question ID: {question['question_id']}")
-    print(f"  Text: {question['text']}")
-    print(f"  Options: {question['options']}")
-    print("  ✓ Question correct")
+    print(f"  Question: {question['text']}")
+    print("  ✓ Question generated")
 
-    # Step 3: Answer question
-    print("\nSTEP 3: answer()")
-    result2 = engine.answer(
-        question_id='ground_glass_has_consolidation',
-        key='associated_findings',
-        value=['no_consolidation']
-    )
+    # Step 3: Answer with natural language
+    print("\nSTEP 3: answer_text() with natural language")
+    natural_answer = "Нет, консолидации не вижу"
+    print(f"  Answer: {natural_answer}")
 
-    print(f"  Answer recorded: {result2['answered_fact']}")
-    print(f"  Conversation status: {result2['conversation_status']}")
+    result2 = engine.answer_text(natural_answer)
+
+    print(f"  known_facts.associated_findings: {result2['known_facts'].get('associated_findings')}")
+    print(f"  conversation_status: {result2['conversation_status']}")
+    assert result2['known_facts'].get('associated_findings') == ['no_consolidation'], "Should extract no_consolidation"
     assert result2['conversation_status'] == 'complete', "Should be complete"
     assert result2.get('next_question') is None, "Should have no more questions"
-    print("  ✓ Answer recorded, conversation complete")
+    print("  ✓ Natural language answer processed correctly")
 
     # Step 4: Run diagnostics
     print("\nSTEP 4: diagnose()")

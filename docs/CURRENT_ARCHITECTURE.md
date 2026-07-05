@@ -1,458 +1,421 @@
-# AYRA Current Active Architecture — V4 Stable
+# AYRA Current Active Architecture — Single Graph Brain
 
-**Status:** ACTIVE / STABLE  
+**Status:** ACTIVE / PRODUCTION  
 **Effective Date:** 2026-07-05  
-**Version:** 4.0  
-**Stability:** Core pathway locked, diagnostics extensible
+**Version:** 5.0 (Single Graph Brain)  
+**Stability:** Locked to ClinicalGraphEngine as sole reasoning engine  
 
 ---
 
-## Active Architecture
+## CORE RULES (MANDATORY)
+
+### RULE #1: Single Active Reasoning Engine
+**AYRA has exactly ONE active reasoning engine: ClinicalGraphEngine**
+
+No multiple reasoning engines. No fallback logic. No hybrid approaches.
+
+### RULE #2: Single Source of Diagnostic Truth
+**All clinical knowledge lives in Clinical Knowledge Graph** (`knowledge/graph/clinical_knowledge_graph.json`)
+
+No diagnostic rules in Python code.  
+No hardcoded question selection.  
+No pattern-based fallbacks.
+
+### RULE #3: Extensibility via Graph Only
+**New diagnostic logic added ONLY to knowledge/graph/**
+
+- Add new pattern node
+- Add new characteristic nodes (+/- pairs)
+- Add new edges with weights
+- Add new questions
+- Update schema
+
+Do NOT add Python reasoning code.
+
+### RULE #4: Legacy Archived (Never Import)
+**Old HypothesisEngine, HypothesisEngineV2, QuestionPlanner are archived**
+
+Location: `archive/legacy_reasoning_engines/`
+
+Attempting to import these will break the architecture.
+
+---
+
+## Active Data Flow
 
 ```
-Doctor Text (Russian)
+Doctor free text (Russian)
     ↓
-FreeTextParser → StructuredFinding
+FreeTextParser
     ↓
-ClinicalLanguageEngine (understand Russian medical language)
+StructuredFinding
     ↓
-ClinicalCase (multi-finding model) + ClinicalKnowledgeState (legacy)
+ClinicalCase
     ↓
-HypothesisEngineV2.analyze()
+Extract known_observations (set of node IDs)
     ↓
-DiagnosticAnalysis:
-  - open_directions: List[DiagnosticDirection]
-  - most_critical_observation: str
-  - observation_rationale: str
-  - reasoning_summary: str
-    ↓
-_observation_to_question() (ConversationEngine)
-    ↓
-NextQuestion (natural language question)
+ClinicalGraphEngine.choose_next_question()
+    ↓ [ONLY REASONING ENGINE]
+Clinical Knowledge Graph
+    ↓ [activate_nodes → score_directions → select_question]
+NextQuestion
     ↓
 Doctor Answer (text or structured)
     ↓
-Update ClinicalCase
+ClinicalLanguageEngine
     ↓
-RE-ANALYZE with HypothesisEngineV2 (loop)
+Update ClinicalCase + known_observations
+    ↓
+ClinicalGraphEngine.choose_next_question()  [LOOP]
+    ↓ [ONLY REASONING ENGINE]
+Clinical Knowledge Graph
+    ↓
+NextQuestion (or None if complete)
 ```
 
 ---
 
-## Core Components (ACTIVE)
+## Component Roles (Single Brain Architecture)
 
-### 1. FreeTextParser (`free_text_parser.py`)
-**Status:** ACTIVE  
-**Purpose:** Parse Russian medical free text into StructuredFinding
+### 1. FreeTextParser
+**Role:** Extract observations from Russian text  
+**Input:** Free text radiological description  
+**Output:** StructuredFinding  
+**Scope:** Text parsing only  
+**Does NOT:** Medical reasoning, question selection  
 
-**Inputs:** Russian text description  
-**Outputs:** StructuredFinding with:
-- `pattern`: Radiological pattern (ground_glass, reticulation, etc.)
-- `side`: Laterality (right, left, bilateral)
-- `lobe`: Anatomical location
-- `extent`: Extent (focal, multifocal, diffuse)
-- `distribution`: Distribution type
-- `associated_findings`: List of secondary findings
+### 2. ClinicalLanguageEngine
+**Role:** Understand natural language answers  
+**Input:** Doctor's answer text (Russian)  
+**Output:** Extracted facts  
+**Scope:** NLU only  
+**Does NOT:** Medical reasoning, question selection  
 
----
+### 3. ClinicalCase
+**Role:** Store case data and findings  
+**Input:** StructuredFinding  
+**Output:** Case with global_facts  
+**Scope:** Data model only  
+**Does NOT:** Medical reasoning, question selection  
 
-### 2. ClinicalLanguageEngine (`clinical_language_engine.py`)
-**Status:** ACTIVE  
-**Purpose:** Understand natural language answers in Russian
-
-**Modes:**
-- `INITIAL_DESCRIPTION`: Parse initial radiologist description (uses FreeTextParser)
-- `QUESTION_ANSWER`: Understand yes/no/uncertain answers
-
-**Supports:**
-- YES patterns (10 variants): да, вижу, есть, обнаруживается, etc.
-- NO patterns (11 variants): нет, не вижу, отсутствует, etc.
-- UNCERTAIN patterns (8 variants): может быть, сложно сказать, etc.
-- SEVERITY levels (3): mild, moderate, severe
-
----
-
-### 3. ClinicalCase (`clinical_case.py`)
-**Status:** ACTIVE (Primary Model for V4)  
-**Purpose:** Multi-finding case representation
-
-**Data:**
-```python
-@dataclass
-class ClinicalCase:
-    case_id: str
-    findings: List[Finding]           # Multiple findings with audit trail
-    global_facts: Dict[str, Any]      # Shared facts across findings
-    history: List[Dict]               # State change history
-    timestamps: Dict[str, datetime]   # When facts were added
-```
-
+### 4. ClinicalGraphEngine ⭐ **ONLY REASONING ENGINE**
+**Role:** Select next best question via graph reasoning  
+**Input:** Set of known_observations (node IDs)  
+**Output:** Dict with next_question, active_directions, reason  
+**Scope:** ALL diagnostic reasoning  
 **Methods:**
-- `add_finding()`: Add new finding
-- `merge_finding()`: Merge similar findings
-- `from_structured_finding()`: Create from parser output
-- `to_known_facts()`: Convert to backward-compatible format
-- `to_dict()`: Serialize for API
+- `activate_nodes()` — Mark known + negated nodes
+- `score_diagnostic_directions()` — Sum edge weights to diagnoses
+- `get_unknown_testable_nodes()` — Find untested characteristics
+- `calculate_node_value()` — Rank by diagnostic utility
+- `choose_next_question()` — Return next best question
+
+### 5. Clinical Knowledge Graph
+**Role:** Repository of all clinical knowledge  
+**Location:** `knowledge/graph/clinical_knowledge_graph.json`  
+**Contents:**
+- 51 nodes: patterns, characteristics, morphologic_patterns, radiologic_syndromes, questions, directions
+- 49 edges: weighted relationships (supports, weakens, conflicts_with, tests, depends_on)
+- Weights: -10 (absolute) to +6 (strong support)
+
+**Schema:** `knowledge/graph/clinical_knowledge_graph.schema.md`  
+**Relations:** `knowledge/graph/relation_types.md`  
 
 ---
 
-### 4. HypothesisEngineV2 (`hypothesis_engine_v2.py`)
-**Status:** ACTIVE (Primary Diagnostic Engine for V4)  
-**Purpose:** Identify open diagnostic directions and critical observations
-
-**Philosophy:**
-- ❌ Does NOT assign probabilities
-- ❌ Does NOT rank diagnoses
-- ✅ Identifies which diagnostic paths remain OPEN
-- ✅ Finds most valuable MISSING observation
-- ✅ Explains why that observation matters
-
-**Workflow:**
-1. `analyze(case_or_facts)` → DiagnosticAnalysis
-2. Identify open directions (not excluded by conflicting facts)
-3. Find critical unresolved observations
-4. Return analysis with rationale
-
-**Output:** DiagnosticAnalysis
-```python
-@dataclass
-class DiagnosticAnalysis:
-    open_directions: List[DiagnosticDirection]
-    most_critical_observation: str     # Single most valuable observation needed now
-    observation_rationale: str         # Why this observation is critical
-    reasoning_summary: str
-```
-
----
-
-### 5. DiagnosticDirections (`diagnostic_directions.py`)
-**Status:** ACTIVE (Rule Base for V4)  
-**Purpose:** Define open diagnostic directions and discrimination markers
-
-**Current Directions (5):**
-1. `uip_fibrotic_disease` — UIP vs IPF
-2. `nsip_inflammatory` — NSIP vs NSIP-ILD
-3. `op_organizing_pneumonia` — Organizing Pneumonia
-4. `hp_hypersensitivity` — Hypersensitivity Pneumonitis
-5. `infection_acute` — Bacterial/Viral/Fungal Infection
-
-**Direction Definition:**
-```python
-@dataclass
-class DiagnosticDirection:
-    direction_id: str
-    clinical_entities: List[str]           # Possible diagnoses
-    supporting_patterns: List[str]         # Facts that favor this direction
-    conflicting_patterns: List[str]        # Facts that exclude this direction
-    discrimination_markers: List[str]      # Critical observations needed
-    discrimination_value: float            # How ambiguous (0-1)
-```
-
----
-
-### 6. ConversationEngine (`conversation_engine.py`)
-**Status:** ACTIVE (Primary Orchestrator for V4)  
-**Purpose:** Manage conversational flow using HypothesisEngineV2
-
-**Primary Methods:**
-- `start(text: str)` → Call HypothesisEngineV2.analyze() on initial case
-- `answer(question_id, key, value)` → Update case, re-analyze, get next question
-- `answer_text(text: str)` → NLU answer, update case, re-analyze
-
-**Question Selection:**
-```python
-_observation_to_question(observation: str) → NextQuestion
-```
-
-**Source of Truth:**
-- 🟢 PRIMARY: HypothesisEngineV2.analyze()
-- 🟡 FALLBACK (unused now): QuestionPlanner (legacy pattern templates)
-
----
-
-### 7. DiagnosticBridge (`diagnostic_bridge.py`)
-**Status:** ACTIVE (Compatibility Layer)  
-**Purpose:** Convert V4 ClinicalCase to V3 diagnose() payload
-
-**Used only when:**
-- `ConversationEngine.diagnose()` explicitly called
-- Final diagnostic report needed
-- Legacy OGK diagnostic engine called
-
-**Bridges to:**
-- `ayra_core.diagnose()` (legacy diagnostic function)
-- Returns DiagnosticResponse with diagnosis, description, impression
-
----
-
-### 8. Clinical Knowledge Graph (`clinical_graph_engine.py`)
-**Status:** ACTIVE (Optional Enhanced Reasoning)  
-**Purpose:** Multi-layer clinical reasoning with intermediate abstractions (V2.0)
-
-**Architecture (V2.0):**
-```
-Observation (characteristic node)
-    ↓ [activates via weight > 0 edges]
-Morphologic Pattern (alveolar, interstitial, fibrotic, bronchiolar, small_airway)
-    ↓ [activates]
-Radiologic Syndrome (inflammatory, fibrosing, small_airway_disease, OP, infection)
-    ↓ [scores]
-Diagnostic Direction (organizing_pneumonia, uip, nsip, hp, infection_acute)
-```
-
-**Knowledge Base:**
-- `knowledge/graph/clinical_knowledge_graph.json` — Graph definition (51 nodes, 49 edges)
-- `knowledge/graph/question_bank.json` — Question definitions
-- `knowledge/graph/relation_types.md` — Edge relation reference
-
-**Key Methods:**
-- `activate_nodes()` — Mark known observations + negations + intermediate patterns/syndromes
-- `score_diagnostic_directions()` — Sum edge weights through all active layers
-- `choose_next_question()` — Select highest-value discriminative question
-
-**Philosophy:**
-- ✅ Explicit clinical reasoning encoded as graph edges
-- ✅ Transparent: Every decision explainable via edge weights and relations
-- ✅ Scalable: New patterns add only ~10-20 edges via shared intermediate layers
-- ✅ Backward compatible: Works alongside HypothesisEngineV2 (not replacement)
-
-**Current Scope:**
-- Ground glass (GGO) pattern fully implemented
-- 5 diagnostic directions: UIP, NSIP, OP, HP, Infection
-- 9 questions for discriminative observation selection
-
-**Future:** Can replace HypothesisEngineV2 logic with pure graph-based reasoning as patterns scale
-
----
-
-## Archived Components (LEGACY)
-
-### ❌ hypothesis_engine.py (V3 - Probability-based)
-**Status:** ARCHIVED in `archive/legacy_v3/`  
-**Reason:** Replaced by HypothesisEngineV2 (V4 - Direction-based)
-
-**What it did:**
-- Scored hypotheses with probabilities
-- Ranked diagnoses by probability
-- Said "UIP is 68%, NSIP 30%..."
-
-**Why archived:**
-- V4 philosophy rejects probability claims without complete data
-- HypothesisEngineV2 is superior (open directions instead)
-- Never integrated into ConversationEngine
-
----
-
-### ❌ ARCHITECTURE_V3.md (Legacy Design Doc)
-**Status:** ARCHIVED in `archive/legacy_v3/`  
-**Reason:** Superseded by ARCHITECTURE_V4.md and this document
-
----
-
-## Fallback Components (Unused but Preserved)
-
-### QuestionPlanner (`question_planner.py`)
-**Status:** PRESERVED but UNUSED  
-**Reason:** Available as fallback if _observation_to_question() fails
-
-**Current use:**
-- None (all questions come from _observation_to_question())
-
-**Pattern-based templates:**
-- ground_glass → "Есть ли консолидация?"
-- reticulation → "Есть ли тракционные бронхоэктазы?"
-- (and others)
-
-**Why not used:**
-- V4 philosophy uses observations, not pattern templates
-- ConversationEngine._observation_to_question() takes priority
-
----
-
-## One-Time Compatibility Components
-
-### ayra_core.py + Old Engines
-**Status:** PRESERVED for diagnose() compatibility  
-**Components:**
-- `differential_engine.py`
-- `syndrome_engine.py`
-- `question_engine.py`
-- Other diagnostic modules
-
-**Used only when:**
-- `ConversationEngine.diagnose()` called explicitly
-- Final report generation needed
-- Legacy OGK system interaction required
-
-**NOT used for:**
-- Primary question selection
-- Open direction analysis
-- Conversation flow
-
----
-
-## Rules & Constraints (Architecture V4)
+## Architecture Constraints
 
 ### ✅ ALLOWED
-1. ✅ Add new DiagnosticDirection to diagnostic_directions.py
-2. ✅ Extend HypothesisEngineV2._identify_open_directions() logic
-3. ✅ Update observation mapping in _observation_to_question()
-4. ✅ Improve Russian language understanding in ClinicalLanguageEngine
-5. ✅ Add new Finding types to ClinicalCase
-6. ✅ Call diagnose() explicitly for final reports
+
+1. ✅ Add new nodes to Clinical Knowledge Graph
+2. ✅ Add new weighted edges between nodes
+3. ✅ Define new question_bank entries
+4. ✅ Update schema documentation
+5. ✅ Extend ClinicalGraphEngine query methods (non-reasoning)
+6. ✅ Improve FreeTextParser accuracy
+7. ✅ Improve ClinicalLanguageEngine NLU
+8. ✅ Add new node types (morphologic patterns, syndromes, etc.)
 
 ### ❌ FORBIDDEN
-1. ❌ Assign probabilities to diagnoses (violates V4 philosophy)
-2. ❌ Add new logic to archived hypothesis_engine.py
-3. ❌ Use QuestionPlanner as primary question source (it's fallback only)
-4. ❌ Build question selection from pattern templates
-5. ❌ Modify active_finding_id, location_context outside ClinicalCase
-6. ❌ Run diagnostic engines automatically during start()/answer()
+
+1. ❌ Import HypothesisEngineV2 in active code
+2. ❌ Import QuestionPlanner as fallback
+3. ❌ Create new reasoning engine
+4. ❌ Add diagnostic rules to Python code
+5. ❌ Hardcode question selection
+6. ❌ Use pattern-based templates as primary source
+7. ❌ Add multiple active reasoning paths
+8. ❌ Disable ClinicalGraphEngine in ConversationEngine
 
 ---
 
-## Backward Compatibility
+## ConversationEngine (Single Brain Interface)
 
-### Legacy API Still Works
-```python
-# Old code still works
-engine.state.known_facts          # ✅ Still populated
-engine.state.add_answer()         # ✅ Still works
-```
+**Role:** Orchestrate dialogue using graph engine
 
-### New V4 API Available
 ```python
-# New V4 code preferred
-engine.case.to_dict()             # ✅ Primary model
-engine.last_analysis              # ✅ DiagnosticAnalysis
-engine.last_analysis.open_directions
-engine.last_analysis.most_critical_observation
+class ConversationEngine:
+    def __init__(self):
+        self.parser = FreeTextParser()
+        self.graph_engine = ClinicalGraphEngine()  # ONLY reasoning engine
+        self.language_engine = ClinicalLanguageEngine()
+        self.case: ClinicalCase = None
+        self.known_observations: set = set()  # Node IDs for graph
+
+    def start(text: str) -> Dict:
+        # 1. Parse text
+        # 2. Create ClinicalCase
+        # 3. Extract known_observations from case
+        # 4. graph_engine.choose_next_question(known_observations)
+        # 5. Return next_question from graph
+        # source: 'clinical_graph_engine'
+
+    def answer(question_id, key, value) -> Dict:
+        # 1. Record answer in case
+        # 2. Add answer to known_observations
+        # 3. graph_engine.choose_next_question(known_observations)
+        # 4. Return next_question from graph
+        # source: 'clinical_graph_engine'
+
+    def answer_text(text: str) -> Dict:
+        # 1. language_engine.understand(text)
+        # 2. Extract facts to known_observations
+        # 3. graph_engine.choose_next_question(known_observations)
+        # 4. Return next_question from graph
+        # source: 'clinical_graph_engine'
 ```
 
 ---
 
-## Migration Path from V3 to V4
+## How to Add New Diagnostic Logic
 
-### For New Code
-1. Use `ConversationEngine` directly (V4-integrated)
-2. Access `engine.last_analysis` for reasoning
-3. Access `engine.case` for findings
-4. Call `engine.diagnose()` only when needed
+### Example: Add "Reticulation" Pattern Support
 
-### For Legacy Code
-1. `engine.state` still works (backward compat)
-2. `engine.answer()` returns both V3 and V4 data
-3. `engine.diagnose()` still works
-4. Gradual migration possible
+1. **Add nodes to clinical_knowledge_graph.json**
+   ```json
+   "patterns": [
+     { "id": "reticulation", "type": "pattern", ... }
+   ],
+   "characteristics": [
+     { "id": "traction_bronchiectasis", "type": "characteristic", ... },
+     { "id": "no_traction_bronchiectasis", "type": "characteristic", ... }
+   ]
+   ```
+
+2. **Add morphologic pattern nodes**
+   ```json
+   "morphologic_patterns": [
+     { "id": "interstitial_pattern", "type": "morphologic_pattern", ... }
+   ]
+   ```
+
+3. **Add edges** (observation → pattern → syndrome → direction)
+   ```json
+   "edges": [
+     { "from": "traction_bronchiectasis", "to": "interstitial_pattern", "relation": "supports", "weight": 4 },
+     { "from": "interstitial_pattern", "to": "fibrosing_ild_syndrome", "relation": "supports", "weight": 3 },
+     { "from": "fibrosing_ild_syndrome", "to": "uip_fibrotic_disease", "relation": "supports", "weight": 5 }
+   ]
+   ```
+
+4. **Add question node**
+   ```json
+   "questions": [
+     { "id": "q_traction_bronchiectasis", "type": "question", ... }
+   ]
+   ```
+
+5. **Add test edge**
+   ```json
+   { "from": "q_traction_bronchiectasis", "to": "traction_bronchiectasis", "relation": "tests", "weight": 1 }
+   ```
+
+6. **Run validation**
+   ```bash
+   python3 ayra/core/clinical_graph_engine.py
+   ```
+
+7. **Done.** ConversationEngine will automatically use new questions via graph engine.
 
 ---
 
 ## Testing
 
-### Unit Tests (all passing)
-- `hypothesis_engine_v2.py` — self_test()
-- `clinical_case.py` — self_test()
-- `conversation_engine.py` — self_test()
+### Unit Tests
+```bash
+# Test graph engine
+python3 ayra/core/clinical_graph_engine.py
 
-### Integration Tests
-- Use `ConversationEngine.start()` → `answer()` → `diagnose()` flow
-- Verify open_directions make clinical sense
-- Verify critical observations are appropriate
+# Test conversation engine with single brain
+python3 ayra/core/conversation_engine.py
+```
+
+### CLI Test
+```bash
+python3 ayra_cli.py test
+```
 
 ---
 
-## Adding New Diagnostic Directions
+## File Locations
 
-### Step 1: Define in diagnostic_directions.py
-```python
-DIAGNOSTIC_DIRECTIONS_MAP = {
-    'my_new_direction': {
-        'clinical_entities': ['diagnosis1', 'diagnosis2'],
-        'discrimination_markers': ['observation1', 'observation2'],
-        'supporting_patterns': ['pattern1', 'pattern2'],
-        'conflicting_patterns': ['pattern3'],
-    },
-    # ... existing directions
-}
-```
+| File | Purpose |
+|------|---------|
+| `ayra/core/conversation_engine.py` | Main dialogue interface (graph-based) |
+| `ayra/core/clinical_graph_engine.py` | ONLY reasoning engine |
+| `knowledge/graph/clinical_knowledge_graph.json` | Knowledge base (51 nodes, 49 edges) |
+| `knowledge/graph/question_bank.json` | Question definitions |
+| `knowledge/graph/clinical_knowledge_graph.schema.md` | Schema documentation |
+| `knowledge/graph/relation_types.md` | Edge relation reference |
+| `archive/legacy_reasoning_engines/` | Archived: hypothesis_engine_v2.py, question_planner.py, ARCHITECTURE_V4.md |
 
-### Step 2: Add mapping in ConversationEngine._observation_to_question()
-```python
-observation_to_question_map = {
-    'observation1': {
-        'question_id': 'v4_observation1',
-        'text': 'Вопрос на русском?',
-        'target_key': 'associated_findings',
-        'options': ['observation1', 'no_observation1'],
-        'reason': 'Критическое наблюдение для дифференциации',
-        'priority': 100,
-    },
-    # ... existing mappings
-}
-```
+---
 
-### Step 3: Test
+## Migration from V4 to V5
+
+### What Changed
+
+- ❌ Removed: HypothesisEngineV2 as active reasoning
+- ❌ Removed: QuestionPlanner as fallback
+- ❌ Removed: _observation_to_question() hardcoded mapping
+- ✅ Added: ClinicalGraphEngine as sole reasoning engine
+- ✅ Added: Multi-layer graph with syndromes and morphologic patterns
+- ✅ Added: Automatic question selection via graph queries
+
+### For Code Using ConversationEngine
+
+**Before (V4):**
 ```python
 engine = ConversationEngine()
-result = engine.start("Ваше описание на русском")
-print(result['open_directions'])
-print(result['next_observation'])
+result = engine.start("Матовое стекло")
+# Questions came from HypothesisEngineV2 + _observation_to_question()
+```
+
+**After (V5):**
+```python
+engine = ConversationEngine()
+result = engine.start("Матовое стекло")
+# Questions come from ClinicalGraphEngine only
+# Response includes: source='clinical_graph_engine'
+```
+
+### API Compatibility
+
+✅ **ConversationEngine.start()** — Same interface, graph-based questions  
+✅ **ConversationEngine.answer()** — Same interface, graph-based next question  
+✅ **ConversationEngine.answer_text()** — Same interface, graph-based next question  
+✅ **ConversationEngine.get_case()** — Same  
+✅ **ConversationEngine.reset()** — Same  
+⚠️ **ConversationEngine.diagnose()** — Preserved for report generation (not primary)  
+
+---
+
+## Architecture Diagram
+
+```
+┌─────────────────┐
+│   Doctor Text   │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────────────────────┐
+│  FreeTextParser                 │
+│  (text extraction only)         │
+└────────┬────────────────────────┘
+         │
+         ▼
+┌─────────────────────────────────┐
+│  ClinicalCase                   │
+│  (data model)                   │
+└────────┬────────────────────────┘
+         │
+         ▼
+┌─────────────────────────────────┐
+│  Extract known_observations     │
+│  (set of node IDs)              │
+└────────┬────────────────────────┘
+         │
+         ▼
+    ┌────────────────────────────────┐
+    │  ClinicalGraphEngine           │
+    │  ⭐ ONLY REASONING ENGINE ⭐     │
+    │  choose_next_question()        │
+    │                                │
+    │  Query Clinical Knowledge Graph│
+    │  - activate_nodes()            │
+    │  - score_directions()          │
+    │  - select_best_question()      │
+    └────────┬───────────────────────┘
+             │
+             ▼
+        ┌────────────────────────────────┐
+        │ Clinical Knowledge Graph       │
+        │ (51 nodes, 49 edges)           │
+        │                                │
+        │ • Patterns                     │
+        │ • Characteristics (+/-)        │
+        │ • Morphologic Patterns         │
+        │ • Radiologic Syndromes         │
+        │ • Diagnostic Directions        │
+        │ • Questions                    │
+        └────────────────────────────────┘
+             │
+             ▼
+    ┌────────────────────────────────┐
+    │  NextQuestion                  │
+    │  (from graph)                  │
+    │  source='clinical_graph_engine'│
+    └────────────────────────────────┘
+         │
+         ▼
+┌─────────────────┐
+│  Doctor Answer  │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────────────────────┐
+│  ClinicalLanguageEngine         │
+│  (NLU only)                     │
+└────────┬────────────────────────┘
+         │
+         ▼
+    Update ClinicalCase + known_observations
+         │
+         └─────────────┬──────────────────┐
+                       │                  │
+                 Loop (GOTO │)        Or → Report
 ```
 
 ---
 
 ## Quick Reference
 
-| Component | Purpose | Status | Location |
-|---|---|---|---|
-| FreeTextParser | Parse text → StructuredFinding | ✅ ACTIVE | `free_text_parser.py` |
-| ClinicalLanguageEngine | NLU for answers | ✅ ACTIVE | `clinical_language_engine.py` |
-| ClinicalCase | Multi-finding model | ✅ ACTIVE | `clinical_case.py` |
-| HypothesisEngineV2 | Open directions analyzer | ✅ ACTIVE | `hypothesis_engine_v2.py` |
-| DiagnosticDirections | Rule base | ✅ ACTIVE | `diagnostic_directions.py` |
-| ConversationEngine | Orchestrator | ✅ ACTIVE | `conversation_engine.py` |
-| _observation_to_question | Question mapper | ✅ ACTIVE | `conversation_engine.py` |
-| ClinicalGraphEngine | Multi-layer reasoning (V2.0) | ✅ ACTIVE | `ayra/core/clinical_graph_engine.py` |
-| DiagnosticBridge | V3 compat layer | ✅ COMPAT | `diagnostic_bridge.py` |
-| QuestionPlanner | Pattern templates | 🟡 FALLBACK | `question_planner.py` |
-| hypothesis_engine.py | V3 probability engine | ❌ ARCHIVED | `archive/legacy_v3/` |
-
----
-
-## Future Roadmap
-
-### Phase 1 (NOW): Core Stabilization ✅
-- ✅ Lock HypothesisEngineV2 as primary
-- ✅ Integrate into ConversationEngine
-- ✅ Remove all probability claims
-- ✅ Archive V3 code
-
-### Phase 2 (NEXT): Clinical Validation
-- [ ] Validate diagnostic directions against clinical expertise
-- [ ] Extend DiagnosticDirections to 20+ conditions
-- [ ] Refine observation criticality ranking
-
-### Phase 3: Report Generation
-- [ ] Build ReportBuilder using DiagnosticAnalysis
-- [ ] Generate Russian medical narratives
-- [ ] Include reasoning & open directions in report
-
-### Phase 4: Multi-Modality
-- [ ] CLI interface (done in basic form)
-- [ ] Web UI (planned)
-- [ ] Voice interface (future)
+| Component | Status | Location |
+|-----------|--------|----------|
+| FreeTextParser | ✅ ACTIVE | `ayra/core/free_text_parser.py` |
+| ClinicalLanguageEngine | ✅ ACTIVE | `ayra/core/clinical_language_engine.py` |
+| ClinicalCase | ✅ ACTIVE | `ayra/core/clinical_case.py` |
+| **ClinicalGraphEngine** | ✅ **ONLY** | `ayra/core/clinical_graph_engine.py` |
+| **Clinical Knowledge Graph** | ✅ **ACTIVE** | `knowledge/graph/clinical_knowledge_graph.json` |
+| HypothesisEngineV2 | ❌ ARCHIVED | `archive/legacy_reasoning_engines/` |
+| QuestionPlanner | ❌ ARCHIVED | `archive/legacy_reasoning_engines/` |
+| ARCHITECTURE_V4.md | ❌ ARCHIVED | `archive/legacy_reasoning_engines/` |
 
 ---
 
 ## Conclusion
 
-**AYRA Architecture V4 is now stable and locked.**
+**AYRA V5 operates with a single, unified reasoning brain: ClinicalGraphEngine**
 
-Active reasoning engine: **HypothesisEngineV2** (open directions)  
-Legacy engine: Archived  
-Question source: **_observation_to_question()** (V4 mapping)  
-Compatibility: Maintained via DiagnosticBridge & ConversationEngine.diagnose()  
+All diagnostic logic flows through the Clinical Knowledge Graph.  
+No multiple reasoning engines.  
+No legacy fallbacks.  
+No Python-coded medical rules.
 
-New diagnostic logic: Add to diagnostic_directions.py + _observation_to_question()  
-New features: Build on top of ConversationEngine  
-Development path: V4 philosophy only (no probability claims)
+To add new diagnostic capability: **Extend the graph. Do not add code.**
+
+---
+
+Last Updated: 2026-07-05  
+Author: AYRA Development Team  
+Status: LOCKED (Single Brain Architecture)

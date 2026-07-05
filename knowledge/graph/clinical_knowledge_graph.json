@@ -2547,6 +2547,27 @@
       "weight": 1.0
     },
     {
+      "from": "cavitation",
+      "to": "infectious_context",
+      "relation": "activates_context",
+      "weight": 1.0,
+      "clinical_note": "Cavitation immediately indicates infection/TB"
+    },
+    {
+      "from": "upper_lobe_distribution",
+      "to": "infectious_context",
+      "relation": "activates_context",
+      "weight": 1.0,
+      "clinical_note": "Upper lobe distribution activates TB consideration"
+    },
+    {
+      "from": "lymphadenopathy",
+      "to": "infectious_context",
+      "relation": "activates_context",
+      "weight": 1.0,
+      "clinical_note": "Lymphadenopathy indicates systemic infection/TB"
+    },
+    {
       "from": "infectious_context",
       "to": "cavitation",
       "relation": "allows_question",
@@ -2574,7 +2595,29 @@
       "from": "tree_in_bud",
       "to": "tuberculosis_active",
       "relation": "supports",
-      "weight": 1.5
+      "weight": 3.5,
+      "clinical_note": "Tree-in-bud is strong indicator of TB airway involvement"
+    },
+    {
+      "from": "cavitation",
+      "to": "tuberculosis_active",
+      "relation": "supports",
+      "weight": 5.0,
+      "clinical_note": "Cavitation is hallmark of active TB"
+    },
+    {
+      "from": "upper_lobe_distribution",
+      "to": "tuberculosis_active",
+      "relation": "supports",
+      "weight": 4.0,
+      "clinical_note": "Upper lobe predilection is TB-typical"
+    },
+    {
+      "from": "lymphadenopathy",
+      "to": "tuberculosis_active",
+      "relation": "supports",
+      "weight": 3.0,
+      "clinical_note": "Lymphadenopathy supports TB diagnosis"
     },
     {
       "from": "tuberculosis_active",

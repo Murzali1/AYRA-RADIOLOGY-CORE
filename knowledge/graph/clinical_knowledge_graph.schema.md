@@ -1,13 +1,20 @@
-# Clinical Knowledge Graph Schema
+# Clinical Knowledge Graph Schema (V2.1)
 
 ## Overview
 
-The Clinical Knowledge Graph represents clinical reasoning as a directed, weighted knowledge network with intermediate semantic layers. Instead of hardcoded rules or matrices, the system uses nodes (clinical entities) and edges (relationships) to model how radiological findings relate to diagnoses through morphologic patterns and radiologic syndromes.
+The Clinical Knowledge Graph represents clinical reasoning as a directed, weighted knowledge network with complete visual metadata for UI visualization and scaling support. 
 
 **Reasoning Architecture (V2.0):**
 ```
 Observation → Morphologic Pattern → Radiologic Syndrome → Diagnostic Direction
 ```
+
+**Status (V2.1):**
+- ✅ 51 nodes with complete visual metadata
+- ✅ 49 edges with animation and visual configuration  
+- ✅ Ready for visualization UI
+- ✅ Ready for scaling to 10-20 patterns
+- ✅ ClinicalGraphEngine validates all metadata
 
 ## Node Types
 
@@ -106,32 +113,107 @@ Clinical risk factors and safety considerations
 - **decreases_priority**: Reduces diagnostic likelihood
   - Weight: -1 to -5
 
-## Node Structure
+## Node Structure (V2.1)
 
 ```json
 {
   "id": "string (unique identifier)",
-  "type": "string (pattern|characteristic|location|question|diagnostic_direction|risk)",
+  "type": "string (pattern|characteristic|morphologic_pattern|radiologic_syndrome|question|diagnostic_direction|location)",
+  
   "label_ru": "string (Russian medical term)",
+  "label_en": "string (English medical term)",
   "synonyms_ru": ["array", "of", "alternative", "terms"],
-  "description": "string (clinical meaning and context)",
+  "description_ru": "string (clinical meaning and context in Russian)",
+  
   "clinical_weight": "float (0-1, baseline clinical importance)",
-  "asking_order_priority": "int (question priority, 1=highest)"
+  "importance": "int (1-10, higher = more important)",
+  
+  "clinical_group": "string (observation|morphology|syndrome|direction|diagnosis|question|risk)",
+  "layer": "int (0=observation, 1=morphologic_pattern, 2=radiologic_syndrome, 3=diagnostic_direction, 4=question, 5=diagnosis)",
+  "audit_status": "string (draft|reviewed|validated|legacy)",
+  
+  "visual_group": "string (input_observation|morphologic_layer|syndrome_layer|diagnostic_direction_layer|question_layer|hidden_support)",
+  "visual_color": "string (blue|purple|green|orange|cyan|red|gray)",
+  "visual_icon": "string (dot|lung|pattern|syndrome|direction|question|warning)",
+  "visibility": "string (visible|hidden|developer_only)"
 }
 ```
 
-## Edge Structure
+**New Fields (V2.1):**
+- `label_en`: English translation for UI
+- `description_ru`: Moved from 'description' for clarity
+- `importance`: Clinical importance score (1-10)
+- `clinical_group`: Classification for analysis and filtering
+- `layer`: Reasoning layer for visualization hierarchy
+- `audit_status`: Clinical validation status
+- `visual_*`: Complete visualization configuration
+
+## Edge Structure (V2.1)
 
 ```json
 {
   "from": "string (source node id)",
   "to": "string (target node id)",
-  "relation": "string (supports|weakens|excludes|tests|conflicts_with|depends_on|localizes|suggests_next|refines|increases_priority|decreases_priority)",
+  "relation": "string (supports|weakens|excludes|tests|conflicts_with|depends_on|localizes|suggests_next|refines)",
   "weight": "int (-10 to 6, relationship strength)",
   "clinical_note": "string (why this relationship exists)",
-  "confidence": "float (0-1, how certain this relationship is)"
+  "confidence": "float (0-1, how certain this relationship is)",
+  
+  "visual_strength": "int (1-10, visualization edge thickness, usually abs(weight))",
+  "visual_color": "string (green|orange|red|cyan|purple|blue|gray)",
+  "animation_type": "string (pulse|flow|fade|none)",
+  "visibility": "string (visible|hidden|developer_only)",
+  "audit_status": "string (draft|reviewed|validated|legacy)"
 }
 ```
+
+**New Fields (V2.1):**
+- `visual_strength`: Edge thickness for visualization (1-10 scale)
+- `visual_color`: Color mapping based on relation type
+- `animation_type`: Animation effect when visualizing
+- `visibility`: Edge visibility in UI
+- `audit_status`: Clinical validation status
+
+**Visual Color by Relation:**
+- `supports` → green (positive influence)
+- `weakens` → orange (negative influence)
+- `excludes` → red (conflict)
+- `tests` → cyan (question link)
+- `conflicts_with` → red (mutual exclusion)
+- `depends_on` → purple (prerequisite)
+- `localizes` → blue (location refinement)
+
+**Animation Types:**
+- `flow` → directional flow for reasoning chains
+- `pulse` → emphasize for tests/conflicts
+- `fade` → subtle for dependencies
+- `none` → static edge
+
+## Graph Metadata (V2.1)
+
+```json
+{
+  "metadata": {
+    "version": "2.1",
+    "architecture": "single_clinical_graph_brain",
+    "active_reasoning_engine": "ClinicalGraphEngine",
+    "visualization_ready": true,
+    "total_nodes": 51,
+    "total_edges": 49,
+    "rules": [
+      "ClinicalGraphEngine is the only active reasoning engine",
+      "All clinical knowledge lives in this graph",
+      "No new diagnostic logic may be added outside graph"
+    ]
+  }
+}
+```
+
+**Metadata Purpose:**
+- Governs graph behavior and visualization readiness
+- Declares active reasoning engine (ClinicalGraphEngine)
+- Enforces separation of concerns (all logic in graph, not code)
+- Indicates visualization UI readiness status
 
 ## Query Operations (V2.0 Multi-Layer)
 

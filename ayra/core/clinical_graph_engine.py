@@ -70,7 +70,7 @@ class ClinicalGraphEngine:
             pass  # Question bank optional
 
     def validate_graph(self) -> Dict[str, any]:
-        """Validate graph consistency and return report
+        """Validate graph consistency and visual metadata
 
         Returns:
             Dict with validation results
@@ -81,7 +81,18 @@ class ClinicalGraphEngine:
             'warnings': [],
             'nodes_count': len(self.nodes),
             'edges_count': len(self.edges),
+            'metadata_completeness': 0,
+            'metadata_errors': [],
         }
+
+        # Required node fields for visual metadata
+        required_node_fields = ['id', 'type', 'label_ru', 'label_en', 'clinical_group',
+                               'visual_group', 'visual_color', 'visual_icon',
+                               'importance', 'visibility', 'layer', 'audit_status']
+
+        # Required edge fields for visual metadata
+        required_edge_fields = ['from', 'to', 'relation', 'weight', 'visual_strength',
+                               'visual_color', 'animation_type', 'visibility', 'audit_status']
 
         # Check: All node references in edges exist
         for edge in self.edges:
@@ -109,6 +120,39 @@ class ClinicalGraphEngine:
             reverse = next((e for e in conflict_edges if e['from'] == edge['to'] and e['to'] == edge['from']), None)
             if not reverse:
                 report['warnings'].append(f"Conflict edge {edge['from']}↔{edge['to']} not symmetric")
+
+        # Check: Node layer corresponds to type
+        type_layer_map = {
+            'pattern': 0, 'characteristic': 0, 'location': 0,
+            'morphologic_pattern': 1, 'radiologic_syndrome': 2,
+            'diagnostic_direction': 3, 'question': 4,
+        }
+
+        for node_id, node in self.nodes.items():
+            node_type = node.get('type')
+            node_layer = node.get('layer')
+            expected_layer = type_layer_map.get(node_type)
+            if expected_layer is not None and node_layer != expected_layer:
+                report['warnings'].append(f"Node {node_id} layer {node_layer} != expected {expected_layer} for type {node_type}")
+
+        # Check: Visual metadata completeness
+        metadata_complete = 0
+        for node_id, node in self.nodes.items():
+            missing = [f for f in required_node_fields if f not in node]
+            if missing:
+                report['metadata_errors'].append(f"Node {node_id} missing: {missing}")
+            else:
+                metadata_complete += 1
+
+        for edge_idx, edge in enumerate(self.edges):
+            missing = [f for f in required_edge_fields if f not in edge]
+            if missing:
+                report['metadata_errors'].append(f"Edge {edge_idx} ({edge.get('from')}→{edge.get('to')}) missing: {missing}")
+
+        report['metadata_completeness'] = f"{metadata_complete}/{len(self.nodes)} nodes have complete metadata"
+
+        if report['metadata_errors']:
+            report['warnings'].extend(report['metadata_errors'][:5])  # Show first 5 errors
 
         return report
 

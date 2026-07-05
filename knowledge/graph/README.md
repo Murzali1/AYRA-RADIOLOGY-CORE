@@ -10,15 +10,25 @@ The Clinical Knowledge Graph represents medical reasoning as a scalable, maintai
 
 ## Architecture
 
-**Version 2.0:** Multi-layer clinical reasoning with intermediate morphologic patterns and radiologic syndromes.
+**Version 2.1:** Multi-layer clinical reasoning with complete visual metadata for UI and scaling.
 
 ### Components
 
-1. **clinical_knowledge_graph.json** — Knowledge base (V2.0)
-   - 51 nodes: patterns, characteristics, **morphologic_patterns**, **radiologic_syndromes**, locations, questions, diagnostic directions
-   - 49 edges: weighted relationships with clinical semantics
+1. **clinical_knowledge_graph.json** — Knowledge base (V2.1)
+   - 51 nodes with complete visual metadata:
+     - 1 pattern (ground_glass)
+     - 18 characteristics (+/- pairs)
+     - 5 morphologic patterns (intermediate layer)
+     - 5 radiologic syndromes (intermediate layer)
+     - 9 questions
+     - 5 diagnostic directions
+     - 8 locations
+   - 49 edges with animation and visualization config
    - Core relation types: supports, tests, conflicts_with, depends_on
+   - **NEW (V2.1):** Visual colors, icons, layers, importance scores, audit status
    - Intermediate layers enable observation → pattern → syndrome → diagnosis reasoning
+   - Ready for visualization UI
+   - Ready for scaling to multiple patterns
 
 2. **question_bank.json** — Question definitions
    - 9 questions for ground glass pattern
@@ -162,6 +172,12 @@ direction_score = Σ(edge_weight) for all edges FROM known nodes TO direction
 - Positive weight = supports direction
 - Negative weight = weakens direction
 - Score range: -30 to +30
+
+### 6. Complete Visual Metadata (V2.1)
+- **Every node has:** label_ru, label_en, importance (1-10), clinical_group, layer (0-5), visual_color, visual_icon, audit_status
+- **Every edge has:** visual_strength, visual_color, animation_type (flow/pulse/fade/none), audit_status
+- **Enables:** UI visualization, clinical audit trails, scaling support
+- **Example colors:** blue=observation, purple=morphology, green=syndrome, orange=direction, cyan=question
 
 ## Scaling Properties
 

@@ -1,0 +1,309 @@
+{
+  "metadata": {
+    "pattern": "ground_glass",
+    "total_scenarios": 20,
+    "purpose": "Comprehensive coverage of ground glass opacity variations for clinical audit",
+    "date": "2026-07-05"
+  },
+  "scenarios": [
+    {
+      "scenario_id": "gg_001",
+      "name": "Focal unilateral GGO",
+      "description": "Small localized area of ground glass in one lung",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "right",
+        "lobe": "upper",
+        "extent": "focal",
+        "distribution": "peripheral",
+        "associated_findings": []
+      },
+      "expected_directions": ["OP", "Infection", "HP"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Focal unilateral GGO suggests acute process (OP or infection) rather than ILD"
+    },
+    {
+      "scenario_id": "gg_002",
+      "name": "Focal subpleural GGO",
+      "description": "Small area of ground glass touching pleural surface",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "left",
+        "lobe": "lower",
+        "extent": "focal",
+        "distribution": "subpleural",
+        "associated_findings": []
+      },
+      "expected_directions": ["OP", "Infection"],
+      "dangerous_diagnoses": ["Malignancy"],
+      "clinical_reasoning": "Subpleural location suggests focal process, may be concerning for peripheral malignancy"
+    },
+    {
+      "scenario_id": "gg_003",
+      "name": "Focal GGO with consolidation",
+      "description": "Ground glass area with denser consolidated component",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "right",
+        "lobe": "middle",
+        "extent": "focal",
+        "associated_findings": ["consolidation"]
+      },
+      "expected_directions": ["OP", "Infection"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "GGO + consolidation strongly suggests inflammatory process (OP or infection)"
+    },
+    {
+      "scenario_id": "gg_004",
+      "name": "Focal GGO without consolidation",
+      "description": "Focal ground glass without consolidation",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "left",
+        "lobe": "lower",
+        "extent": "focal",
+        "associated_findings": []
+      },
+      "expected_directions": ["OP", "Infection", "NSIP", "HP"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Pure GGO is ambiguous, needs discriminating features"
+    },
+    {
+      "scenario_id": "gg_005",
+      "name": "Multifocal bilateral GGO",
+      "description": "Multiple areas of ground glass in both lungs",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "multifocal",
+        "associated_findings": []
+      },
+      "expected_directions": ["NSIP", "HP", "Infection", "OP"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Bilateral multifocal suggests systemic or diffuse disease rather than focal"
+    },
+    {
+      "scenario_id": "gg_006",
+      "name": "Diffuse bilateral GGO",
+      "description": "Widespread ground glass throughout both lungs",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "diffuse",
+        "associated_findings": []
+      },
+      "expected_directions": ["NSIP", "HP", "Infection"],
+      "dangerous_diagnoses": ["Infection", "Hemorrhage", "Edema"],
+      "clinical_reasoning": "Diffuse bilateral GGO suggests acute diffuse process or ILD"
+    },
+    {
+      "scenario_id": "gg_007",
+      "name": "Bilateral lower lobe GGO",
+      "description": "Ground glass predominantly in bilateral lower lobes",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "associated_findings": []
+      },
+      "expected_directions": ["NSIP", "UIP", "OP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Bilateral lower lobe pattern classic for ILD (NSIP or UIP)"
+    },
+    {
+      "scenario_id": "gg_008",
+      "name": "Bilateral upper lobe GGO",
+      "description": "Ground glass predominantly in bilateral upper lobes",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "upper",
+        "extent": "multifocal",
+        "associated_findings": []
+      },
+      "expected_directions": ["HP", "NSIP", "Infection"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Bilateral upper lobe distribution suggests HP or infection"
+    },
+    {
+      "scenario_id": "gg_009",
+      "name": "GGO with reticulation",
+      "description": "Ground glass combined with reticular pattern",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "associated_findings": ["reticulation"]
+      },
+      "expected_directions": ["NSIP", "UIP", "OP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "GGO + reticulation indicates fibrotic tendency"
+    },
+    {
+      "scenario_id": "gg_010",
+      "name": "GGO with traction bronchiectasis",
+      "description": "Ground glass with traction bronchiectasis (fibrosis marker)",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "associated_findings": ["traction_bronchiectasis"]
+      },
+      "expected_directions": ["UIP", "NSIP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Traction bronchiectasis strongly indicates fibrotic disease"
+    },
+    {
+      "scenario_id": "gg_011",
+      "name": "GGO with air trapping",
+      "description": "Ground glass with air trapping on expiration",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "multifocal",
+        "associated_findings": ["air_trapping"]
+      },
+      "expected_directions": ["HP", "NSIP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Air trapping strongly suggests HP (hypersensitivity pneumonitis)"
+    },
+    {
+      "scenario_id": "gg_012",
+      "name": "GGO with centrilobular nodules",
+      "description": "Ground glass with small centrilobular nodules",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "upper",
+        "extent": "multifocal",
+        "associated_findings": ["centrilobular_nodules"]
+      },
+      "expected_directions": ["HP", "Infection"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Centrilobular nodules with GGO typical of HP"
+    },
+    {
+      "scenario_id": "gg_013",
+      "name": "GGO + consolidation + air bronchogram",
+      "description": "Ground glass with consolidation showing air bronchogram",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "right",
+        "lobe": "lower",
+        "extent": "focal",
+        "associated_findings": ["consolidation", "air_bronchogram"]
+      },
+      "expected_directions": ["OP", "Infection"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Air bronchogram typical of OP or bacterial pneumonia"
+    },
+    {
+      "scenario_id": "gg_014",
+      "name": "GGO + consolidation + tree-in-bud",
+      "description": "Ground glass with consolidation and tree-in-bud pattern",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "right",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "associated_findings": ["consolidation", "tree_in_bud"]
+      },
+      "expected_directions": ["Infection", "HP", "OP"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Tree-in-bud suggests small airways involvement, typical of infection or HP"
+    },
+    {
+      "scenario_id": "gg_015",
+      "name": "GGO with pleural effusion",
+      "description": "Ground glass associated with pleural effusion",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "multifocal",
+        "associated_findings": ["pleural_effusion"]
+      },
+      "expected_directions": ["Infection", "OP"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Pleural effusion suggests acute process or systemic disease"
+    },
+    {
+      "scenario_id": "gg_016",
+      "name": "Subpleural GGO distribution",
+      "description": "Ground glass predominantly in subpleural distribution",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "distribution": "subpleural",
+        "associated_findings": []
+      },
+      "expected_directions": ["UIP", "NSIP", "OP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Subpleural distribution favors ILD over acute process"
+    },
+    {
+      "scenario_id": "gg_017",
+      "name": "Peripheral GGO distribution",
+      "description": "Ground glass in peripheral distribution away from hilum",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "multifocal",
+        "distribution": "peripheral",
+        "associated_findings": []
+      },
+      "expected_directions": ["NSIP", "OP", "Infection"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Peripheral distribution can indicate organizing pneumonia or ILD"
+    },
+    {
+      "scenario_id": "gg_018",
+      "name": "Basal/basilar GGO distribution",
+      "description": "Ground glass predominantly at lung bases",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "distribution": "basal",
+        "extent": "multifocal",
+        "associated_findings": []
+      },
+      "expected_directions": ["UIP", "NSIP", "OP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Basilar distribution classic for UIP/IPF or other ILD"
+    },
+    {
+      "scenario_id": "gg_019",
+      "name": "GGO without fibrotic features",
+      "description": "Pure ground glass without reticulation, honeycombing, or traction",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "extent": "multifocal",
+        "associated_findings": []
+      },
+      "expected_directions": ["NSIP", "OP", "HP", "Infection"],
+      "dangerous_diagnoses": ["Infection"],
+      "clinical_reasoning": "Absence of fibrotic features suggests acute or inflammatory process"
+    },
+    {
+      "scenario_id": "gg_020",
+      "name": "GGO + reticulation without honeycombing",
+      "description": "Ground glass with reticulation but no honeycombing",
+      "facts": {
+        "pattern": "ground_glass",
+        "side": "bilateral",
+        "lobe": "lower",
+        "extent": "multifocal",
+        "associated_findings": ["reticulation"]
+      },
+      "expected_directions": ["NSIP", "UIP", "HP"],
+      "dangerous_diagnoses": [],
+      "clinical_reasoning": "Intermediate fibrotic features, needs more discriminators (traction, honeycombing)"
+    }
+  ]
+}

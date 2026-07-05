@@ -137,6 +137,49 @@ class ConversationEngine:
         """Reset conversation (start fresh case)"""
         self.state = None
 
+    def diagnose(self) -> Dict[str, Any]:
+        """Trigger diagnostic engine on current state
+
+        Returns diagnosis only when explicitly called.
+        Does not run automatically during start() or answer().
+
+        Returns:
+            Dict with known_facts, diagnostic_payload, and diagnosis response
+        """
+        if not self.state:
+            return {
+                'error': 'No active conversation. Call start() first.',
+                'known_facts': {},
+                'diagnostic_payload': {},
+                'diagnosis': None,
+            }
+
+        # Import here to avoid circular dependency
+        from .diagnostic_bridge import DiagnosticBridge
+
+        # Build diagnostic bridge
+        bridge = DiagnosticBridge()
+
+        # Get diagnostic payload
+        diagnostic_payload = bridge.build_diagnose_payload(self.state)
+
+        # Get diagnostic response
+        diagnostic_response = bridge.diagnose_from_state(self.state)
+
+        # Format response
+        return {
+            'known_facts': self.state.known_facts.copy(),
+            'diagnostic_payload': diagnostic_payload,
+            'diagnosis': {
+                'status': diagnostic_response.status,
+                'description': diagnostic_response.description,
+                'impression': diagnostic_response.impression,
+                'differential': diagnostic_response.differential,
+                'syndrome_detected': diagnostic_response.syndrome_detected,
+                'reasoning': diagnostic_response.reasoning,
+            },
+        }
+
 
 def self_test():
     """Test conversation engine end-to-end"""
@@ -266,9 +309,48 @@ def self_test():
     status4 = '✓ PASS' if test4_pass else '✗ FAIL'
     print(f"\nTest 4: {status4}")
 
+    # Test 5: diagnose() method
+    print(f"\n[TEST 5] DIAGNOSE: Trigger diagnostic engine")
+    engine.reset()  # Start fresh
+
+    # Start conversation
+    text5 = "Вижу локальный очаг матового стекла в средней доле правого легкого"
+    result5a = engine.start(text5)
+    print(f"Input: {text5}")
+
+    # Answer consolidation question
+    result5b = engine.answer(
+        question_id='ground_glass_has_consolidation',
+        key='associated_findings',
+        value=['no_consolidation']
+    )
+    print(f"Answer: no_consolidation")
+
+    # Call diagnose()
+    result5 = engine.diagnose()
+
+    print(f"\nDiagnosis response:")
+    print(f"  status: {result5['diagnosis']['status']}")
+    print(f"  diagnostic_payload.pattern: {result5['diagnostic_payload'].get('pattern')}")
+    print(f"  diagnostic_payload.location_context.laterality: {result5['diagnostic_payload']['location_context'].get('laterality')}")
+    print(f"  diagnostic_payload.location_context.distribution: {result5['diagnostic_payload']['location_context'].get('distribution')}")
+    print(f"  diagnostic_payload.location_context.extent: {result5['diagnostic_payload']['location_context'].get('extent')}")
+
+    # Verify test 5
+    test5_pass = (
+        result5['diagnosis']['status'] == 'ok' and
+        result5['diagnostic_payload'].get('pattern') == 'ground_glass' and
+        result5['diagnostic_payload']['location_context'].get('laterality') == 'right' and
+        result5['diagnostic_payload']['location_context'].get('distribution') == 'middle' and
+        result5['diagnostic_payload']['location_context'].get('extent') == 'focal'
+    )
+
+    status5 = '✓ PASS' if test5_pass else '✗ FAIL'
+    print(f"\nTest 5: {status5}")
+
     # Summary
     print("\n" + "="*80)
-    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass])
+    all_pass = all([test1_pass, test2_pass, test3_pass, test4_pass, test5_pass])
     if all_pass:
         print("ALL TESTS: ✓ PASS")
     else:

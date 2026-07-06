@@ -15,6 +15,9 @@ from typing import Optional, List, Dict, Set
 from datetime import datetime
 import uuid
 
+# Import anatomy mapping
+from .lung_anatomy import get_segment_lobe, get_segment_zone, normalize_segment
+
 
 @dataclass
 class Finding:
@@ -54,6 +57,14 @@ class Finding:
     source: str = "parser"
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
 
+    def __post_init__(self):
+        """Auto-derive lobe from segment after initialization."""
+        # If segment is specified but lobe is not, derive lobe from segment
+        if self.segment and not self.lobe:
+            derived_lobe = get_segment_lobe(self.segment)
+            if derived_lobe:
+                self.lobe = derived_lobe
+
     def to_active_nodes(self) -> Set[str]:
         """Convert finding to graph-compatible active nodes.
 
@@ -64,6 +75,7 @@ class Finding:
         - lobe: upper → upper_lobe_distribution, lower → lower_lobe_distribution
         - extent: focal → focal_distribution, multifocal → multifocal_distribution
         - laterality: right, left, bilateral (as-is)
+        - segment: S1-S10 (as-is)
         """
         nodes = set()
 
@@ -75,6 +87,10 @@ class Finding:
         if self.laterality:
             nodes.add(self.laterality)
 
+        # Add segment (if specified, before lobe)
+        if self.segment:
+            nodes.add(self.segment)
+
         # Add lobe (map to graph node)
         if self.lobe:
             lobe_map = {
@@ -84,10 +100,6 @@ class Finding:
             }
             graph_node = lobe_map.get(self.lobe, self.lobe)
             nodes.add(graph_node)
-
-        # Add segment (if specified)
-        if self.segment:
-            nodes.add(self.segment)
 
         # Add distributions (already in graph format)
         nodes.update(self.distributions)

@@ -20,6 +20,9 @@ import json
 # Import Finding and Study from finding_model
 from .finding_model import Finding, Study, create_finding, create_study
 
+# Import lung anatomy
+from .lung_anatomy import normalize_segment
+
 
 @dataclass
 class ParserResult:
@@ -410,6 +413,7 @@ class ClinicalParser:
 
         laterality = self._extract_single_keyword(segment, self.laterality_regexes)
         lobe = self._extract_lobe(segment)
+        segment_id = self._extract_segment(segment)  # NEW: Extract segment
         distributions = self._extract_all_keywords(segment, self.distribution_regexes)
         extent = self._extract_single_keyword(segment, self.extent_regexes)
         characteristics = self._extract_all_keywords(segment, self.pattern_regexes)
@@ -423,12 +427,15 @@ class ClinicalParser:
             confidence[laterality] = 0.90
         if lobe:
             confidence[lobe] = 0.80
+        if segment_id:
+            confidence[segment_id] = 0.95  # Segments very reliable
 
-        # Create Finding
+        # Create Finding (segment will auto-derive lobe if not already set)
         finding = Finding(
             pattern=pattern,
             laterality=laterality,
             lobe=lobe,
+            segment=segment_id,  # NEW: Add segment
             distributions=distributions,
             extent=extent,
             characteristics=[c for c in characteristics if c != pattern],
@@ -474,6 +481,36 @@ class ClinicalParser:
             for pattern in patterns:
                 if re.search(pattern, text, re.IGNORECASE):
                     return lobe
+
+        return None
+
+    def _extract_segment(self, text: str) -> Optional[str]:
+        """Extract lung segment (S1-S10) from text.
+
+        Handles formats:
+        - S1, S2, ... S10
+        - s1, s2 (lowercase)
+        - С1, С2 (Cyrillic)
+        - segment 1, seg 1, etc.
+        """
+        # Pattern to match various segment formats
+        segment_patterns = [
+            r"[sS][1-9]\b",  # S1-S9
+            r"[sS]10\b",  # S10
+            r"[сС][1-9]\b",  # Cyrillic S1-S9
+            r"[сС]10\b",  # Cyrillic S10
+            r"(?:segment|seg|segment|сегмент|сег)\s*[1-9](?![0-9])",  # segment 1-9
+            r"(?:segment|seg|segment|сегмент|сег)\s*10\b",  # segment 10
+        ]
+
+        for pattern in segment_patterns:
+            match = re.search(pattern, text, re.IGNORECASE)
+            if match:
+                segment_raw = match.group()
+                # Normalize to S# format
+                normalized = normalize_segment(segment_raw)
+                if normalized:
+                    return normalized
 
         return None
 

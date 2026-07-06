@@ -1,0 +1,504 @@
+{
+  "timestamp": "2026-07-06T11:19:55.800041",
+  "total_cases": 10,
+  "pass_count": 10,
+  "warn_count": 0,
+  "fail_count": 0,
+  "pass_rate": "100%",
+  "results": [
+    {
+      "id": 1,
+      "text": "Очаг матового стекла в верхней доле правого легкого субплеврально.",
+      "description": "Focal GGO right upper subpleural",
+      "timestamp": "2026-07-06T11:19:55.793935",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "df6566e9",
+          "pattern": "ground_glass",
+          "laterality": "right",
+          "lobe": "upper",
+          "segment": null,
+          "distributions": [
+            "upper_lobe_distribution",
+            "subpleural_distribution"
+          ],
+          "extent": "focal_distribution",
+          "characteristics": [],
+          "negations": [],
+          "confidence": {
+            "ground_glass": 0.85,
+            "right": 0.9,
+            "upper": 0.8
+          },
+          "raw_text": "очаг матового стекла в верхней доле правого легкого субплеврально.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.796734"
+        }
+      ],
+      "active_nodes": [
+        "focal_distribution",
+        "ground_glass",
+        "right",
+        "subpleural_distribution",
+        "upper_lobe_distribution"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 2,
+      "text": "В S2 справа определяется симптом дерева в почках, каверн нет.",
+      "description": "Tree-in-bud right S2, no cavitation",
+      "timestamp": "2026-07-06T11:19:55.796897",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "06b9dbdb",
+          "pattern": "tree_in_bud",
+          "laterality": "right",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": null,
+          "characteristics": [
+            "cavitation"
+          ],
+          "negations": [
+            "no_tree_in_bud",
+            "no_cavitation"
+          ],
+          "confidence": {
+            "tree_in_bud": 0.85,
+            "right": 0.9
+          },
+          "raw_text": "в s2 справа определяется симптом дерева в почках, каверн нет.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.797190"
+        }
+      ],
+      "active_nodes": [
+        "cavitation",
+        "no_cavitation",
+        "no_tree_in_bud",
+        "right",
+        "tree_in_bud"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 3,
+      "text": "В S10 слева определяется консолидация с воздушной бронхограммой.",
+      "description": "Consolidation left S10 with air bronchogram",
+      "timestamp": "2026-07-06T11:19:55.797258",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "5338c434",
+          "pattern": "consolidation",
+          "laterality": "left",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": null,
+          "characteristics": [
+            "air_bronchogram"
+          ],
+          "negations": [],
+          "confidence": {
+            "consolidation": 0.85,
+            "left": 0.9
+          },
+          "raw_text": "в s10 слева определяется консолидация с воздушной бронхограммой.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.797453"
+        }
+      ],
+      "active_nodes": [
+        "air_bronchogram",
+        "consolidation",
+        "left"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 4,
+      "text": "В обоих легких базально субплеврально ретикуляция и тракционные бронхоэктазы.",
+      "description": "Bilateral reticulation + traction basal subpleural",
+      "timestamp": "2026-07-06T11:19:55.797503",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "e00400f6",
+          "pattern": "reticulation",
+          "laterality": "bilateral",
+          "lobe": null,
+          "segment": null,
+          "distributions": [
+            "subpleural_distribution",
+            "basal_predominance"
+          ],
+          "extent": null,
+          "characteristics": [
+            "traction_bronchiectasis"
+          ],
+          "negations": [],
+          "confidence": {
+            "reticulation": 0.85,
+            "bilateral": 0.9
+          },
+          "raw_text": "в обоих легких базально субплеврально ретикуляция и тракционные бронхоэктазы.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.797699"
+        }
+      ],
+      "active_nodes": [
+        "basal_predominance",
+        "bilateral",
+        "reticulation",
+        "subpleural_distribution",
+        "traction_bronchiectasis"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 5,
+      "text": "Сотовая перестройка и тракционные бронхоэктазы двусторонне в базальных субплевральных отделах.",
+      "description": "Honeycombing + traction bilateral basal subpleural",
+      "timestamp": "2026-07-06T11:19:55.797762",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "31077644",
+          "pattern": "honeycombing",
+          "laterality": "bilateral",
+          "lobe": null,
+          "segment": null,
+          "distributions": [
+            "subpleural_distribution",
+            "basal_predominance"
+          ],
+          "extent": null,
+          "characteristics": [
+            "traction_bronchiectasis"
+          ],
+          "negations": [],
+          "confidence": {
+            "honeycombing": 0.85,
+            "bilateral": 0.9
+          },
+          "raw_text": "сотовая перестройка и тракционные бронхоэктазы двусторонне в базальных субплевральных отделах.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.797974"
+        }
+      ],
+      "active_nodes": [
+        "basal_predominance",
+        "bilateral",
+        "honeycombing",
+        "subpleural_distribution",
+        "traction_bronchiectasis"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 6,
+      "text": "В S2 справа матовое стекло. В S10 слева консолидация с воздушной бронхограммой.",
+      "description": "Two findings: GGO right S2, consolidation left S10",
+      "timestamp": "2026-07-06T11:19:55.798031",
+      "status": "COMPLETE",
+      "findings_count": 2,
+      "findings": [
+        {
+          "finding_id": "b766c204",
+          "pattern": "ground_glass",
+          "laterality": "right",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": null,
+          "characteristics": [],
+          "negations": [],
+          "confidence": {
+            "ground_glass": 0.85,
+            "right": 0.9
+          },
+          "raw_text": "в s2 справа матовое стекло",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.798207"
+        },
+        {
+          "finding_id": "d6be1077",
+          "pattern": "consolidation",
+          "laterality": "left",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": null,
+          "characteristics": [
+            "air_bronchogram"
+          ],
+          "negations": [],
+          "confidence": {
+            "consolidation": 0.85,
+            "left": 0.9
+          },
+          "raw_text": "в s10 слева консолидация с воздушной бронхограммой.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.798262"
+        }
+      ],
+      "active_nodes": [
+        "air_bronchogram",
+        "consolidation",
+        "ground_glass",
+        "left",
+        "right"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 7,
+      "text": "В верхней доле справа симптом дерева в почках и полости распада.",
+      "description": "Tree-in-bud + cavitation right upper",
+      "timestamp": "2026-07-06T11:19:55.798850",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "5077617c",
+          "pattern": "tree_in_bud",
+          "laterality": "right",
+          "lobe": "upper",
+          "segment": null,
+          "distributions": [
+            "upper_lobe_distribution"
+          ],
+          "extent": null,
+          "characteristics": [
+            "cavitation"
+          ],
+          "negations": [],
+          "confidence": {
+            "tree_in_bud": 0.85,
+            "right": 0.9,
+            "upper": 0.8
+          },
+          "raw_text": "в верхней доле справа симптом дерева в почках и полости распада.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.799076"
+        }
+      ],
+      "active_nodes": [
+        "cavitation",
+        "right",
+        "tree_in_bud",
+        "upper_lobe_distribution"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 8,
+      "text": "Ретикуляция двусторонне базально, сотовая перестройка не определяется.",
+      "description": "Bilateral reticulation basal, no honeycombing",
+      "timestamp": "2026-07-06T11:19:55.799155",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "b95de2e9",
+          "pattern": "reticulation",
+          "laterality": "bilateral",
+          "lobe": null,
+          "segment": null,
+          "distributions": [
+            "basal_predominance"
+          ],
+          "extent": null,
+          "characteristics": [
+            "honeycombing"
+          ],
+          "negations": [],
+          "confidence": {
+            "reticulation": 0.85,
+            "bilateral": 0.9
+          },
+          "raw_text": "ретикуляция двусторонне базально, сотовая перестройка не определяется.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.799352"
+        }
+      ],
+      "active_nodes": [
+        "basal_predominance",
+        "bilateral",
+        "honeycombing",
+        "reticulation"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 9,
+      "text": "Матовое стекло субплеврально справа, также определяется консолидация слева.",
+      "description": "GGO subpleural right, consolidation left",
+      "timestamp": "2026-07-06T11:19:55.799412",
+      "status": "COMPLETE",
+      "findings_count": 2,
+      "findings": [
+        {
+          "finding_id": "31bd4ddd",
+          "pattern": "ground_glass",
+          "laterality": "right",
+          "lobe": null,
+          "segment": null,
+          "distributions": [
+            "subpleural_distribution"
+          ],
+          "extent": null,
+          "characteristics": [],
+          "negations": [],
+          "confidence": {
+            "ground_glass": 0.85,
+            "right": 0.9
+          },
+          "raw_text": "матовое стекло субплеврально справа",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.799619"
+        },
+        {
+          "finding_id": "080ea8e8",
+          "pattern": "consolidation",
+          "laterality": "left",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": null,
+          "characteristics": [],
+          "negations": [],
+          "confidence": {
+            "consolidation": 0.85,
+            "left": 0.9
+          },
+          "raw_text": "также определяется консолидация слева.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.799664"
+        }
+      ],
+      "active_nodes": [
+        "consolidation",
+        "ground_glass",
+        "left",
+        "right",
+        "subpleural_distribution"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    },
+    {
+      "id": 10,
+      "text": "В обоих легких диффузные участки матового стекла, консолидации нет, плеврального выпота нет.",
+      "description": "Bilateral diffuse GGO, no consolidation, no pleural effusion",
+      "timestamp": "2026-07-06T11:19:55.799746",
+      "status": "COMPLETE",
+      "findings_count": 1,
+      "findings": [
+        {
+          "finding_id": "4ed0b447",
+          "pattern": "ground_glass",
+          "laterality": "bilateral",
+          "lobe": null,
+          "segment": null,
+          "distributions": [],
+          "extent": "diffuse_distribution",
+          "characteristics": [
+            "consolidation",
+            "pleural_effusion"
+          ],
+          "negations": [
+            "no_consolidation",
+            "no_pleural_effusion"
+          ],
+          "confidence": {
+            "ground_glass": 0.85,
+            "bilateral": 0.9
+          },
+          "raw_text": "в обоих легких диффузные участки матового стекла, консолидации нет, плеврального выпота нет.",
+          "source": "parser",
+          "created_at": "2026-07-06T11:19:55.799946"
+        }
+      ],
+      "active_nodes": [
+        "bilateral",
+        "consolidation",
+        "diffuse_distribution",
+        "ground_glass",
+        "no_consolidation",
+        "no_pleural_effusion",
+        "pleural_effusion"
+      ],
+      "next_question": {
+        "target_feature": "location_laterality",
+        "question": "Which side is the finding located on?"
+      },
+      "verdict": "PASS",
+      "reason": "Full chain working: text → Study → nodes → engine",
+      "errors": []
+    }
+  ]
+}

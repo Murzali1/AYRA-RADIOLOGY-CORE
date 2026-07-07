@@ -506,8 +506,8 @@ export default function NodeLabelsOverlay() {
             key={entityId}
             style={{
               position: 'fixed',
-              left: `${labelPos.x}px`,
-              top: `${labelPos.y}px`,
+              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
+              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
               transform: 'translate(8px, -50%)',
               opacity: Math.max(0, Math.min(1, opacity)),
               transition: 'opacity 0.1s linear',

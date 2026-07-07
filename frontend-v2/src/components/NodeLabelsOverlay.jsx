@@ -186,6 +186,14 @@ export default function NodeLabelsOverlay() {
       frameCount++;
       const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
 
+      // DEBUG: Always log activeRedNodes count if it changes
+      window.__lastActiveRedNodesCount = window.__lastActiveRedNodesCount || 0;
+      const currentCount = activeRedNodes ? (Array.isArray(activeRedNodes) ? activeRedNodes.length : activeRedNodes.size) : 0;
+      if (currentCount !== window.__lastActiveRedNodesCount) {
+        console.log('[LABELS] RED NODES CHANGED:', { from: window.__lastActiveRedNodesCount, to: currentCount });
+        window.__lastActiveRedNodesCount = currentCount;
+      }
+
       // Log every 30 frames to reduce spam but still see updates
       if (frameCount % 30 === 0) {
         const activationCount = currentActivation ? Object.keys(currentActivation).length : 0;

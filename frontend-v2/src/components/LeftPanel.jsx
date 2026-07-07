@@ -6,6 +6,7 @@ import TextInputPanel from './TextInputPanel';
 import DemoButtons from './DemoButtons';
 
 export default function LeftPanel() {
+
   const [status, setStatus] = useState('ready');
   const [dialogue, setDialogue] = useState([
     {

@@ -653,61 +653,65 @@ export default function NodeLabelsOverlay() {
         </div>
       )}
 
-      {/* Labels — ONE PER RED NODE — Using simple offset positioning */}
-      {Object.values(labelStates).map((labelState, idx) => {
-        const { entityId, entity } = labelState;
+      {/* Labels — ONE PER RED NODE */}
+      {(() => {
+        const items = Object.values(labelStates);
+        if (items.length === 0) return null;
 
-        // Use simple positioning: offset from canvas center
-        // This is temporary until proper projection works
-        const positions = [
-          { x: 600, y: 220 },  // First label (ground_glass)
-          { x: 770, y: 220 },  // Second label (right_upper_lobe)
-        ];
+        // Try rendering just the first item directly
+        const firstItem = items[0];
+        if (firstItem && firstItem.entity && firstItem.entity.label) {
+          const entityId = firstItem.entityId;
+          const entity = firstItem.entity;
+          const isRedNode = stateRef.current.activeRedNodes.has(entityId);
+          const opacity = getLifecycleOpacity(firstItem, isRedNode, animationTick);
+          const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
+          const glow = `0 0 18px ${borderColor}`;
 
-        const pos = positions[idx] || { x: 500 + idx * 100, y: 300 };
-
-        const isRedNode = stateRef.current.activeRedNodes.has(entityId);
-        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
-        const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
-        const glow = `0 0 18px ${borderColor}`;
-
-        return (
-          <div
-            key={entityId}
-            style={{
-              position: 'fixed',
-              left: `${pos.x}px`,
-              top: `${pos.y}px`,
-              transform: 'translate(-50%, -50%)',
-              opacity: opacity,
-              transition: 'opacity ease-out',
-              pointerEvents: 'none',
-              willChange: 'opacity',
-              transformOrigin: 'center center',
-              zIndex: 1001,
-            }}
-          >
+          return (
             <div
-              style={{
-                padding: '5px 10px',
-                background: 'rgba(6, 18, 32, 0.65)',
-                backdropFilter: 'blur(10px)',
-                border: `1px solid ${borderColor}`,
-                borderRadius: '999px',
-                fontSize: '11px',
-                fontWeight: '500',
-                color: 'rgba(220, 245, 255, 0.92)',
-                whiteSpace: 'nowrap',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                boxShadow: glow,
-                textShadow: '0 0 3px rgba(0, 0, 0, 0.5)',
-              }}
+              key="label-container"
+              style={{ display: 'contents' }}
             >
-              {entity.label}
+              <div
+                style={{
+                  position: 'fixed',
+                  left: '600px',
+                  top: '220px',
+                  transform: 'translate(-50%, -50%)',
+                  opacity: opacity,
+                  transition: 'opacity ease-out',
+                  pointerEvents: 'none',
+                  willChange: 'opacity',
+                  transformOrigin: 'center center',
+                  zIndex: 1001,
+                }}
+              >
+                <div
+                  style={{
+                    padding: '5px 10px',
+                    background: 'rgba(6, 18, 32, 0.65)',
+                    backdropFilter: 'blur(10px)',
+                    border: `1px solid ${borderColor}`,
+                    borderRadius: '999px',
+                    fontSize: '11px',
+                    fontWeight: '500',
+                    color: 'rgba(220, 245, 255, 0.92)',
+                    whiteSpace: 'nowrap',
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+                    boxShadow: glow,
+                    textShadow: '0 0 3px rgba(0, 0, 0, 0.5)',
+                  }}
+                >
+                  {entity.label}
+                </div>
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        }
+
+        return null;
+      })()}
 
 
 

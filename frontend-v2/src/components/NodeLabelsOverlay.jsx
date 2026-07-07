@@ -3,39 +3,25 @@ import * as THREE from 'three';
 import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 
 /**
- * NODE LABELS OVERLAY — Cognitive Network Visualization
+ * NODE LABELS OVERLAY — Red Node Labeling
  *
- * ARCHITECTURE:
- * Cards are NOT UI elements. They are visual manifestations of activated nodes.
+ * ABSOLUTE RULE: LABELS ONLY FOR RED ACTIVE NODES
  *
- * Each activated node (activation >= LABEL_THRESHOLD) gets exactly ONE card.
- * No artificial limits. No fixed maximums.
+ * ONE LABEL = ONE RED NODE
  *
- * Cards appear/disappear in direct response to node activation state.
- * Opacity is determined by activation level:
- * - High activation (0.9+) → full opacity
- * - Medium activation (0.5-0.75) → medium opacity
- * - Low activation (0.45-0.5) → low opacity
- * - Below threshold → no card
+ * A label is rendered if and only if:
+ * 1. entityId is in activeRedNodes (computed by CognitiveCore as activation >= 0.75)
+ * 2. Node has a rendered position
+ * 3. Camera can project node to screen
  *
- * POSITIONING:
- * Each label is positioned relative to its specific node's screen position.
- * Distance maintained at 8-12px upward in screen space.
+ * No other conditions.
+ * No threshold variations.
+ * No soft inclusion rules.
+ *
+ * Label count MUST equal red node count at all times.
  */
 
-const LABEL_THRESHOLD = 0.45; // Minimum activation to show a card
-
-// Opacity mapping: activation → opacity
-// Cards with higher activation appear brighter
-// This shows the cognitive hierarchy without removing cards
-const getOpacityFromActivation = (activation) => {
-  if (activation < LABEL_THRESHOLD) return 0;
-  if (activation >= 0.90) return 1.0;      // 0.90-1.0: full opacity
-  if (activation >= 0.75) return 0.85;     // 0.75-0.90: bright
-  if (activation >= 0.60) return 0.7;      // 0.60-0.75: medium
-  if (activation >= 0.50) return 0.55;     // 0.50-0.60: visible
-  return 0.4; // 0.45-0.50: dimmed but still visible
-};
+const RED_NODE_THRESHOLD = 0.75; // MUST match CognitiveCore line 608
 
 const STAGGER_DELAY = 400;
 const IDEAL_OFFSET_DISTANCE = 10; // pixels from node
@@ -74,91 +60,57 @@ export default function NodeLabelsOverlay() {
     lastValidation: {},
   });
 
-  // DEFINE processLabelLifecycle BEFORE useEffect that uses it
+  // GOLDEN RULE: Create labels ONLY for red nodes in activeRedNodes
   const processLabelLifecycle = (nodePositions, currentActivation, activeRedNodes) => {
-    if (!nodePositions) {
-      console.warn('[LABELS] ❌ No nodePositions');
-      return;
-    }
-    if (!currentActivation) {
-      console.warn('[LABELS] ❌ No currentActivation');
-      return;
-    }
+    if (!nodePositions || !activeRedNodes) return;
 
-    const activationCount = Object.keys(currentActivation).length;
-    const activationValues = Object.values(currentActivation);
-    const aboveThreshold = activationValues.filter(a => a >= LABEL_THRESHOLD).length;
-    const maxActivation = activationValues.length > 0 ? Math.max(...activationValues) : 0;
-
-    // Log every call, not just when there's activation
-    const topActivations = Object.entries(currentActivation)
-      .sort(([,a], [,b]) => b - a)
-      .slice(0, 8)
-      .map(([k, v]) => `${k}=${v.toFixed(3)}`);
-
-    console.log('[LABELS] Lifecycle:', {
-      count: activationCount,
-      above045: aboveThreshold,
-      max: maxActivation.toFixed(3),
-      top8: topActivations,
-    });
-
-    window.__lastLabelCycleData = { activationCount, aboveThreshold, maxActivation, topActivations };
+    const redNodesList = activeRedNodes instanceof Set ?
+      Array.from(activeRedNodes) :
+      (Array.isArray(activeRedNodes) ? activeRedNodes : []);
 
     setLabelStates((prev) => {
       const updated = { ...prev };
 
-      // STEP 1: Remove cards for nodes that dropped below threshold
+      // STEP 1: Remove labels for nodes that are NO LONGER red
       for (const entityId in updated) {
-        const activation = currentActivation[entityId] || 0;
-        if (activation < LABEL_THRESHOLD) {
+        if (!redNodesList.includes(entityId)) {
           delete updated[entityId];
         }
       }
 
-      // STEP 2: Create cards for all nodes >= threshold that don't have one
-      for (const entityId in currentActivation) {
-        const activation = currentActivation[entityId];
+      // STEP 2: Create labels ONLY for red nodes that don't have one yet
+      for (const entityId of redNodesList) {
+        // Skip if already has a card
+        if (updated[entityId]) continue;
 
-        // Skip if below threshold or already has a card
-        if (activation < LABEL_THRESHOLD || updated[entityId]) {
-          continue;
-        }
-
+        // Verify entity exists in registry
         const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
-        if (!entity) {
-          console.log('[LABELS] No entity found for:', entityId);
-          continue;
-        }
+        if (!entity) continue;
 
+        // Verify node has a position
         const nodePos = nodePositions[entityId];
-        if (!nodePos) {
-          console.log('[LABELS] No node position for:', entityId);
-          continue;
-        }
+        if (!nodePos) continue;
 
-        // Create new card for this activated node
-        // No lifecycle timer. Card exists as long as activation is above threshold.
+        // Create label for this red node
         updated[entityId] = {
           entityId,
           entity,
           smoothPos: { x: 0, y: 0 },
-          activationLevel: activation, // Store current activation for opacity calculation
         };
-
-        console.log('[LABELS] Created card for:', entityId, `activation=${activation.toFixed(2)}`);
       }
 
-      const created = Object.keys(updated).length;
-      if (created > 0 || Object.keys(prev).length > 0) {
-        console.log('[LABELS] Label state updated:', {
-          prevCount: Object.keys(prev).length,
-          newCount: created,
-          activeCards: Object.keys(updated).map(id => `${id}=${(currentActivation[id] || 0).toFixed(2)}`),
+      const redCount = redNodesList.length;
+      const labelCount = Object.keys(updated).length;
+
+      if (redCount !== labelCount) {
+        console.warn('[LABELS] MISMATCH:', {
+          redNodes: redCount,
+          labels: labelCount,
+          missing: redNodesList.filter(id => !updated[id]),
         });
       }
 
-      window.__labelStatesSnapshot = { ...updated };
+      window.__labelStatesSnapshot = { ...updated, redCount, labelCount };
       return updated;
     });
   };
@@ -409,18 +361,22 @@ export default function NodeLabelsOverlay() {
         zIndex: 100,
       }}
     >
-      {/* DEBUG PANEL: Show current state */}
+      {/* DEBUG PANEL: Red nodes vs labels */}
       <div
         style={{
           position: 'fixed',
           top: '160px',
           left: '12px',
           background: 'rgba(15, 23, 42, 0.95)',
-          border: '1px solid #06d4ff',
+          border: (stateRef.current.activeRedNodes.size === Object.keys(labelStates).length) ?
+            '1px solid #22c55e' :
+            '1px solid #ef4444',
           borderRadius: '4px',
           padding: '8px',
           fontSize: '9px',
-          color: '#06d4ff',
+          color: (stateRef.current.activeRedNodes.size === Object.keys(labelStates).length) ?
+            '#22c55e' :
+            '#ef4444',
           fontFamily: 'monospace',
           maxWidth: '220px',
           pointerEvents: 'none',
@@ -429,13 +385,13 @@ export default function NodeLabelsOverlay() {
           wordBreak: 'break-all',
         }}
       >
-        LABELS: {Object.keys(labelStates).length}
+        🔴 RED NODES: {stateRef.current.activeRedNodes.size}
         {'\n'}
-        Src: {stateRef.current.currentActivation ? Object.keys(stateRef.current.currentActivation).length : 0}
+        🏷️  LABELS: {Object.keys(labelStates).length}
         {'\n'}
-        Max: {stateRef.current.currentActivation ?
-          Math.max(...Object.values(stateRef.current.currentActivation)).toFixed(2) :
-          'N/A'}
+        {stateRef.current.activeRedNodes.size === Object.keys(labelStates).length ?
+          '✅ MATCH' :
+          '❌ MISMATCH'}
       </div>
       {/* SVG canvas for debug lines (node to label connections) */}
       <svg
@@ -480,16 +436,16 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* Labels — Visual manifestations of activated nodes */}
+      {/* Labels — ONE PER RED NODE */}
       {Object.values(labelStates).map((labelState) => {
-        const { entityId, entity, activationLevel } = labelState;
-        const currentActivation = stateRef.current.currentActivation[entityId] || activationLevel || 0;
+        const { entityId, entity } = labelState;
 
-        // Calculate opacity from current activation level
-        const opacity = getOpacityFromActivation(currentActivation);
-
-        // If opacity is 0, don't render (below threshold)
-        if (opacity <= 0) return null;
+        // VALIDATION: This label must be for a red node
+        const isRedNode = stateRef.current.activeRedNodes.has(entityId);
+        if (!isRedNode) {
+          console.error('🔴 LABEL WITHOUT RED NODE:', entityId);
+          return null;
+        }
 
         const nodePos = stateRef.current.nodePositions[entityId];
         if (!nodePos) return null;
@@ -505,12 +461,8 @@ export default function NodeLabelsOverlay() {
         if (!labelPos.visible) return null;
 
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
-
-        // Glow intensity scales with activation: more active = brighter glow
-        const glowIntensity = Math.min(1, currentActivation / 0.9); // Normalized to 0.9 as "full"
-        const glowAlpha = Math.round(glowIntensity * 60).toString(16).padStart(2, '0');
-        const glowRadius = 12;
-        const glow = `0 0 ${glowRadius}px ${color}${glowAlpha}`;
+        const opacity = 1.0; // Red nodes always show labels at full opacity
+        const glow = `0 0 12px ${color}80`;
 
         return (
           <div
@@ -564,33 +516,36 @@ export default function NodeLabelsOverlay() {
       >
         <button
           onClick={() => {
-            console.log('VALIDATION CLICKED');
-            console.log('labelStates:', Object.keys(labelStates));
-            console.log('stateRef:', stateRef.current);
-            console.log('window.__labelStatesSnapshot:', window.__labelStatesSnapshot);
-            const result = validateLabels();
-            console.log('Validation result:', result);
-            // Try to show first label state in console
-            const firstLabel = Object.values(labelStates)[0];
-            if (firstLabel) {
-              console.log('First label:', firstLabel);
-            } else {
-              console.log('❌ NO LABELS FOUND IN labelStates');
+            const redNodeCount = stateRef.current.activeRedNodes.size;
+            const labelCount = Object.keys(labelStates).length;
+            const match = redNodeCount === labelCount;
+
+            console.log('VALIDATION:', {
+              redNodes: redNodeCount,
+              labels: labelCount,
+              match,
+              result: match ? '✅ PASS' : '❌ FAIL',
+            });
+
+            if (!match) {
+              console.warn(`Mismatch: ${redNodeCount} red nodes but ${labelCount} labels`);
             }
           }}
           style={{
             padding: '8px 12px',
             fontSize: '11px',
-            background: Object.keys(labelStates).length > 0 ? 'rgba(34, 197, 94, 0.8)' : 'rgba(107, 114, 128, 0.6)',
-            border: `1px solid ${Object.keys(labelStates).length > 0 ? '#22c55e' : '#6b7280'}`,
+            background: (stateRef.current.activeRedNodes.size === Object.keys(labelStates).length) ?
+              'rgba(34, 197, 94, 0.8)' :
+              'rgba(239, 68, 68, 0.6)',
+            border: `1px solid ${(stateRef.current.activeRedNodes.size === Object.keys(labelStates).length) ? '#22c55e' : '#ef4444'}`,
             borderRadius: '6px',
-            color: Object.keys(labelStates).length > 0 ? '#22c55e' : '#9ca3af',
+            color: (stateRef.current.activeRedNodes.size === Object.keys(labelStates).length) ? '#22c55e' : '#fca5a5',
             cursor: 'pointer',
             fontWeight: '500',
             fontFamily: 'monospace',
           }}
         >
-          ✓ Cognitive Cards ({Object.keys(labelStates).length})
+          🔴 Red: {stateRef.current.activeRedNodes.size} | 🏷️ Labels: {Object.keys(labelStates).length}
         </button>
 
         {validationErrors.length > 0 && (

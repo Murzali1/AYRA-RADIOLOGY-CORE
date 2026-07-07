@@ -3,35 +3,38 @@ import * as THREE from 'three';
 import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 
 /**
- * NODE LABELS OVERLAY — Captions Physically Tethered to 3D Nodes
+ * NODE LABELS OVERLAY — Cognitive Network Visualization
  *
- * CRITICAL RULE: Each label must be positioned relative to its specific node's
- * current screen position. Not relative to window, not grouped, not anchored
- * to a common point.
+ * ARCHITECTURE:
+ * Cards are NOT UI elements. They are visual manifestations of activated nodes.
  *
- * labelScreenPos = nodeScreenPos + offset (8-12px from node)
+ * Each activated node (activation >= LABEL_THRESHOLD) gets exactly ONE card.
+ * No artificial limits. No fixed maximums.
  *
- * If a label appears more than 20px away from its node, validation fails.
+ * Cards appear/disappear in direct response to node activation state.
+ * Opacity is determined by activation level:
+ * - High activation (0.9+) → full opacity
+ * - Medium activation (0.5-0.75) → medium opacity
+ * - Low activation (0.45-0.5) → low opacity
+ * - Below threshold → no card
+ *
+ * POSITIONING:
+ * Each label is positioned relative to its specific node's screen position.
+ * Distance maintained at 8-12px upward in screen space.
  */
 
-const ACTIVATION_THRESHOLD = 0.75; // Only show labels for truly active nodes (high conviction)
-const MAX_LABELS = 3; // Primary + Diagnosis + Question only
+const LABEL_THRESHOLD = 0.45; // Minimum activation to show a card
 
-const LIFECYCLE = {
-  // Regular cards (findings, locations, diagnoses, characteristics)
-  APPEARING: 2000,       // 2 sec: soft fade-in with scale 0.92 → 1.0
-  STABLE: 15000,         // 15 sec: full opacity, normal display
-  DISAPPEARING: 8000,    // 8 sec: slow fade-out (longer than appearing)
-  TOTAL: 25000,          // 25 sec total lifecycle
-};
-
-const LIFECYCLE_QUESTION = {
-  // Question cards: appear later, stay longer
-  APPEARING_DELAY: 3000, // Delay: wait for other cards to start fading
-  APPEARING: 2000,       // 2 sec: fade-in (same speed)
-  STABLE: 25000,         // 25 sec: stay much longer (more important)
-  DISAPPEARING: 6000,    // 6 sec: fade-out (slightly faster)
-  TOTAL: 36000,          // 36 sec total (3 sec delay + 2 appearing + 25 stable + 6 disappearing)
+// Opacity mapping: activation → opacity
+// Cards with higher activation appear brighter
+// This shows the cognitive hierarchy without removing cards
+const getOpacityFromActivation = (activation) => {
+  if (activation < LABEL_THRESHOLD) return 0;
+  if (activation >= 0.90) return 1.0;      // 0.90-1.0: full opacity
+  if (activation >= 0.75) return 0.85;     // 0.75-0.90: bright
+  if (activation >= 0.60) return 0.7;      // 0.60-0.75: medium
+  if (activation >= 0.50) return 0.55;     // 0.50-0.60: visible
+  return 0.4; // 0.45-0.50: dimmed but still visible
 };
 
 const STAGGER_DELAY = 400;
@@ -98,154 +101,57 @@ export default function NodeLabelsOverlay() {
   const processLabelLifecycle = (nodePositions, currentActivation, activeRedNodes) => {
     if (!nodePositions || !currentActivation) return;
 
-    const now = Date.now();
-    const errors = [];
+    // NEW PHILOSOPHY:
+    // Cards are visual manifestations of activated nodes.
+    // No artificial limits. No fixed maximums.
+    // Cards exist if and only if: activation >= LABEL_THRESHOLD
+    // Opacity is determined by activation level.
+    // Cards live as long as nodes are active.
 
-    // DEBUG: Log activation state
-    const activationCount = Object.keys(currentActivation || {}).length;
-    const redNodesCount = activeRedNodes?.size || 0;
-    if (activationCount > 0 && redNodesCount > 0) {
-      console.log('[LABEL-LIFECYCLE]', {
-        activationCount,
-        redNodesCount,
-        threshold: ACTIVATION_THRESHOLD,
-      });
-    }
-
-    // STRICT RULE: Only consider nodes that are BOTH active AND red
-    const fullyActiveNodes = new Set();
-    for (const entityId in currentActivation) {
-      if (currentActivation[entityId] >= ACTIVATION_THRESHOLD && activeRedNodes.has(entityId)) {
-        fullyActiveNodes.add(entityId);
-      }
-    }
-
-    if (fullyActiveNodes.size > 0) {
-      console.log('[LABEL-LIFECYCLE] fullyActiveNodes:', Array.from(fullyActiveNodes));
-    }
-
-    // Validate existing labels (every visible label MUST have a red node)
     setLabelStates((prev) => {
       const updated = { ...prev };
 
+      // STEP 1: Remove cards for nodes that dropped below threshold
       for (const entityId in updated) {
-        const label = updated[entityId];
-        const ageMs = now - label.lifecycleStart;
-        const isQuestion = label.isQuestion;
-        const totalLifetime = isQuestion ? LIFECYCLE_QUESTION.TOTAL : LIFECYCLE.TOTAL;
-
-        // CRITICAL: Remove labels ONLY after complete lifecycle finishes
-        // Cards should remain visible during entire appearing/stable/disappearing cycle
-        // regardless of whether activation drops below threshold
-        if (ageMs > totalLifetime) {
+        const activation = currentActivation[entityId] || 0;
+        if (activation < LABEL_THRESHOLD) {
           delete updated[entityId];
+        }
+      }
+
+      // STEP 2: Create cards for all nodes >= threshold that don't have one
+      for (const entityId in currentActivation) {
+        const activation = currentActivation[entityId];
+
+        // Skip if below threshold or already has a card
+        if (activation < LABEL_THRESHOLD || updated[entityId]) {
           continue;
         }
 
-        // Note: Cards remain visible even if node is no longer red (during fade-out phase)
-        // This allows smooth disappearing animation to complete
-      }
-
-      // SELECT UP TO 3 LABELS: primary + strongest diagnosis + question
-      const selectedIds = Array.from(fullyActiveNodes)
-        .filter((id) => !prev[id]) // Only new ones
-        .sort((a, b) => {
-          const entity_a = UNIVERSAL_ENTITY_REGISTRY.byId[a];
-          const entity_b = UNIVERSAL_ENTITY_REGISTRY.byId[b];
-
-          // Priority 1: Primary parsed entity (type: 'finding')
-          if (entity_a?.type === 'finding' && entity_b?.type !== 'finding') return -1;
-          if (entity_a?.type !== 'finding' && entity_b?.type === 'finding') return 1;
-
-          // Priority 2: Question nodes (type: 'question')
-          if (entity_a?.type === 'question' && entity_b?.type !== 'question') return 1; // Lower priority
-          if (entity_a?.type !== 'question' && entity_b?.type === 'question') return -1;
-
-          // Priority 3: Diagnosis or characteristic (highest activation)
-          return (currentActivation[b] || 0) - (currentActivation[a] || 0);
-        })
-        .slice(0, MAX_LABELS - Object.keys(updated).length);
-
-      selectedIds.forEach((entityId, index) => {
         const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
         if (!entity) {
-          errors.push(`INVALID ENTITY: ${entityId}`);
-          return;
+          continue;
         }
 
         const nodePos = nodePositions[entityId];
         if (!nodePos) {
-          errors.push(`NO NODE POSITION: ${entityId}`);
-          return;
+          continue;
         }
 
-        const isQuestion = entity.type === 'question';
-
-        // Stagger non-question cards normally, but delay question cards to appear after others start fading
-        let appearanceDelay = index * STAGGER_DELAY;
-        if (isQuestion) {
-          // Question card appears after diagnostic cards have been stable for a bit
-          // Typically: regular card at 0ms, starts fading at ~17sec (2+15), question shows at ~3sec (with its own 3sec additional delay)
-          appearanceDelay = LIFECYCLE.APPEARING + LIFECYCLE.STABLE + LIFECYCLE_QUESTION.APPEARING_DELAY;
-        }
-
+        // Create new card for this activated node
+        // No lifecycle timer. Card exists as long as activation is above threshold.
         updated[entityId] = {
           entityId,
           entity,
-          lifecycleStart: now + appearanceDelay,
           smoothPos: { x: 0, y: 0 },
-          isQuestion,
+          activationLevel: activation, // Store current activation for opacity calculation
         };
-      });
-
-      if (errors.length > 0) {
-        console.error('LABEL VALIDATION ERRORS:', errors);
-        setValidationErrors(errors);
       }
 
       return updated;
     });
   };
 
-  const getAnimationState = (ageMs, isQuestion) => {
-    const lifecycle = isQuestion ? LIFECYCLE_QUESTION : LIFECYCLE;
-    const appearingEnd = lifecycle.APPEARING;
-    const stableEnd = appearingEnd + lifecycle.STABLE;
-    const totalEnd = lifecycle.TOTAL;
-
-    // Normalize to 0-1 for easier interpolation
-    if (ageMs < appearingEnd) {
-      // APPEARING PHASE: smooth fade-in with scale
-      const progress = ageMs / appearingEnd;
-      return {
-        opacity: progress,
-        scale: 0.92 + progress * 0.08, // 0.92 → 1.0
-        glowIntensity: progress * 0.6, // 0 → 0.6
-      };
-    } else if (ageMs < stableEnd) {
-      // STABLE PHASE: full opacity, normal scale
-      return {
-        opacity: 1,
-        scale: 1.0,
-        glowIntensity: 0.6,
-      };
-    } else if (ageMs < totalEnd) {
-      // DISAPPEARING PHASE: slow fade-out
-      const fadingMs = ageMs - stableEnd;
-      const fadeProgress = fadingMs / lifecycle.DISAPPEARING;
-      return {
-        opacity: 1 - fadeProgress,
-        scale: isQuestion ? 1.0 : 0.98 + fadeProgress * 0.02, // Question stays at 1.0, others shrink slightly
-        glowIntensity: 0.6 * (1 - fadeProgress),
-      };
-    }
-
-    return {
-      opacity: 0,
-      scale: 0.96,
-      glowIntensity: 0,
-    };
-  };
 
   /**
    * CRITICAL: Calculate label position tethered to specific node
@@ -386,14 +292,10 @@ export default function NodeLabelsOverlay() {
   };
 
   const validateLabels = () => {
-    const { camera, renderer, nodePositions, currentActivation, activeRedNodes } = stateRef.current;
+    const { camera, renderer, nodePositions, currentActivation } = stateRef.current;
     const failures = [];
-    const labelCount = Object.keys(labelStates).length;
 
-    if (labelCount > MAX_LABELS) {
-      failures.push(`Too many labels: ${labelCount} > ${MAX_LABELS}`);
-    }
-
+    // Validate each active cognitive card
     for (const entityId in labelStates) {
       const label = labelStates[entityId];
       const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
@@ -404,13 +306,9 @@ export default function NodeLabelsOverlay() {
         continue;
       }
 
-      if (!activeRedNodes.has(entityId)) {
-        failures.push(`Label without red node: ${entityId}`);
-        continue;
-      }
-
-      if (activation < ACTIVATION_THRESHOLD) {
-        failures.push(`Label activation too low: ${entityId} = ${activation.toFixed(2)} < ${ACTIVATION_THRESHOLD}`);
+      // Cards should exist only for nodes >= LABEL_THRESHOLD
+      if (activation < LABEL_THRESHOLD) {
+        failures.push(`Label below threshold: ${entityId} = ${activation.toFixed(2)} < ${LABEL_THRESHOLD}`);
         continue;
       }
 
@@ -500,13 +398,16 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* Labels */}
+      {/* Labels — Visual manifestations of activated nodes */}
       {Object.values(labelStates).map((labelState) => {
-        const { entityId, entity, lifecycleStart, isQuestion } = labelState;
-        const now = Date.now();
-        const ageMs = now - lifecycleStart;
+        const { entityId, entity, activationLevel } = labelState;
+        const currentActivation = stateRef.current.currentActivation[entityId] || activationLevel || 0;
 
-        if (ageMs < 0) return null;
+        // Calculate opacity from current activation level
+        const opacity = getOpacityFromActivation(currentActivation);
+
+        // If opacity is 0, don't render (below threshold)
+        if (opacity <= 0) return null;
 
         const nodePos = stateRef.current.nodePositions[entityId];
         if (!nodePos) return null;
@@ -521,13 +422,12 @@ export default function NodeLabelsOverlay() {
 
         if (!labelPos.visible) return null;
 
-        const animState = getAnimationState(ageMs, isQuestion);
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
 
-        // Dynamic glow based on animation state
-        const glowIntensity = Math.round(animState.glowIntensity * 100) / 100;
-        const glowAlpha = Math.round(glowIntensity * 64).toString(16).padStart(2, '0'); // Convert 0-64 to hex
-        const glowRadius = isQuestion ? 20 : 12;
+        // Glow intensity scales with activation: more active = brighter glow
+        const glowIntensity = Math.min(1, currentActivation / 0.9); // Normalized to 0.9 as "full"
+        const glowAlpha = Math.round(glowIntensity * 60).toString(16).padStart(2, '0');
+        const glowRadius = 12;
         const glow = `0 0 ${glowRadius}px ${color}${glowAlpha}`;
 
         return (
@@ -537,11 +437,11 @@ export default function NodeLabelsOverlay() {
               position: 'fixed',
               left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
               top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              transform: `translate(8px, -50%) scale(${animState.scale})`,
-              opacity: Math.max(0, Math.min(1, animState.opacity)),
-              transition: 'none', // Smooth via CSS, not transition property
+              transform: 'translate(8px, -50%) scale(1.0)',
+              opacity: opacity,
+              transition: 'opacity 0.2s ease-out', // Smooth activation transitions
               pointerEvents: 'none',
-              willChange: 'transform, opacity',
+              willChange: 'opacity',
               transformOrigin: 'center center',
             }}
           >
@@ -597,7 +497,7 @@ export default function NodeLabelsOverlay() {
             fontFamily: 'monospace',
           }}
         >
-          ✓ Validate Labels ({Object.keys(labelStates).length}/{MAX_LABELS})
+          ✓ Cognitive Cards ({Object.keys(labelStates).length})
         </button>
 
         {validationErrors.length > 0 && (

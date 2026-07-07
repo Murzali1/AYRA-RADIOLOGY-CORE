@@ -131,6 +131,20 @@ export default function NodeLabelsOverlay() {
       for (const entityId in updated) {
         const label = updated[entityId];
         const ageMs = now - label.lifecycleStart;
+        const isQuestion = label.isQuestion;
+        const totalLifetime = isQuestion ? LIFECYCLE_QUESTION.TOTAL : LIFECYCLE.TOTAL;
+
+        // DEBUG: Log label status
+        if (Object.keys(updated).length > 0 && Object.keys(updated).length <= 3) {
+          console.log('[LABEL-STATE]', {
+            entityId,
+            ageMs: Math.round(ageMs / 1000),
+            totalLifetime: Math.round(totalLifetime / 1000),
+            inRedNodes: activeRedNodes.has(entityId),
+            inFullyActive: fullyActiveNodes.has(entityId),
+            isQuestion,
+          });
+        }
 
         // Remove labels if node is no longer red
         if (!activeRedNodes.has(entityId)) {
@@ -139,10 +153,9 @@ export default function NodeLabelsOverlay() {
           continue;
         }
 
-        // Remove expired labels
-        const isQuestion = label.isQuestion;
-        const totalLifetime = isQuestion ? LIFECYCLE_QUESTION.TOTAL : LIFECYCLE.TOTAL;
+        // Remove expired labels (only if node is no longer active OR lifecycle complete)
         if (!fullyActiveNodes.has(entityId) && ageMs > totalLifetime) {
+          console.log('[LABEL-REMOVAL]', entityId, 'ageMs:', Math.round(ageMs / 1000), 'totalLifetime:', Math.round(totalLifetime / 1000));
           delete updated[entityId];
         }
       }

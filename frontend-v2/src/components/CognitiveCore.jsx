@@ -263,8 +263,12 @@ export default function CognitiveCore() {
       }
     };
 
+    console.log('[CORE-SETUP] handleUpdate defined?', typeof handleUpdate === 'function');
+    console.log('[CORE-SETUP] handleUpdate:', handleUpdate);
+
     window.addEventListener('diagnosticsUpdate', handleUpdate);
     window.__cognitiveListenerAttached = true;
+    window.__handleUpdateFunction = handleUpdate;
     console.log('[CORE-SETUP] diagnosticsUpdate listener attached');
 
     return () => {

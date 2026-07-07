@@ -750,6 +750,33 @@ export default function NodeLabelsOverlay() {
         TICK: {animationTick % 60}
       </div>
 
+      {/* TEST: Show a test label card in fixed position */}
+      {Object.values(labelStates).length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '300px',
+            left: '50px',
+            padding: '8px 14px',
+            background: 'rgba(20, 30, 60, 1)',
+            backdropFilter: 'blur(12px)',
+            border: '2px solid #06d4ff',
+            borderRadius: '16px',
+            fontSize: '12px',
+            fontWeight: '700',
+            color: '#06d4ff',
+            whiteSpace: 'nowrap',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            boxShadow: '0 0 12px #06d4ff80, 0 4px 12px rgba(0,0,0,0.8)',
+            textShadow: '0 0 6px #06d4ff80',
+            zIndex: 1001,
+            pointerEvents: 'none',
+          }}
+        >
+          TEST LABEL VISIBLE
+        </div>
+      )}
+
       {/* Proof Mode Validation Button & Display */}
       <div
         style={{

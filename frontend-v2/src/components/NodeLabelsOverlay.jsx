@@ -18,10 +18,20 @@ const ACTIVATION_THRESHOLD = 0.75; // Only show labels for truly active nodes (h
 const MAX_LABELS = 3; // Primary + Diagnosis + Question only
 
 const LIFECYCLE = {
-  APPEARING: 10000,
-  STABLE: 30000,
-  DISAPPEARING: 10000,
-  TOTAL: 50000,
+  // Regular cards (findings, locations, diagnoses, characteristics)
+  APPEARING: 2000,       // 2 sec: soft fade-in with scale 0.92 → 1.0
+  STABLE: 15000,         // 15 sec: full opacity, normal display
+  DISAPPEARING: 8000,    // 8 sec: slow fade-out (longer than appearing)
+  TOTAL: 25000,          // 25 sec total lifecycle
+};
+
+const LIFECYCLE_QUESTION = {
+  // Question cards: appear later, stay longer
+  APPEARING_DELAY: 3000, // Delay: wait for other cards to start fading
+  APPEARING: 2000,       // 2 sec: fade-in (same speed)
+  STABLE: 25000,         // 25 sec: stay much longer (more important)
+  DISAPPEARING: 6000,    // 6 sec: fade-out (slightly faster)
+  TOTAL: 36000,          // 36 sec total (3 sec delay + 2 appearing + 25 stable + 6 disappearing)
 };
 
 const STAGGER_DELAY = 400;
@@ -91,12 +101,27 @@ export default function NodeLabelsOverlay() {
     const now = Date.now();
     const errors = [];
 
+    // DEBUG: Log activation state
+    const activationCount = Object.keys(currentActivation || {}).length;
+    const redNodesCount = activeRedNodes?.size || 0;
+    if (activationCount > 0 && redNodesCount > 0) {
+      console.log('[LABEL-LIFECYCLE]', {
+        activationCount,
+        redNodesCount,
+        threshold: ACTIVATION_THRESHOLD,
+      });
+    }
+
     // STRICT RULE: Only consider nodes that are BOTH active AND red
     const fullyActiveNodes = new Set();
     for (const entityId in currentActivation) {
       if (currentActivation[entityId] >= ACTIVATION_THRESHOLD && activeRedNodes.has(entityId)) {
         fullyActiveNodes.add(entityId);
       }
+    }
+
+    if (fullyActiveNodes.size > 0) {
+      console.log('[LABEL-LIFECYCLE] fullyActiveNodes:', Array.from(fullyActiveNodes));
     }
 
     // Validate existing labels (every visible label MUST have a red node)
@@ -115,7 +140,9 @@ export default function NodeLabelsOverlay() {
         }
 
         // Remove expired labels
-        if (!fullyActiveNodes.has(entityId) && ageMs > LIFECYCLE.TOTAL) {
+        const isQuestion = label.isQuestion;
+        const totalLifetime = isQuestion ? LIFECYCLE_QUESTION.TOTAL : LIFECYCLE.TOTAL;
+        if (!fullyActiveNodes.has(entityId) && ageMs > totalLifetime) {
           delete updated[entityId];
         }
       }
@@ -153,14 +180,22 @@ export default function NodeLabelsOverlay() {
           return;
         }
 
-        const appearanceDelay = index * STAGGER_DELAY;
+        const isQuestion = entity.type === 'question';
+
+        // Stagger non-question cards normally, but delay question cards to appear after others start fading
+        let appearanceDelay = index * STAGGER_DELAY;
+        if (isQuestion) {
+          // Question card appears after diagnostic cards have been stable for a bit
+          // Typically: regular card at 0ms, starts fading at ~17sec (2+15), question shows at ~3sec (with its own 3sec additional delay)
+          appearanceDelay = LIFECYCLE.APPEARING + LIFECYCLE.STABLE + LIFECYCLE_QUESTION.APPEARING_DELAY;
+        }
 
         updated[entityId] = {
           entityId,
           entity,
           lifecycleStart: now + appearanceDelay,
           smoothPos: { x: 0, y: 0 },
-          isQuestion: entity.type === 'question',
+          isQuestion,
         };
       });
 
@@ -173,19 +208,44 @@ export default function NodeLabelsOverlay() {
     });
   };
 
-  const getOpacity = (ageMs, isQuestion) => {
-    if (isQuestion) return 1;
+  const getAnimationState = (ageMs, isQuestion) => {
+    const lifecycle = isQuestion ? LIFECYCLE_QUESTION : LIFECYCLE;
+    const appearingEnd = lifecycle.APPEARING;
+    const stableEnd = appearingEnd + lifecycle.STABLE;
+    const totalEnd = lifecycle.TOTAL;
 
-    if (ageMs < LIFECYCLE.APPEARING) {
-      return ageMs / LIFECYCLE.APPEARING;
-    } else if (ageMs < LIFECYCLE.APPEARING + LIFECYCLE.STABLE) {
-      return 1;
-    } else if (ageMs < LIFECYCLE.TOTAL) {
-      const fadingMs = ageMs - (LIFECYCLE.APPEARING + LIFECYCLE.STABLE);
-      return 1 - fadingMs / LIFECYCLE.DISAPPEARING;
+    // Normalize to 0-1 for easier interpolation
+    if (ageMs < appearingEnd) {
+      // APPEARING PHASE: smooth fade-in with scale
+      const progress = ageMs / appearingEnd;
+      return {
+        opacity: progress,
+        scale: 0.92 + progress * 0.08, // 0.92 → 1.0
+        glowIntensity: progress * 0.6, // 0 → 0.6
+      };
+    } else if (ageMs < stableEnd) {
+      // STABLE PHASE: full opacity, normal scale
+      return {
+        opacity: 1,
+        scale: 1.0,
+        glowIntensity: 0.6,
+      };
+    } else if (ageMs < totalEnd) {
+      // DISAPPEARING PHASE: slow fade-out
+      const fadingMs = ageMs - stableEnd;
+      const fadeProgress = fadingMs / lifecycle.DISAPPEARING;
+      return {
+        opacity: 1 - fadeProgress,
+        scale: isQuestion ? 1.0 : 0.98 + fadeProgress * 0.02, // Question stays at 1.0, others shrink slightly
+        glowIntensity: 0.6 * (1 - fadeProgress),
+      };
     }
 
-    return 0;
+    return {
+      opacity: 0,
+      scale: 0.96,
+      glowIntensity: 0,
+    };
   };
 
   /**
@@ -462,9 +522,14 @@ export default function NodeLabelsOverlay() {
 
         if (!labelPos.visible) return null;
 
-        const opacity = getOpacity(ageMs, isQuestion);
+        const animState = getAnimationState(ageMs, isQuestion);
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
-        const glow = isQuestion ? `0 0 20px ${color}40` : `0 0 8px ${color}20`;
+
+        // Dynamic glow based on animation state
+        const glowIntensity = Math.round(animState.glowIntensity * 100) / 100;
+        const glowAlpha = Math.round(glowIntensity * 64).toString(16).padStart(2, '0'); // Convert 0-64 to hex
+        const glowRadius = isQuestion ? 20 : 12;
+        const glow = `0 0 ${glowRadius}px ${color}${glowAlpha}`;
 
         return (
           <div
@@ -473,11 +538,12 @@ export default function NodeLabelsOverlay() {
               position: 'fixed',
               left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
               top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              transform: 'translate(8px, -50%)',
-              opacity: Math.max(0, Math.min(1, opacity)),
-              transition: 'opacity 0.1s linear',
+              transform: `translate(8px, -50%) scale(${animState.scale})`,
+              opacity: Math.max(0, Math.min(1, animState.opacity)),
+              transition: 'none', // Smooth via CSS, not transition property
               pointerEvents: 'none',
               willChange: 'transform, opacity',
+              transformOrigin: 'center center',
             }}
           >
             <div

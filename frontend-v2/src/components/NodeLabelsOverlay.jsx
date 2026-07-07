@@ -699,18 +699,18 @@ export default function NodeLabelsOverlay() {
           >
             <div
               style={{
-                padding: '6px 12px',
-                background: 'rgba(15, 23, 42, 0.85)', // Increased from 0.18 for visibility
-                backdropFilter: 'blur(10px)',
-                border: `1.2px solid ${color}`, // Thicker border
-                borderRadius: '14px',
-                fontSize: '11px',
-                fontWeight: '600',
+                padding: '8px 14px',
+                background: 'rgba(20, 30, 60, 1)', // Full opaque dark background
+                backdropFilter: 'blur(12px)',
+                border: `2px solid ${color}`, // Even thicker border
+                borderRadius: '16px',
+                fontSize: '12px',
+                fontWeight: '700',
                 color: color,
                 whiteSpace: 'nowrap',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                boxShadow: glow + ', 0 2px 8px rgba(0,0,0,0.6)',
-                textShadow: `0 0 4px ${color}60`,
+                boxShadow: glow + ', 0 4px 12px rgba(0,0,0,0.8), 0 0 20px ' + color + '40',
+                textShadow: `0 0 6px ${color}80`,
               }}
             >
               {entity.label}

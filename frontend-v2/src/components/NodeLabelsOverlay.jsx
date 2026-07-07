@@ -644,56 +644,6 @@ export default function NodeLabelsOverlay() {
 
 
 
-      {/* DEBUG: LABEL PIPELINE DIAGNOSTICS */}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: '120px',
-          right: '12px',
-          fontSize: '9px',
-          padding: '8px',
-          background: 'rgba(0, 0, 0, 0.9)',
-          border: '1px solid #fff',
-          color: '#0f0',
-          fontFamily: 'monospace',
-          borderRadius: '4px',
-          maxWidth: '300px',
-          zIndex: 2000,
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-          lineHeight: '1.2',
-        }}
-      >
-        <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>LABEL PIPELINE DEBUG</div>
-        listenerAttached: {window.__cognitiveListenerAttached ? '✓' : '✗'}
-        <br />
-        handleUpdateFired: {window.__handleUpdateFired ? '✓' : '✗'}
-        <br />
-        parserEntities: {(window.__coreLastEntityIds || []).length}
-        <br />
-        activationState: {Object.keys(stateRef.current?.currentActivation || {}).length}
-        <br />
-        redNodes: {stateRef.current?.activeRedNodes?.size || 0}
-        <br />
-        labelsState: {Object.keys(labelStates).length}
-        <br />
-        cameraReady: {stateRef.current?.camera ? '✓' : '✗'}
-        <br />
-        rendererReady: {stateRef.current?.renderer ? '✓' : '✗'}
-        <br />
-        overlayMounted: {canvasRef.current ? '✓' : '✗'}
-        <br />
-        {window.__handleUpdateError && (
-          <div style={{ color: '#f00', marginTop: '4px' }}>
-            ERROR: {window.__handleUpdateError}
-          </div>
-        )}
-        {stateRef.current?.activeRedNodes?.size === 0 && Object.keys(labelStates).length === 0 && !window.__handleUpdateError && (
-          <div style={{ color: '#f00', marginTop: '4px' }}>
-            ⚠️ LABEL PIPELINE BROKEN
-          </div>
-        )}
-      </div>
 
       {/* Proof Mode Validation Button & Display */}
       <div

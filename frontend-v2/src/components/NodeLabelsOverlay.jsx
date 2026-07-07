@@ -3,60 +3,56 @@ import * as THREE from 'three';
 import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 
 /**
- * NODE LABELS OVERLAY — Visualization of AYRA's Thinking Process
+ * NODE LABELS OVERLAY — Visual Manifestation of Clinical Thought
  *
- * This is NOT a debug UI. This is a representation of clinical thought.
+ * Each card is not a UI element floating over the canvas.
+ * Each card is a label that BELONGS to its node.
  *
- * Each card is a thought that:
- * - Appears slowly (fading in over 10s)
- * - Exists for ~30s
- * - Fades out slowly (over 8-10s)
- * - Questions stay until the end
+ * The card is positioned relative to the node, maintains strict distance (8-12px),
+ * and moves in perfect sync with the node as the sphere rotates.
  *
- * Cards follow their nodes in 3D space, never detaching or overlapping.
- * Movement is smooth with gentle inertia — they "float" behind their nodes.
+ * The label should feel like a caption growing out of the node itself.
  */
 
 const ACTIVATION_THRESHOLD = 0.3;
 const MAX_LABELS = 7;
 
-// Lifecycle phases (in milliseconds)
+// Lifecycle (ms)
 const LIFECYCLE = {
-  APPEARING: 10000,      // 0-10s: opacity 0 → 1
-  STABLE: 30000,         // 10-40s: full opacity
-  DISAPPEARING: 10000,   // 40-50s: opacity 1 → 0
-  TOTAL: 50000,          // Total lifetime before removal
+  APPEARING: 10000,
+  STABLE: 30000,
+  DISAPPEARING: 10000,
+  TOTAL: 50000,
 };
 
-const STAGGER_DELAY = 400; // 400ms between each card appearance
-const OFFSET_FROM_NODE = 16; // pixels from node center
-const LERP_SMOOTHING = 0.15; // inertia factor (lower = more inertia)
+const STAGGER_DELAY = 400;
+const IDEAL_OFFSET_DISTANCE = 10; // 8-12px as a default target
+const MAX_OFFSET_DISTANCE = 15; // Never more than 15px from node
+const COLLISION_MIN_DISTANCE = 25; // If cards closer than this, apply avoidance
+const LERP_SMOOTHING = 0.15;
 
-// Color scheme
 const TYPE_COLORS = {
-  finding: '#06d4ff',        // Cyan
-  characteristic: '#9d4edd', // Purple
-  distribution: '#3b82f6',   // Blue
-  location: '#ec4899',       // Pink
-  syndrome: '#6366f1',       // Indigo
-  diagnosis: '#8b5cf6',      // Violet
-  guardian: '#f59e0b',       // Amber
-  discriminator: '#ef4444',  // Red
-  question: '#06d4ff',       // Cyan for questions
+  finding: '#06d4ff',
+  characteristic: '#9d4edd',
+  distribution: '#3b82f6',
+  location: '#ec4899',
+  syndrome: '#6366f1',
+  diagnosis: '#8b5cf6',
+  guardian: '#f59e0b',
+  discriminator: '#ef4444',
+  question: '#06d4ff',
 };
 
 export default function NodeLabelsOverlay() {
-  const [labelStates, setLabelStates] = useState({}); // entityId → {lifecycleStart, smoothPos, ...}
+  const [labelStates, setLabelStates] = useState({});
   const stateRef = useRef({
     camera: null,
     renderer: null,
     nodePositions: {},
     currentActivation: {},
     groupMatrix: null,
-    lastActiveEntities: new Set(),
   });
 
-  // Listen for cognitive state updates (every frame)
   useEffect(() => {
     const handleStateUpdate = (e) => {
       const { camera, renderer, nodePositions, currentActivation, groupMatrix } = e.detail;
@@ -67,10 +63,8 @@ export default function NodeLabelsOverlay() {
         nodePositions,
         currentActivation,
         groupMatrix,
-        lastActiveEntities: stateRef.current.lastActiveEntities,
       };
 
-      // Process active entities and manage label lifecycle
       processLabelLifecycle(nodePositions, currentActivation);
     };
 
@@ -84,18 +78,16 @@ export default function NodeLabelsOverlay() {
     const now = Date.now();
     const currentActive = new Set();
 
-    // Collect currently active entities
     for (const entityId in currentActivation) {
       if (currentActivation[entityId] >= ACTIVATION_THRESHOLD) {
         currentActive.add(entityId);
       }
     }
 
-    // Update label states
     setLabelStates((prev) => {
       const updated = { ...prev };
 
-      // Remove labels that are no longer active and past their lifetime
+      // Remove expired labels
       for (const entityId in updated) {
         const label = updated[entityId];
         const ageMs = now - label.lifecycleStart;
@@ -105,15 +97,10 @@ export default function NodeLabelsOverlay() {
         }
       }
 
-      // Add new labels with staggered appearance
+      // Add new labels (staggered)
       const sortedNewIds = Array.from(currentActive)
         .filter((id) => !prev[id])
-        .sort((a, b) => {
-          // Sort by activation to show strongest first
-          const aAct = currentActivation[a] || 0;
-          const bAct = currentActivation[b] || 0;
-          return bAct - aAct;
-        })
+        .sort((a, b) => (currentActivation[b] || 0) - (currentActivation[a] || 0))
         .slice(0, MAX_LABELS - Object.keys(updated).length);
 
       sortedNewIds.forEach((entityId, index) => {
@@ -123,7 +110,6 @@ export default function NodeLabelsOverlay() {
         const pos = nodePositions[entityId];
         if (!pos) return;
 
-        // Stagger appearance: each new card starts appearing 400ms after the previous
         const appearanceDelay = index * STAGGER_DELAY;
 
         updated[entityId] = {
@@ -131,7 +117,7 @@ export default function NodeLabelsOverlay() {
           entity,
           lifecycleStart: now + appearanceDelay,
           smoothPos: { x: 0, y: 0 },
-          lastScreenPos: { x: 0, y: 0 },
+          targetOffsetAngle: 0, // Angle for collision avoidance (0-360 degrees)
           isQuestion: entity.type === 'question',
         };
       });
@@ -141,19 +127,13 @@ export default function NodeLabelsOverlay() {
   };
 
   const getOpacity = (ageMs, isQuestion) => {
-    if (isQuestion) {
-      // Questions stay at full opacity until the very end
-      return 1;
-    }
+    if (isQuestion) return 1;
 
     if (ageMs < LIFECYCLE.APPEARING) {
-      // Fade in slowly over 10 seconds
       return ageMs / LIFECYCLE.APPEARING;
     } else if (ageMs < LIFECYCLE.APPEARING + LIFECYCLE.STABLE) {
-      // Full opacity for ~30 seconds
       return 1;
     } else if (ageMs < LIFECYCLE.TOTAL) {
-      // Fade out over last 10 seconds
       const fadingMs = ageMs - (LIFECYCLE.APPEARING + LIFECYCLE.STABLE);
       return 1 - fadingMs / LIFECYCLE.DISAPPEARING;
     }
@@ -161,7 +141,18 @@ export default function NodeLabelsOverlay() {
     return 0;
   };
 
-  const worldToScreen = (worldPos) => {
+  /**
+   * Calculate label position relative to node
+   *
+   * Key principles:
+   * 1. Project node to screen
+   * 2. Calculate offset direction using camera.up (world space)
+   * 3. Project offset point to screen to get direction in 2D
+   * 4. Apply ideal distance (8-12px) in screen space
+   * 5. Apply collision avoidance if needed
+   * 6. Lerp smooth the position
+   */
+  const calculateLabelPosition = (nodeWorldPos, labelState, allLabelStates, now) => {
     const { camera, renderer, groupMatrix } = stateRef.current;
 
     if (!camera || !renderer) {
@@ -169,47 +160,113 @@ export default function NodeLabelsOverlay() {
     }
 
     try {
-      const worldVector = new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z);
-
-      if (groupMatrix) {
-        worldVector.applyMatrix4(groupMatrix);
-      }
-
-      const screenVector = worldVector.project(camera);
-
       const canvas = renderer.domElement;
       const rect = canvas.getBoundingClientRect();
 
-      const x = (screenVector.x * 0.5 + 0.5) * rect.width;
-      const y = (-screenVector.y * 0.5 + 0.5) * rect.height;
+      // Apply group transformation
+      const worldPos = new THREE.Vector3(nodeWorldPos.x, nodeWorldPos.y, nodeWorldPos.z);
+      if (groupMatrix) {
+        worldPos.applyMatrix4(groupMatrix);
+      }
 
-      const visible = screenVector.z < 1 && x > -200 && x < rect.width + 200 && y > -200 && y < rect.height + 200;
+      // Project node to screen
+      const screenVec = worldPos.clone().project(camera);
+      const nodeScreenX = (screenVec.x * 0.5 + 0.5) * rect.width;
+      const nodeScreenY = (-screenVec.y * 0.5 + 0.5) * rect.height;
 
-      return { x, y, visible, z: screenVector.z };
+      // Calculate offset direction using camera.up
+      // This ensures label always positions "above" the node relative to camera
+      const offsetPoint = worldPos.clone().add(camera.up.clone().multiplyScalar(IDEAL_OFFSET_DISTANCE));
+      const offsetScreenVec = offsetPoint.project(camera);
+      const offsetScreenX = (offsetScreenVec.x * 0.5 + 0.5) * rect.width;
+      const offsetScreenY = (-offsetScreenVec.y * 0.5 + 0.5) * rect.height;
+
+      // Direction from node to offset point in screen space
+      let dirX = offsetScreenX - nodeScreenX;
+      let dirY = offsetScreenY - nodeScreenY;
+      const dirLen = Math.sqrt(dirX * dirX + dirY * dirY);
+
+      if (dirLen < 0.1) {
+        // Fallback if direction calculation fails
+        dirX = 0;
+        dirY = -IDEAL_OFFSET_DISTANCE;
+      } else {
+        // Normalize and apply ideal distance
+        dirX = (dirX / dirLen) * IDEAL_OFFSET_DISTANCE;
+        dirY = (dirY / dirLen) * IDEAL_OFFSET_DISTANCE;
+      }
+
+      // Collision avoidance: check distance to other labels
+      let finalOffsetX = dirX;
+      let finalOffsetY = dirY;
+
+      const allLabels = Object.values(allLabelStates);
+      for (const otherLabel of allLabels) {
+        if (otherLabel.entityId === labelState.entityId) continue;
+
+        const otherWorldPos = stateRef.current.nodePositions[otherLabel.entityId];
+        if (!otherWorldPos) continue;
+
+        const otherPos = new THREE.Vector3(otherWorldPos.x, otherWorldPos.y, otherWorldPos.z);
+        if (groupMatrix) {
+          otherPos.applyMatrix4(groupMatrix);
+        }
+
+        const otherScreenVec = otherPos.project(camera);
+        const otherScreenX = (otherScreenVec.x * 0.5 + 0.5) * rect.width;
+        const otherScreenY = (-otherScreenVec.y * 0.5 + 0.5) * rect.height;
+
+        // Calculate positions with current offsets
+        const thisLabelX = nodeScreenX + finalOffsetX;
+        const thisLabelY = nodeScreenY + finalOffsetY;
+        const otherLabelX = otherScreenX + (otherLabel.smoothPos?.x || 0);
+        const otherLabelY = otherScreenY + (otherLabel.smoothPos?.y || 0);
+
+        const dx = thisLabelX - otherLabelX;
+        const dy = thisLabelY - otherLabelY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        // If too close, apply collision avoidance
+        if (dist < COLLISION_MIN_DISTANCE && dist > 0.1) {
+          // Calculate angle around node for avoidance
+          const angle = Math.atan2(dy, dx);
+          const avoidanceAngle = angle + Math.PI / 4; // Offset by 45 degrees
+
+          finalOffsetX = Math.cos(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
+          finalOffsetY = Math.sin(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
+
+          // Ensure we don't exceed max distance
+          const offsetLen = Math.sqrt(finalOffsetX * finalOffsetX + finalOffsetY * finalOffsetY);
+          if (offsetLen > MAX_OFFSET_DISTANCE) {
+            finalOffsetX = (finalOffsetX / offsetLen) * MAX_OFFSET_DISTANCE;
+            finalOffsetY = (finalOffsetY / offsetLen) * MAX_OFFSET_DISTANCE;
+          }
+        }
+      }
+
+      // Apply lerp smoothing
+      const newSmoothPos = {
+        x: labelState.smoothPos.x + (finalOffsetX - labelState.smoothPos.x) * LERP_SMOOTHING,
+        y: labelState.smoothPos.y + (finalOffsetY - labelState.smoothPos.y) * LERP_SMOOTHING,
+      };
+
+      labelState.smoothPos = newSmoothPos;
+
+      const finalX = nodeScreenX + newSmoothPos.x;
+      const finalY = nodeScreenY + newSmoothPos.y;
+
+      // Check visibility
+      const visible =
+        screenVec.z < 1 &&
+        finalX > -200 &&
+        finalX < rect.width + 200 &&
+        finalY > -200 &&
+        finalY < rect.height + 200;
+
+      return { x: finalX, y: finalY, visible };
     } catch (e) {
-      return { x: 0, y: 0, visible: false, z: 2 };
+      return { x: 0, y: 0, visible: false };
     }
-  };
-
-  const getOffsetPosition = (screenPos, activation) => {
-    // Offset from node in direction away from screen center
-    // This prevents label from overlapping the node
-
-    const centerX = window.innerWidth / 2;
-    const centerY = window.innerHeight / 2;
-
-    const dx = screenPos.x - centerX;
-    const dy = screenPos.y - centerY;
-    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-
-    // Normalize and apply offset
-    const offsetX = (dx / dist) * OFFSET_FROM_NODE;
-    const offsetY = (dy / dist) * OFFSET_FROM_NODE;
-
-    return {
-      x: screenPos.x + offsetX,
-      y: screenPos.y + offsetY,
-    };
   };
 
   return (
@@ -225,37 +282,22 @@ export default function NodeLabelsOverlay() {
       }}
     >
       {Object.values(labelStates).map((labelState) => {
-        const { entityId, entity, lifecycleStart, smoothPos, isQuestion } = labelState;
+        const { entityId, entity, lifecycleStart, isQuestion } = labelState;
         const now = Date.now();
         const ageMs = now - lifecycleStart;
 
-        // Skip if not yet started appearing
         if (ageMs < 0) return null;
 
         const nodePos = stateRef.current.nodePositions[entityId];
         if (!nodePos) return null;
 
-        const screenPos = worldToScreen(nodePos);
-        if (!screenPos.visible) {
-          // Hide if behind camera, but keep state for when it comes back
-          return null;
-        }
+        const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
+        const labelPos = calculateLabelPosition(nodeWorldPos, labelState, labelStates, now);
 
-        const offsetPos = getOffsetPosition(screenPos, stateRef.current.currentActivation[entityId] || 0);
-
-        // Smooth position with lerp (inertia)
-        const newSmoothPos = {
-          x: smoothPos.x + (offsetPos.x - smoothPos.x) * LERP_SMOOTHING,
-          y: smoothPos.y + (offsetPos.y - smoothPos.y) * LERP_SMOOTHING,
-        };
-
-        // Update smooth position in state
-        labelState.smoothPos = newSmoothPos;
+        if (!labelPos.visible) return null;
 
         const opacity = getOpacity(ageMs, isQuestion);
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
-
-        // Questions get brighter glow
         const glow = isQuestion ? `0 0 20px ${color}40` : `0 0 8px ${color}20`;
 
         return (
@@ -263,8 +305,8 @@ export default function NodeLabelsOverlay() {
             key={entityId}
             style={{
               position: 'fixed',
-              left: `${newSmoothPos.x}px`,
-              top: `${newSmoothPos.y}px`,
+              left: `${labelPos.x}px`,
+              top: `${labelPos.y}px`,
               transform: 'translate(-50%, -50%)',
               opacity: Math.max(0, Math.min(1, opacity)),
               transition: 'opacity 0.1s linear',
@@ -274,19 +316,18 @@ export default function NodeLabelsOverlay() {
           >
             <div
               style={{
-                padding: '8px 14px',
+                padding: '6px 12px',
                 background: 'rgba(15, 23, 42, 0.18)',
                 backdropFilter: 'blur(10px)',
                 border: `0.8px solid ${color}`,
-                borderRadius: '16px',
-                fontSize: '12px',
+                borderRadius: '14px',
+                fontSize: '11px',
                 fontWeight: '500',
                 color: color,
                 whiteSpace: 'nowrap',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 boxShadow: glow,
                 textShadow: `0 0 3px ${color}30`,
-                backdropFilter: 'blur(8px) saturate(180%)',
               }}
             >
               {entity.label}

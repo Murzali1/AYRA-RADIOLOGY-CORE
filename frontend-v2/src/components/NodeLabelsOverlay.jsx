@@ -174,24 +174,26 @@ export default function NodeLabelsOverlay() {
       const nodeScreenX = (screenVec.x * 0.5 + 0.5) * rect.width;
       const nodeScreenY = (-screenVec.y * 0.5 + 0.5) * rect.height;
 
-      // Calculate offset direction using camera.up
-      // This ensures label always positions "above" the node relative to camera
-      const offsetPoint = worldPos.clone().add(camera.up.clone().multiplyScalar(IDEAL_OFFSET_DISTANCE));
-      const offsetScreenVec = offsetPoint.project(camera);
-      const offsetScreenX = (offsetScreenVec.x * 0.5 + 0.5) * rect.width;
-      const offsetScreenY = (-offsetScreenVec.y * 0.5 + 0.5) * rect.height;
+      // Calculate offset direction using camera.up in screen space
+      // Project two reference points: node, and node + small world offset
+      const smallOffset = 0.1; // Small world-space offset for direction calculation
 
-      // Direction from node to offset point in screen space
-      let dirX = offsetScreenX - nodeScreenX;
-      let dirY = offsetScreenY - nodeScreenY;
+      const upTestPoint = worldPos.clone().add(camera.up.clone().multiplyScalar(smallOffset));
+      const upTestScreenVec = upTestPoint.project(camera);
+      const upTestScreenX = (upTestScreenVec.x * 0.5 + 0.5) * rect.width;
+      const upTestScreenY = (-upTestScreenVec.y * 0.5 + 0.5) * rect.height;
+
+      // Calculate screen-space direction vector
+      let dirX = upTestScreenX - nodeScreenX;
+      let dirY = upTestScreenY - nodeScreenY;
       const dirLen = Math.sqrt(dirX * dirX + dirY * dirY);
 
       if (dirLen < 0.1) {
-        // Fallback if direction calculation fails
+        // Fallback: position directly above in screen space
         dirX = 0;
         dirY = -IDEAL_OFFSET_DISTANCE;
       } else {
-        // Normalize and apply ideal distance
+        // Normalize and apply ideal distance in SCREEN PIXELS
         dirX = (dirX / dirLen) * IDEAL_OFFSET_DISTANCE;
         dirY = (dirY / dirLen) * IDEAL_OFFSET_DISTANCE;
       }

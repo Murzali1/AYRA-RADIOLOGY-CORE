@@ -334,21 +334,18 @@ export default function NodeLabelsOverlay() {
         finalY > -200 &&
         finalY < rect.height + 200;
 
-      // DEBUG: log position calculation
-      if (!window.__labelPosDebug[entityId]) {
-        window.__labelPosDebug[entityId] = {
-          nodeScreenX,
-          nodeScreenY,
-          offsetX: newSmoothPos.x,
-          offsetY: newSmoothPos.y,
-          finalX,
-          finalY,
-          canvasWidth: rect.width,
-          canvasHeight: rect.height,
-          visible,
-        };
-        console.log('[LABEL-POS]', entityId, window.__labelPosDebug[entityId]);
-      }
+      // DEBUG: log position calculation (update every frame)
+      window.__labelPosDebug[entityId] = {
+        nodeScreenX,
+        nodeScreenY,
+        offsetX: newSmoothPos.x,
+        offsetY: newSmoothPos.y,
+        finalX,
+        finalY,
+        canvasWidth: rect.width,
+        canvasHeight: rect.height,
+        visible,
+      };
 
       return {
         x: finalX,

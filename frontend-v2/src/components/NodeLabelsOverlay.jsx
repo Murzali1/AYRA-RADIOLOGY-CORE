@@ -55,9 +55,10 @@ export default function NodeLabelsOverlay() {
     activeRedNodes: new Set(), // Nodes that are truly active (red) in visualization
   });
 
-  // Track debug validation data
+  // Track debug validation data and smooth positions
   const debugRef = useRef({
     lastValidation: {},
+    smoothPositions: {}, // Store smoothPos here, NOT in labelState
   });
 
   // Memoize red nodes to prevent flicker
@@ -108,7 +109,7 @@ export default function NodeLabelsOverlay() {
         updated[entityId] = {
           entityId,
           entity,
-          smoothPos: { x: 0, y: 0 },
+          // smoothPos moved to debugRef to prevent mutation-triggered re-renders
         };
       }
 
@@ -265,13 +266,15 @@ export default function NodeLabelsOverlay() {
         }
       }
 
-      // Step 6: Apply lerp smoothing
+      // Step 6: Apply lerp smoothing (store in ref, don't mutate labelState)
+      const currentSmoothPos = debugRef.current.smoothPositions[entityId] || { x: 0, y: 0 };
       const newSmoothPos = {
-        x: labelState.smoothPos.x + (offsetX - labelState.smoothPos.x) * LERP_SMOOTHING,
-        y: labelState.smoothPos.y + (offsetY - labelState.smoothPos.y) * LERP_SMOOTHING,
+        x: currentSmoothPos.x + (offsetX - currentSmoothPos.x) * LERP_SMOOTHING,
+        y: currentSmoothPos.y + (offsetY - currentSmoothPos.y) * LERP_SMOOTHING,
       };
 
-      labelState.smoothPos = newSmoothPos;
+      // Store in ref, NOT in labelState (prevents mutation triggers)
+      debugRef.current.smoothPositions[entityId] = newSmoothPos;
 
       const finalX = nodeScreenX + newSmoothPos.x;
       const finalY = nodeScreenY + newSmoothPos.y;

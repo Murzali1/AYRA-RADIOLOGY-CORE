@@ -615,6 +615,16 @@ export default function CognitiveCore() {
       (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
     );
 
+    // DEBUG: Log activeRedNodes generation every 60 frames
+    if (timeRef.current % 3.0 < 0.016) {
+      console.log('[BROADCAST-RED] activeRedNodes:', {
+        count: activeRedNodes.length,
+        activated: activatedEntitiesRef.current.size,
+        redNodeIds: activeRedNodes.slice(0, 3),
+        sample: activeRedNodes.length > 0 ? activeRedNodes[0] + '=' + (currentActivationRef.current[activeRedNodes[0]] || 0).toFixed(3) : 'NONE',
+      });
+    }
+
     const activationKeys = Object.keys(currentActivationRef.current).length;
     const targetKeys = Object.keys(targetActivationRef.current).length;
 

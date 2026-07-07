@@ -62,11 +62,27 @@ export default function NodeLabelsOverlay() {
   });
 
   useEffect(() => {
+    let frameCount = 0;
     const handleStateUpdate = (e) => {
       const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
 
       if (renderer) {
         canvasRef.current = renderer.domElement;
+      }
+
+      // Debug log every 30 frames (~0.5s at 60fps)
+      frameCount++;
+      if (frameCount % 30 === 0) {
+        const maxActivation = Math.max(0, ...Object.values(currentActivation || {}));
+        const redNodesCount = (activeRedNodes || []).length;
+        console.log('[LABELS]', {
+          frame: frameCount,
+          totalActivation: Object.keys(currentActivation || {}).length,
+          maxActivation: maxActivation.toFixed(2),
+          threshold: ACTIVATION_THRESHOLD,
+          activeRedNodes: redNodesCount,
+          visibleLabels: Object.keys(labelStates).length,
+        });
       }
 
       stateRef.current = {

@@ -621,11 +621,12 @@ export default function CognitiveCore() {
     );
 
     // Export debug state every frame (no condition)
-    const maxActivation = Math.max(0, ...Object.values(currentActivationRef.current || {}));
+    // Re-calculate for debug export (maxActivation already exists from STEP 1)
+    const debugMaxActivation = Math.max(0, ...Object.values(currentActivationRef.current || {}));
     window.__coreDebugState = {
       activatedCount: activatedEntitiesRef.current.size,
       activeRedNodes: activeRedNodes,
-      maxActivation,
+      maxActivation: debugMaxActivation,
       currentActivationKeys: Object.keys(currentActivationRef.current || {}),
       ground_glass_activation: currentActivationRef.current['ground_glass'],
       threshold: 0.5,

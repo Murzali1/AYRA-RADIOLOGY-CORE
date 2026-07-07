@@ -619,9 +619,13 @@ export default function NodeLabelsOverlay() {
           labelStates
         );
 
-        if (!labelPos.visible) return null;
+        if (!labelPos.visible) {
+          window.__hiddenLabelCount = (window.__hiddenLabelCount || 0) + 1;
+          return null;
+        }
 
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
+        window.__renderedLabelCount = (window.__renderedLabelCount || 0) + 1;
         // Lifecycle-based opacity: fade in when created, fade out when removed
         // Use animationTick to force re-render for smooth opacity transitions
         const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
@@ -674,10 +678,10 @@ export default function NodeLabelsOverlay() {
           fontSize: '8px',
           padding: '6px',
           background: 'rgba(0, 0, 0, 0.9)',
-          color: window.__testListenerCaught > 0 ? '#0f0' : '#ff0',
+          color: (window.__renderedLabelCount || 0) > 0 ? '#0f0' : '#ff0',
           fontFamily: 'monospace',
           borderRadius: '4px',
-          maxWidth: '220px',
+          maxWidth: '240px',
           zIndex: 1002,
           pointerEvents: 'none',
           whiteSpace: 'pre-wrap',
@@ -689,11 +693,9 @@ export default function NodeLabelsOverlay() {
         <br />
         LABELS: {window.__labelStatesSnapshot?.labelCount || 0}
         <br />
-        TEST CAUGHT: {window.__testListenerCaught || 0}
+        RENDERED: {window.__renderedLabelCount || 0}
         <br />
-        CORE UPDATES: {window.__coreHandleUpdateCalled || 0}
-        <br />
-        ENTITY IDS: {(window.__coreLastEntityIds || []).length}
+        HIDDEN: {window.__hiddenLabelCount || 0}
         <br />
         TICK: {animationTick % 60}
       </div>

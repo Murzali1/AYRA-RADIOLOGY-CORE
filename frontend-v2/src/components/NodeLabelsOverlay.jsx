@@ -94,12 +94,19 @@ export default function NodeLabelsOverlay() {
       Array.from(activeRedNodes) :
       (Array.isArray(activeRedNodes) ? activeRedNodes : []);
 
+    console.log('[LABELS] processLabelLifecycle:', {
+      redNodesCount: redNodesList.length,
+      prevSize: prevRedNodesRef.current.size,
+      redNodeIds: redNodesList.slice(0, 3),
+    });
+
     // PREVENT FLICKER: Only update if red nodes actually changed
     const redNodesSet = new Set(redNodesList);
     const nodesChanged =
       prevRedNodesRef.current.size !== redNodesSet.size ||
       [...redNodesSet].some(id => !prevRedNodesRef.current.has(id));
 
+    console.log('[LABELS] nodesChanged?', nodesChanged);
     if (!nodesChanged) return; // Don't update if red nodes are the same
 
     prevRedNodesRef.current = redNodesSet;

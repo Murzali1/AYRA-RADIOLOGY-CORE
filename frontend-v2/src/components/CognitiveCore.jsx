@@ -620,23 +620,16 @@ export default function CognitiveCore() {
       (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.5
     );
 
-    // Debug: log state every 30 frames
-    if (timeRef.current % 30 === 0) {
-      const maxActivation = Math.max(0, ...Object.values(currentActivationRef.current || {}));
-      console.log('[CORE]', {
-        activatedCount: activatedEntitiesRef.current.size,
-        activeRedNodes: activeRedNodes.length,
-        maxActivation: maxActivation.toFixed(2),
-      });
-      // Export for debugging
-      window.__coreDebugState = {
-        activatedCount: activatedEntitiesRef.current.size,
-        activeRedNodes: activeRedNodes,
-        maxActivation,
-        currentActivationKeys: Object.keys(currentActivationRef.current || {}),
-        ground_glass_activation: currentActivationRef.current['ground_glass'],
-      };
-    }
+    // Export debug state every frame (no condition)
+    const maxActivation = Math.max(0, ...Object.values(currentActivationRef.current || {}));
+    window.__coreDebugState = {
+      activatedCount: activatedEntitiesRef.current.size,
+      activeRedNodes: activeRedNodes,
+      maxActivation,
+      currentActivationKeys: Object.keys(currentActivationRef.current || {}),
+      ground_glass_activation: currentActivationRef.current['ground_glass'],
+      threshold: 0.5,
+    };
 
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {

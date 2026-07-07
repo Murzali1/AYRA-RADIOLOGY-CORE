@@ -613,8 +613,8 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* DEBUG MARKERS: Show where labels should appear */}
-      {true && Object.values(labelStates).map((labelState) => {
+      {/* DEBUG MARKERS: Show where labels should appear - DISABLED FOR PRODUCTION */}
+      {false && Object.values(labelStates).map((labelState) => {
         const { entityId, entity } = labelState;
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
         const nodePos = stateRef.current.nodePositions[entityId];
@@ -711,99 +711,40 @@ export default function NodeLabelsOverlay() {
             key={entityId}
             style={{
               position: 'fixed',
-              top: testPos.top,
-              left: testPos.left,
-              padding: '8px 14px',
-              background: 'rgb(255, 0, 0)',
-              backdropFilter: 'blur(12px)',
-              border: `2px solid ${color}`,
-              borderRadius: '16px',
-              fontSize: '12px',
-              fontWeight: '700',
-              color: '#fff',
-              whiteSpace: 'nowrap',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-              boxShadow: glow + ', 0 4px 12px rgba(0,0,0,0.8)',
-              textShadow: `0 0 6px rgba(0,0,0,0.8)`,
-              zIndex: 1001,
-              pointerEvents: 'none',
+              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
+              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
+              transform: 'translate(8px, -50%) scale(1.0)',
               opacity: opacity,
               transition: 'opacity 0.2s ease-out',
+              pointerEvents: 'none',
+              willChange: 'opacity',
+              transformOrigin: 'center center',
+              zIndex: 1001,
             }}
           >
-            {entity.label}
+            <div
+              style={{
+                padding: '6px 12px',
+                background: 'rgba(15, 23, 42, 0.85)',
+                backdropFilter: 'blur(10px)',
+                border: `0.8px solid ${color}`,
+                borderRadius: '14px',
+                fontSize: '11px',
+                fontWeight: '500',
+                color: color,
+                whiteSpace: 'nowrap',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+                boxShadow: glow,
+                textShadow: `0 0 3px ${color}30`,
+              }}
+            >
+              {entity.label}
+            </div>
           </div>
         );
       })}
 
-      {/* DEBUG: Show cognitive state */}
-      <div
-        style={{
-          position: 'fixed',
-          top: '100px',
-          right: '12px',
-          fontSize: '8px',
-          padding: '6px',
-          background: 'rgba(0, 0, 0, 0.95)',
-          color: (window.__renderedLabelCount || 0) > 0 ? '#0f0' : '#f00',
-          fontFamily: 'monospace',
-          borderRadius: '4px',
-          maxWidth: '280px',
-          zIndex: 1002,
-          pointerEvents: 'none',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-          lineHeight: '1.3',
-        }}
-      >
-        RED: {window.__labelStatesSnapshot?.redCount || 0}
-        <br />
-        LABELS: {window.__labelStatesSnapshot?.labelCount || 0}
-        <br />
-        RENDERED: {window.__renderedLabelCount || 0}
-        <br />
-        HIDDEN: {window.__hiddenLabelCount || 0}
-        {window.__labelVisibilityDebug && (
-          <>
-            <br />
-            Z: {window.__labelVisibilityDebug.projectedZ}
-            ({window.__labelVisibilityDebug.zCheck ? '✓' : '✗'})
-            <br />
-            X: {window.__labelVisibilityDebug.finalX}
-            ({window.__labelVisibilityDebug.xCheck ? '✓' : '✗'})
-            <br />
-            Y: {window.__labelVisibilityDebug.finalY}
-            ({window.__labelVisibilityDebug.yCheck ? '✓' : '✗'})
-          </>
-        )}
-      </div>
 
-      {/* TEST: Show a test label card in fixed position */}
-      {Object.values(labelStates).length > 0 && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '450px',
-            left: '50px',
-            padding: '8px 14px',
-            background: 'rgba(20, 30, 60, 1)',
-            backdropFilter: 'blur(12px)',
-            border: '2px solid #06d4ff',
-            borderRadius: '16px',
-            fontSize: '12px',
-            fontWeight: '700',
-            color: '#06d4ff',
-            whiteSpace: 'nowrap',
-            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-            boxShadow: '0 0 12px #06d4ff80, 0 4px 12px rgba(0,0,0,0.8)',
-            textShadow: '0 0 6px #06d4ff80',
-            zIndex: 1001,
-            pointerEvents: 'none',
-          }}
-        >
-          TEST LABEL VISIBLE
-        </div>
-      )}
 
       {/* Proof Mode Validation Button & Display */}
       <div

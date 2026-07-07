@@ -27,7 +27,8 @@ const RED_NODE_THRESHOLD = 0.75; // MUST match CognitiveCore line 608
 const FADE_IN_MS = 300; // 300ms to appear
 const FADE_OUT_MS = 300; // 300ms to disappear
 
-const getLifecycleOpacity = (labelState, isStillRed) => {
+const getLifecycleOpacity = (labelState, isStillRed, _tick) => {
+  // _tick param forces re-compute when animationTick changes (for smooth opacity animation)
   const now = Date.now();
   const ageMs = now - labelState.createdAt;
 
@@ -588,7 +589,8 @@ export default function NodeLabelsOverlay() {
 
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
         // Lifecycle-based opacity: fade in when created, fade out when removed
-        const opacity = getLifecycleOpacity(labelState, isRedNode);
+        // Use animationTick to force re-render for smooth opacity transitions
+        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
         const glow = `0 0 12px ${color}80`;
 
         return (

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AYRA Clinical Assistant</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- LEFT COLUMN: Dialogue & Microphone -->
+        <div class="left-panel">
+            <div class="header">
+                <div class="logo">
+                    <div class="logo-icon">⬢</div>
+                    <div class="logo-text">
+                        <div class="logo-title">AYRA</div>
+                        <div class="logo-subtitle">Клинический ассистент</div>
+                    </div>
+                </div>
+                <div class="status-badge">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusText">Готова</span>
+                </div>
+            </div>
+
+            <div class="dialogue-panel">
+                <div class="dialogue-title">Диалог</div>
+                <div class="dialogue-history" id="dialogueHistory">
+                    <div class="dialogue-item ayra-intro">
+                        <div class="speaker">AYRA</div>
+                        <div class="text">Здравствуйте. Я готова помочь с анализом КТ грудной клетки.</div>
+                        <div class="timestamp">сейчас</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="microphone-section">
+                <button class="mic-button" id="micButton">
+                    <div class="mic-icon">🎤</div>
+                    <div class="mic-text">Нажмите и говорите</div>
+                </button>
+                <div class="voice-state" id="voiceState"></div>
+            </div>
+
+            <div class="demo-buttons">
+                <div class="demo-title">Demo Workflow</div>
+                <button class="demo-btn" style="background: linear-gradient(135deg, #10b981, #059669); border-color: #10b981; color: white; font-weight: 700;" onclick="runFullDemo()">▶️ Полный демо (без микрофона)</button>
+                <hr style="border: none; border-top: 1px solid rgba(100,200,150,0.3); margin: 8px 0;">
+                <button class="demo-btn" onclick="simulatePhrase1()">Фраза 1: Матовое стекло</button>
+                <button class="demo-btn" onclick="simulatePhrase2()">Фраза 2: Консолидация</button>
+                <button class="demo-btn" onclick="simulatePhrase3()">Фраза 3: Воздушная бронхограмма</button>
+                <button class="demo-btn secondary" onclick="askWhatMissed()">Что мог пропустить?</button>
+                <button class="demo-btn secondary" onclick="resetStudy()">Новое исследование</button>
+            </div>
+        </div>
+
+        <!-- CENTER: Living Cognitive Sphere -->
+        <div class="center-panel">
+            <div id="sphereContainer" class="sphere-container"></div>
+
+            <div class="activation-log">
+                <div class="log-title">Логирование активаций</div>
+                <div id="activationLog" class="log-content">
+                    <div class="log-item">Инициализация AYRA...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Diagnostics & Analysis -->
+        <div class="right-panel">
+            <!-- Active Diagnostic Directions -->
+            <div class="diagnostic-block">
+                <h3>Активные диагностические направления</h3>
+                <div id="diagnosticDirections" class="directions-list">
+                    <div class="direction-item">
+                        <div class="direction-name">Организующаяся пневмония</div>
+                        <div class="direction-bar">
+                            <div class="bar-fill" style="width: 0%"></div>
+                            <span class="bar-value">0%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Next Best Question -->
+            <div class="question-block">
+                <h3>Следующий вопрос</h3>
+                <div id="nextQuestion" class="question-content">
+                    <div class="question-text">Ожидание описания находок...</div>
+                    <div class="question-why" id="questionWhy"></div>
+                </div>
+            </div>
+
+            <!-- Anti-Miss Guardian -->
+            <div class="antimiss-block">
+                <h3>🛡️ Анти-Пропуск Страж</h3>
+                <div id="antimissContent" class="antimiss-content">
+                    <div class="antimiss-item">
+                        <span class="risk-level">⊙</span>
+                        <span>Плевра: не оценена</span>
+                    </div>
+                    <div class="antimiss-item">
+                        <span class="risk-level">⊙</span>
+                        <span>Медиастинальные лимфоузлы: не оценены</span>
+                    </div>
+                    <div class="completeness">
+                        <div class="completeness-label">Полнота исследования</div>
+                        <div class="completeness-bar">
+                            <div class="bar-fill" id="completenessBar" style="width: 30%"></div>
+                            <span id="completenessValue">30%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Draft Report -->
+            <div class="report-block">
+                <h3>Черновик заключения</h3>
+                <div id="draftReport" class="report-content">
+                    <div class="report-placeholder">Заключение обновится по мере анализа...</div>
+                </div>
+                <button class="export-btn">Экспортировать черновик</button>
+            </div>
+
+            <!-- System Status -->
+            <div class="system-status">
+                <div class="status-item">
+                    <span class="status-label">Граф знаний:</span>
+                    <span class="status-ok">активен</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Безопасность:</span>
+                    <span class="status-ok">включена</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Anti-Miss:</span>
+                    <span class="status-ok">активен</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="debugPanel" style="position: fixed; bottom: 10px; right: 10px; width: 300px; height: 200px; background: #1a1a2e; border: 2px solid #16c784; color: #16c784; font-family: monospace; font-size: 10px; overflow-y: auto; padding: 8px; z-index: 10000; border-radius: 4px;">
+        <div style="font-weight: bold; margin-bottom: 5px;">DEBUG LOG</div>
+        <div id="debugContent"></div>
+    </div>
+
+    <script>
+    window.debugLogs = [];
+    window.addDebugMessage = function(msg) {
+        const ts = new Date().toLocaleTimeString();
+        window.debugLogs.push(ts + ' ' + msg);
+        const panel = document.getElementById('debugContent');
+        if (panel) {
+            panel.innerHTML = window.debugLogs.slice(-20).map(l => l.replace(/</g, '&lt;').replace(/>/g, '&gt;')).join('<br>');
+            panel.parentElement.scrollTop = panel.parentElement.scrollHeight;
+        }
+    };
+    window.addDebugMessage('Debug panel ready');
+    </script>
+
+    <script type="module" src="app.js"></script>
+</body>
+</html>

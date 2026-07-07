@@ -1,0 +1,344 @@
+{
+  "timestamp": "2026-07-06T18:02:57.583Z",
+  "eventFlow": {
+    "micInitialized": true,
+    "onStartFired": true,
+    "speechStartFired": true,
+    "speechEndFired": true,
+    "onResultFired": true,
+    "transcriptReceived": true,
+    "parserCalled": true,
+    "customEventDispatched": true
+  },
+  "consoleLogs": [
+    {
+      "timestamp": "2026-07-06T18:02:45.926Z",
+      "type": "log",
+      "message": "[MIC] initializeRecognition called. Active: false Ref: false"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.932Z",
+      "type": "log",
+      "message": "[MIC] Creating new recognition instance"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.933Z",
+      "type": "log",
+      "message": "[MIC] Setting configuration"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.933Z",
+      "type": "log",
+      "message": "[MIC] Attaching onstart handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.962Z",
+      "type": "log",
+      "message": "[MIC] Attaching onspeechstart handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] Attaching onspeechend handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] Attaching onresult handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] Attaching onerror handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] Attaching onend handler"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] Calling recognition.start()"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] recognition.start() succeeded"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] initializeRecognition called. Active: true Ref: true"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:45.964Z",
+      "type": "log",
+      "message": "[MIC] SKIPPING: already active"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:48.510Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onstart fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:51.089Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onspeechstart fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:52.853Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onspeechend fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.975Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.975Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 1"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.975Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"ма\" (confidence: 0.01, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.975Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.976Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"ма\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.976Z",
+      "type": "log",
+      "message": "[MIC] onresult: transcript empty, returning"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.995Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.996Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 1"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.996Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"мато\" (confidence: 0.01, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.996Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.996Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"мато\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:54.996Z",
+      "type": "log",
+      "message": "[MIC] onresult: transcript empty, returning"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.570Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.570Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 1"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.571Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"матовое\" (confidence: 0.01, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.571Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.571Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"матовое\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.571Z",
+      "type": "log",
+      "message": "[MIC] onresult: transcript empty, returning"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.601Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.601Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 1"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.602Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"матовое стекло\" (confidence: 0.01, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.602Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.602Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"матовое стекло\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:55.602Z",
+      "type": "log",
+      "message": "[MIC] onresult: transcript empty, returning"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.246Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.247Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 2"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.247Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"матовое\" (confidence: 0.90, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.248Z",
+      "type": "log",
+      "message": "[MIC] Result[1]: \" стекло\" (confidence: 0.01, final: false)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.248Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.249Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"матовое стекло\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.249Z",
+      "type": "log",
+      "message": "[MIC] onresult: transcript empty, returning"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.340Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onresult fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.340Z",
+      "type": "log",
+      "message": "[MIC] onresult details - resultIndex: 0 results.length: 1"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.340Z",
+      "type": "log",
+      "message": "[MIC] Result[0]: \"матовое стекло\" (confidence: 0.93, final: true)"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.340Z",
+      "type": "log",
+      "message": "[MIC] Final transcript: \"матовое стекло\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.340Z",
+      "type": "log",
+      "message": "[MIC] Interim transcript: \"\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.341Z",
+      "type": "log",
+      "message": "[MIC] onresult: calling handleTranscript with: \"матовое стекло\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.341Z",
+      "type": "log",
+      "message": "[APP] handleTranscript received: \"матовое стекло\""
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.341Z",
+      "type": "log",
+      "message": "[APP] Adding doctor message to dialogue"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[APP] Calling mockParser"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[PARSER] mockParser returned: {\"diagnostics\":{\"Вирусная пневмония\":0.38,\"NSIP\":0.29,\"UIP\":0.18},\"message\":\"Матовое стекло определено. Анализирую возможные диагнозы...\"}"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[APP] Dispatching diagnosticsUpdate CustomEvent"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[APP] CustomEvent dispatched with: {\"Вирусная пневмония\":0.38,\"NSIP\":0.29,\"UIP\":0.18}"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[APP] Adding AYRA response to dialogue"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[APP] handleTranscript complete"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.342Z",
+      "type": "log",
+      "message": "[MIC] EVENT: onend fired"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.797Z",
+      "type": "log",
+      "message": "[MIC] onend: restarting after 500ms"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.797Z",
+      "type": "log",
+      "message": "[MIC] initializeRecognition called. Active: false Ref: true"
+    },
+    {
+      "timestamp": "2026-07-06T18:02:56.797Z",
+      "type": "log",
+      "message": "[MIC] SKIPPING: already active"
+    }
+  ],
+  "screenshots": [
+    "./test-results/autonomous-debug/01-before-speech.png",
+    "./test-results/autonomous-debug/02-after-speech.png"
+  ]
+}

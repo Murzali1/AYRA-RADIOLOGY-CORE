@@ -1,0 +1,13 @@
+{
+  "name": "ayra-clinical-navigator",
+  "version": "1.0.0",
+  "description": "AYRA Clinical Navigation Engine Interface",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 8080 --directory .",
+    "serve": "python3 -m http.server 8080 --directory ."
+  },
+  "dependencies": {
+    "three": "^r128"
+  }
+}

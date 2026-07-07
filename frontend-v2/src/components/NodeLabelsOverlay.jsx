@@ -175,8 +175,16 @@ export default function NodeLabelsOverlay() {
     const testListener = (e) => {
       console.log('[TEST-LISTENER] diagnosticsUpdate fired with entities:', e.detail.entities);
       window.__testListenerCaught = (window.__testListenerCaught || 0) + 1;
+      window.__lastDiagnosticsUpdateDetail = e.detail;
     };
+
+    // Add listener FIRST before anything else
     window.addEventListener('diagnosticsUpdate', testListener, { once: false });
+
+    // Also log that listener is attached
+    window.__testListenerAttached = true;
+    console.log('[TEST-LISTENER] Listener attached');
+
     return () => window.removeEventListener('diagnosticsUpdate', testListener);
   }, []);
 
@@ -664,8 +672,8 @@ export default function NodeLabelsOverlay() {
           right: '12px',
           fontSize: '8px',
           padding: '6px',
-          background: 'rgba(0, 0, 0, 0.8)',
-          color: '#0f0',
+          background: 'rgba(0, 0, 0, 0.9)',
+          color: window.__testListenerCaught > 0 ? '#0f0' : '#ff0',
           fontFamily: 'monospace',
           borderRadius: '4px',
           maxWidth: '220px',
@@ -680,11 +688,13 @@ export default function NodeLabelsOverlay() {
         <br />
         LABELS: {window.__labelStatesSnapshot?.labelCount || 0}
         <br />
+        TEST CAUGHT: {window.__testListenerCaught || 0}
+        <br />
         CORE UPDATES: {window.__coreHandleUpdateCalled || 0}
         <br />
         ENTITY IDS: {(window.__coreLastEntityIds || []).length}
         <br />
-        ACTIVATION: {animationTick % 60}
+        TICK: {animationTick % 60}
       </div>
 
       {/* Proof Mode Validation Button & Display */}

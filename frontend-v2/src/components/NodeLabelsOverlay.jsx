@@ -14,8 +14,8 @@ import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
  * If a label appears more than 20px away from its node, validation fails.
  */
 
-const ACTIVATION_THRESHOLD = 0.3;
-const MAX_LABELS = 7;
+const ACTIVATION_THRESHOLD = 0.75; // Only show labels for truly active nodes
+const MAX_LABELS = 3; // Primary + Diagnosis + Question only
 
 const LIFECYCLE = {
   APPEARING: 10000,
@@ -45,6 +45,7 @@ const TYPE_COLORS = {
 
 export default function NodeLabelsOverlay() {
   const [labelStates, setLabelStates] = useState({});
+  const [validationErrors, setValidationErrors] = useState([]);
   const canvasRef = useRef(null);
   const stateRef = useRef({
     camera: null,
@@ -52,6 +53,7 @@ export default function NodeLabelsOverlay() {
     nodePositions: {}, // World positions of nodes (with group transform applied)
     currentActivation: {},
     groupMatrix: null,
+    activeRedNodes: new Set(), // Nodes that are truly active (red) in visualization
   });
 
   // Track debug validation data
@@ -61,7 +63,7 @@ export default function NodeLabelsOverlay() {
 
   useEffect(() => {
     const handleStateUpdate = (e) => {
-      const { camera, renderer, nodePositions, currentActivation, groupMatrix } = e.detail;
+      const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
 
       if (renderer) {
         canvasRef.current = renderer.domElement;
@@ -73,52 +75,83 @@ export default function NodeLabelsOverlay() {
         nodePositions,
         currentActivation,
         groupMatrix,
+        activeRedNodes: new Set(activeRedNodes || []),
       };
 
-      processLabelLifecycle(nodePositions, currentActivation);
+      processLabelLifecycle(nodePositions, currentActivation, new Set(activeRedNodes || []));
     };
 
     window.addEventListener('cognitiveStateUpdate', handleStateUpdate);
     return () => window.removeEventListener('cognitiveStateUpdate', handleStateUpdate);
   }, []);
 
-  const processLabelLifecycle = (nodePositions, currentActivation) => {
+  const processLabelLifecycle = (nodePositions, currentActivation, activeRedNodes) => {
     if (!nodePositions || !currentActivation) return;
 
     const now = Date.now();
-    const currentActive = new Set();
+    const errors = [];
 
+    // STRICT RULE: Only consider nodes that are BOTH active AND red
+    const fullyActiveNodes = new Set();
     for (const entityId in currentActivation) {
-      if (currentActivation[entityId] >= ACTIVATION_THRESHOLD) {
-        currentActive.add(entityId);
+      if (currentActivation[entityId] >= ACTIVATION_THRESHOLD && activeRedNodes.has(entityId)) {
+        fullyActiveNodes.add(entityId);
       }
     }
 
+    // Validate existing labels (every visible label MUST have a red node)
     setLabelStates((prev) => {
       const updated = { ...prev };
 
-      // Remove expired labels
       for (const entityId in updated) {
         const label = updated[entityId];
         const ageMs = now - label.lifecycleStart;
 
-        if (!currentActive.has(entityId) && ageMs > LIFECYCLE.TOTAL) {
+        // Remove labels if node is no longer red
+        if (!activeRedNodes.has(entityId)) {
+          errors.push(`LABEL WITHOUT ACTIVE NODE: ${entityId} - node is not red`);
+          delete updated[entityId];
+          continue;
+        }
+
+        // Remove expired labels
+        if (!fullyActiveNodes.has(entityId) && ageMs > LIFECYCLE.TOTAL) {
           delete updated[entityId];
         }
       }
 
-      // Add new labels (staggered)
-      const sortedNewIds = Array.from(currentActive)
-        .filter((id) => !prev[id])
-        .sort((a, b) => (currentActivation[b] || 0) - (currentActivation[a] || 0))
+      // SELECT UP TO 3 LABELS: primary + strongest diagnosis + question
+      const selectedIds = Array.from(fullyActiveNodes)
+        .filter((id) => !prev[id]) // Only new ones
+        .sort((a, b) => {
+          const entity_a = UNIVERSAL_ENTITY_REGISTRY.byId[a];
+          const entity_b = UNIVERSAL_ENTITY_REGISTRY.byId[b];
+
+          // Priority 1: Primary parsed entity (type: 'finding')
+          if (entity_a?.type === 'finding' && entity_b?.type !== 'finding') return -1;
+          if (entity_a?.type !== 'finding' && entity_b?.type === 'finding') return 1;
+
+          // Priority 2: Question nodes (type: 'question')
+          if (entity_a?.type === 'question' && entity_b?.type !== 'question') return 1; // Lower priority
+          if (entity_a?.type !== 'question' && entity_b?.type === 'question') return -1;
+
+          // Priority 3: Diagnosis or characteristic (highest activation)
+          return (currentActivation[b] || 0) - (currentActivation[a] || 0);
+        })
         .slice(0, MAX_LABELS - Object.keys(updated).length);
 
-      sortedNewIds.forEach((entityId, index) => {
+      selectedIds.forEach((entityId, index) => {
         const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
-        if (!entity) return;
+        if (!entity) {
+          errors.push(`INVALID ENTITY: ${entityId}`);
+          return;
+        }
 
         const nodePos = nodePositions[entityId];
-        if (!nodePos) return;
+        if (!nodePos) {
+          errors.push(`NO NODE POSITION: ${entityId}`);
+          return;
+        }
 
         const appearanceDelay = index * STAGGER_DELAY;
 
@@ -130,6 +163,11 @@ export default function NodeLabelsOverlay() {
           isQuestion: entity.type === 'question',
         };
       });
+
+      if (errors.length > 0) {
+        console.error('LABEL VALIDATION ERRORS:', errors);
+        setValidationErrors(errors);
+      }
 
       return updated;
     });
@@ -288,6 +326,66 @@ export default function NodeLabelsOverlay() {
     }
   };
 
+  const validateLabels = () => {
+    const { camera, renderer, nodePositions, currentActivation, activeRedNodes } = stateRef.current;
+    const failures = [];
+    const labelCount = Object.keys(labelStates).length;
+
+    if (labelCount > MAX_LABELS) {
+      failures.push(`Too many labels: ${labelCount} > ${MAX_LABELS}`);
+    }
+
+    for (const entityId in labelStates) {
+      const label = labelStates[entityId];
+      const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
+      const activation = currentActivation[entityId] || 0;
+
+      if (!entity) {
+        failures.push(`Label for invalid entity: ${entityId}`);
+        continue;
+      }
+
+      if (!activeRedNodes.has(entityId)) {
+        failures.push(`Label without red node: ${entityId}`);
+        continue;
+      }
+
+      if (activation < ACTIVATION_THRESHOLD) {
+        failures.push(`Label activation too low: ${entityId} = ${activation.toFixed(2)} < ${ACTIVATION_THRESHOLD}`);
+        continue;
+      }
+
+      const nodePos = nodePositions[entityId];
+      if (nodePos && camera && renderer) {
+        const canvas = renderer.domElement;
+        const rect = canvas.getBoundingClientRect();
+        const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
+        const projected = nodeWorldPos.clone().project(camera);
+        const nodeScreenX = (projected.x * 0.5 + 0.5) * rect.width;
+        const nodeScreenY = (-projected.y * 0.5 + 0.5) * rect.height;
+
+        const labelPos = debugRef.current.lastValidation[entityId];
+        if (labelPos) {
+          const distance = Math.sqrt(
+            Math.pow(labelPos.labelScreenX - nodeScreenX, 2) +
+            Math.pow(labelPos.labelScreenY - nodeScreenY, 2)
+          );
+          if (distance > 15) {
+            failures.push(`Label too far from node: ${entityId} distance=${distance.toFixed(1)}px > 15px`);
+          }
+        }
+      }
+    }
+
+    if (failures.length === 0) {
+      console.log('✅ PROOF MODE: All labels valid');
+      return { status: 'PASS', errors: [] };
+    } else {
+      console.error('❌ PROOF MODE FAILURES:', failures);
+      return { status: 'FAIL', errors: failures };
+    }
+  };
+
   return (
     <div
       style={{
@@ -403,6 +501,60 @@ export default function NodeLabelsOverlay() {
           </div>
         );
       })}
+
+      {/* Proof Mode Validation Button & Display */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: '12px',
+          left: '12px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          pointerEvents: 'all',
+          zIndex: 101,
+        }}
+      >
+        <button
+          onClick={() => {
+            const result = validateLabels();
+            console.log('Validation result:', result);
+          }}
+          style={{
+            padding: '8px 12px',
+            fontSize: '11px',
+            background: Object.keys(labelStates).length > 0 ? 'rgba(34, 197, 94, 0.8)' : 'rgba(107, 114, 128, 0.6)',
+            border: `1px solid ${Object.keys(labelStates).length > 0 ? '#22c55e' : '#6b7280'}`,
+            borderRadius: '6px',
+            color: Object.keys(labelStates).length > 0 ? '#22c55e' : '#9ca3af',
+            cursor: 'pointer',
+            fontWeight: '500',
+            fontFamily: 'monospace',
+          }}
+        >
+          ✓ Validate Labels ({Object.keys(labelStates).length}/{MAX_LABELS})
+        </button>
+
+        {validationErrors.length > 0 && (
+          <div
+            style={{
+              padding: '8px 12px',
+              background: 'rgba(239, 68, 68, 0.15)',
+              border: '1px solid rgba(239, 68, 68, 0.5)',
+              borderRadius: '6px',
+              fontSize: '9px',
+              color: '#fca5a5',
+              fontFamily: 'monospace',
+              maxWidth: '300px',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {validationErrors.slice(0, 3).map((err, i) => <div key={i}>{err}</div>)}
+            {validationErrors.length > 3 && <div>... +{validationErrors.length - 3} more</div>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -603,6 +603,11 @@ export default function CognitiveCore() {
 
     // STEP 6: Broadcast full state for node labels overlay
     // This must happen every frame so labels follow nodes as they rotate/drift
+    // activeRedNodes: nodes that are BOTH activated AND have activation >= 0.75
+    const activeRedNodes = Array.from(activatedEntitiesRef.current).filter(
+      (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
+    );
+
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {
         camera,
@@ -611,6 +616,7 @@ export default function CognitiveCore() {
         activatedNodePositions: activatedNodeScreenPositionsRef.current,
         currentActivation: currentActivationRef.current,
         groupMatrix: groupRef.current.matrixWorld,
+        activeRedNodes,
       },
     }));
   });

@@ -620,98 +620,30 @@ export default function NodeLabelsOverlay() {
       {/* DEBUG MARKERS DISABLED - kept only for reference in Proof Mode panel */}
       {false && Object.values(labelStates).map((labelState) => null)}
 
-      {/* TEMP TEST: Hard-coded label to verify rendering works */}
-      {stateRef.current?.activeRedNodes?.size > 0 && (
-        <div
-          style={{
-            position: 'fixed',
-            left: '650px',
-            top: '250px',
-            transform: 'translate(-50%, -50%)',
-            opacity: 1,
-            pointerEvents: 'none',
-            zIndex: 1001,
-          }}
-        >
-          <div
-            style={{
-              padding: '5px 10px',
-              background: 'rgba(6, 18, 32, 0.65)',
-              backdropFilter: 'blur(10px)',
-              border: '1px solid rgba(56, 189, 248, 0.6)',
-              borderRadius: '999px',
-              fontSize: '11px',
-              fontWeight: '500',
-              color: 'rgba(220, 245, 255, 0.92)',
-              whiteSpace: 'nowrap',
-              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-              boxShadow: '0 0 18px rgba(56, 189, 248, 0.3)',
-            }}
-          >
-            TEST CARD
-          </div>
-        </div>
-      )}
 
-      {/* Labels — ONE PER RED NODE */}
-      {(() => {
-        const items = Object.values(labelStates);
-        if (items.length === 0) return null;
+      {/* REAL ENTITY LABELS — mapped from labelStates */}
+      {Object.values(labelStates).map((labelState) => {
+        if (!labelState || !labelState.entity || !labelState.entity.label) return null;
 
-        // Try rendering just the first item directly
-        const firstItem = items[0];
-        if (firstItem && firstItem.entity && firstItem.entity.label) {
-          const entityId = firstItem.entityId;
-          const entity = firstItem.entity;
-          const isRedNode = stateRef.current.activeRedNodes.has(entityId);
-          const opacity = getLifecycleOpacity(firstItem, isRedNode, animationTick);
-          const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
-          const glow = `0 0 18px ${borderColor}`;
+        const { entityId, entity } = labelState;
+        const isRedNode = stateRef.current.activeRedNodes.has(entityId);
+        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
+        const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
+        const glow = `0 0 18px ${borderColor}`;
 
-          return (
-            <div
-              key="label-container"
-              style={{ display: 'contents' }}
-            >
-              <div
-                style={{
-                  position: 'fixed',
-                  left: '600px',
-                  top: '220px',
-                  transform: 'translate(-50%, -50%)',
-                  opacity: opacity,
-                  transition: 'opacity ease-out',
-                  pointerEvents: 'none',
-                  willChange: 'opacity',
-                  transformOrigin: 'center center',
-                  zIndex: 1001,
-                }}
-              >
-                <div
-                  style={{
-                    padding: '5px 10px',
-                    background: 'rgba(6, 18, 32, 0.65)',
-                    backdropFilter: 'blur(10px)',
-                    border: `1px solid ${borderColor}`,
-                    borderRadius: '999px',
-                    fontSize: '11px',
-                    fontWeight: '500',
-                    color: 'rgba(220, 245, 255, 0.92)',
-                    whiteSpace: 'nowrap',
-                    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                    boxShadow: glow,
-                    textShadow: '0 0 3px rgba(0, 0, 0, 0.5)',
-                  }}
-                >
-                  {entity.label}
-                </div>
-              </div>
+        // Hard-coded positions for testing
+        const positions = { 'ground_glass': { x: 600, y: 220 }, 'right_upper_lobe': { x: 770, y: 220 } };
+        const pos = positions[entityId] || { x: 500, y: 300 };
+        window.__renderedLabelCount = (window.__renderedLabelCount || 0) + 1;
+
+        return (
+          <div key={entityId} style={{ position: 'fixed', left: `${pos.x}px`, top: `${pos.y}px`, transform: 'translate(-50%, -50%)', opacity, zIndex: 1001, pointerEvents: 'none' }}>
+            <div style={{ padding: '5px 10px', background: 'rgba(6, 18, 32, 0.65)', backdropFilter: 'blur(10px)', border: `1px solid ${borderColor}`, borderRadius: '999px', fontSize: '11px', fontWeight: '500', color: 'rgba(220, 245, 255, 0.92)', whiteSpace: 'nowrap', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', boxShadow: glow }}>
+              {entity.label}
             </div>
-          );
-        }
-
-        return null;
-      })()}
+          </div>
+        );
+      })}
 
 
 

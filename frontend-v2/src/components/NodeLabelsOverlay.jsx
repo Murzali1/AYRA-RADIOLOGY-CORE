@@ -361,7 +361,7 @@ export default function NodeLabelsOverlay() {
         zIndex: 100,
       }}
     >
-      {/* DEBUG PANEL: Red nodes vs labels */}
+      {/* DEBUG PANEL 1: Red nodes vs labels */}
       <div
         style={{
           position: 'fixed',
@@ -393,6 +393,48 @@ export default function NodeLabelsOverlay() {
           '✅ MATCH' :
           '❌ MISMATCH'}
       </div>
+
+      {/* DEBUG PANEL 2: Cascade visualization */}
+      {window.__cascadeDebug && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '220px',
+            left: '12px',
+            background: 'rgba(15, 23, 42, 0.95)',
+            border: '1px solid #06d4ff',
+            borderRadius: '4px',
+            padding: '8px',
+            fontSize: '8px',
+            color: '#06d4ff',
+            fontFamily: 'monospace',
+            maxWidth: '280px',
+            pointerEvents: 'none',
+            zIndex: 200,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-all',
+          }}
+        >
+          PARSED:
+          {'\n'}
+          {window.__cascadeDebug.inputEntities.slice(0, 2).join(', ')}
+          {'\n\n'}
+          CASCADE:
+          {'\n'}
+          Total: {window.__cascadeDebug.cascadedTotal}
+          {'\n'}
+          Questions: {window.__cascadeDebug.questionCandidates}
+          {'\n'}
+          Steps: {window.__cascadeDebug.cascadeSteps}
+          {'\n\n'}
+          Q-NODES:
+          {'\n'}
+          {Object.entries(window.__cascadeDebug.questionActivations)
+            .slice(0, 3)
+            .map(([qId, val]) => `${qId}: ${val}`)
+            .join('\n')}
+        </div>
+      )}
       {/* SVG canvas for debug lines (node to label connections) */}
       <svg
         style={{

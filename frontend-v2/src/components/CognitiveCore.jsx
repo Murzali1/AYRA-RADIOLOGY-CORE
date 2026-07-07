@@ -639,12 +639,41 @@ export default function CognitiveCore() {
     }));
   });
 
-  // Export debug state for external visibility
+  // Export cascade debug state
   window.__coreDebugState = {
     updateCount: window.__coreUpdateCount || 0,
     targetKeys: Object.keys(targetActivationRef.current).length,
     currentKeys: Object.keys(currentActivationRef.current).length,
+    lastActivationState: window.__lastActivationState || {},
   };
+
+  // Debug: Show cascade and question candidates
+  if (window.__lastActivationState) {
+    const state = window.__lastActivationState;
+    const cascaded = state.activeEntities || [];
+
+    // Extract question nodes from cascaded entities
+    const questionNodes = cascaded.filter(id => {
+      const entity = UNIVERSAL_ENTITY_REGISTRY.byId[id];
+      return entity && entity.type === 'question';
+    });
+
+    const questionActivations = {};
+    for (const qId of questionNodes) {
+      questionActivations[qId] = (state.nodeActivation[qId] || 0).toFixed(3);
+    }
+
+    window.__cascadeDebug = {
+      inputEntities: state.activeEntities.filter(id => {
+        const entity = UNIVERSAL_ENTITY_REGISTRY.byId[id];
+        return entity && (entity.type === 'finding' || entity.type === 'location');
+      }),
+      cascadedTotal: cascaded.length,
+      questionCandidates: questionNodes.length,
+      questionActivations,
+      cascadeSteps: state.cascadeHistory.length,
+    };
+  }
 
   return null;
 }

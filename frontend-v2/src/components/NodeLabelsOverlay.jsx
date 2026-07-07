@@ -134,30 +134,16 @@ export default function NodeLabelsOverlay() {
         const isQuestion = label.isQuestion;
         const totalLifetime = isQuestion ? LIFECYCLE_QUESTION.TOTAL : LIFECYCLE.TOTAL;
 
-        // DEBUG: Log label status
-        if (Object.keys(updated).length > 0 && Object.keys(updated).length <= 3) {
-          console.log('[LABEL-STATE]', {
-            entityId,
-            ageMs: Math.round(ageMs / 1000),
-            totalLifetime: Math.round(totalLifetime / 1000),
-            inRedNodes: activeRedNodes.has(entityId),
-            inFullyActive: fullyActiveNodes.has(entityId),
-            isQuestion,
-          });
-        }
-
-        // Remove labels if node is no longer red
-        if (!activeRedNodes.has(entityId)) {
-          errors.push(`LABEL WITHOUT ACTIVE NODE: ${entityId} - node is not red`);
+        // CRITICAL: Remove labels ONLY after complete lifecycle finishes
+        // Cards should remain visible during entire appearing/stable/disappearing cycle
+        // regardless of whether activation drops below threshold
+        if (ageMs > totalLifetime) {
           delete updated[entityId];
           continue;
         }
 
-        // Remove expired labels (only if node is no longer active OR lifecycle complete)
-        if (!fullyActiveNodes.has(entityId) && ageMs > totalLifetime) {
-          console.log('[LABEL-REMOVAL]', entityId, 'ageMs:', Math.round(ageMs / 1000), 'totalLifetime:', Math.round(totalLifetime / 1000));
-          delete updated[entityId];
-        }
+        // Note: Cards remain visible even if node is no longer red (during fade-out phase)
+        // This allows smooth disappearing animation to complete
       }
 
       // SELECT UP TO 3 LABELS: primary + strongest diagnosis + question

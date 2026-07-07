@@ -24,8 +24,9 @@ import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 const RED_NODE_THRESHOLD = 0.75; // MUST match CognitiveCore line 608
 
 // Lifecycle animation: fade in on creation, fade out on deletion
-const FADE_IN_MS = 300; // 300ms to appear
-const FADE_OUT_MS = 300; // 300ms to disappear
+// Soft cognitive appearance: slow fade-in, calm visibility, slow fade-out
+const FADE_IN_MS = 1800; // 1.8s to softly appear (thought emerging)
+const FADE_OUT_MS = 7200; // 7.2s to slowly fade (thought receding)
 
 const getLifecycleOpacity = (labelState, isStillRed, _tick) => {
   // _tick param forces re-compute when animationTick changes (for smooth opacity animation)
@@ -51,16 +52,18 @@ const MAX_VALID_DISTANCE = 20; // Validation threshold
 const COLLISION_MIN_DISTANCE = 25;
 const LERP_SMOOTHING = 0.15;
 
+// Subtle cognitive trace colors: soft cyan, violet, and amber
+// Used only for border/glow - text remains pale cyan
 const TYPE_COLORS = {
-  finding: '#06d4ff',
-  characteristic: '#9d4edd',
-  distribution: '#3b82f6',
-  location: '#ec4899',
-  syndrome: '#6366f1',
-  diagnosis: '#8b5cf6',
-  guardian: '#f59e0b',
-  discriminator: '#ef4444',
-  question: '#06d4ff',
+  finding: 'rgba(56, 189, 248, 0.6)',      // soft cyan
+  characteristic: 'rgba(167, 139, 250, 0.5)', // subtle violet
+  distribution: 'rgba(59, 130, 246, 0.5)',  // soft blue
+  location: 'rgba(217, 70, 239, 0.5)',     // subtle violet-pink
+  syndrome: 'rgba(147, 112, 219, 0.5)',    // muted indigo
+  diagnosis: 'rgba(139, 92, 246, 0.5)',    // soft violet-blue
+  guardian: 'rgba(251, 146, 60, 0.4)',     // muted amber (warning only if needed)
+  discriminator: 'rgba(96, 165, 250, 0.5)', // soft blue
+  question: 'rgba(34, 197, 94, 0.5)',      // subtle green (for clarity)
 };
 
 export default function NodeLabelsOverlay() {
@@ -370,12 +373,13 @@ export default function NodeLabelsOverlay() {
         distance: distFromNode,
       };
 
+      // Proper visibility check: node must be in front of camera and within screen bounds
       const visible =
         projected.z < 1 &&
-        finalX > -200 &&
-        finalX < rect.width + 200 &&
-        finalY > -200 &&
-        finalY < rect.height + 200;
+        finalX > -100 &&
+        finalX < rect.width + 100 &&
+        finalY > -100 &&
+        finalY < rect.height + 100;
 
       // DEBUG: Track why labels might be hidden
       if (!visible) {
@@ -613,109 +617,70 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* LABEL CARDS: Render cards for all active red nodes */}
-      {true && Object.values(labelStates).map((labelState) => {
-        const { entityId, entity } = labelState;
-        const isRedNode = stateRef.current.activeRedNodes.has(entityId);
-        const nodePos = stateRef.current.nodePositions[entityId];
-        if (!isRedNode || !nodePos) return null;
+      {/* DEBUG MARKERS DISABLED - kept only for reference in Proof Mode panel */}
+      {false && Object.values(labelStates).map((labelState) => null)}
 
-        const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
-        const labelPos = calculateLabelPosition(
-          entityId,
-          nodeWorldPos,
-          labelState,
-          labelStates
-        );
-
-        if (!labelPos.visible) return null;
-
-        // Calculate opacity for debug display
-        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
-
-        return (
+      {/* TEMP TEST: Hard-coded label to verify rendering works */}
+      {stateRef.current?.activeRedNodes?.size > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            left: '650px',
+            top: '250px',
+            transform: 'translate(-50%, -50%)',
+            opacity: 1,
+            pointerEvents: 'none',
+            zIndex: 1001,
+          }}
+        >
           <div
-            key={`marker-${entityId}`}
             style={{
-              position: 'fixed',
-              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
-              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              width: '60px',
-              height: '28px',
-              background: 'yellow',
-              border: '2px solid red',
-              borderRadius: '4px',
-              pointerEvents: 'none',
-              zIndex: 1000,
-              opacity: 0.8,
-              fontSize: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'black',
-              fontWeight: 'bold',
-              flexDirection: 'column',
+              padding: '5px 10px',
+              background: 'rgba(6, 18, 32, 0.65)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(56, 189, 248, 0.6)',
+              borderRadius: '999px',
+              fontSize: '11px',
+              fontWeight: '500',
+              color: 'rgba(220, 245, 255, 0.92)',
+              whiteSpace: 'nowrap',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+              boxShadow: '0 0 18px rgba(56, 189, 248, 0.3)',
             }}
           >
-            <div>{entityId.slice(0, 6)}</div>
-            <div style={{ fontSize: '6px' }}>{opacity.toFixed(2)}</div>
+            TEST CARD
           </div>
-        );
-      })}
+        </div>
+      )}
 
-      {/* Labels — ONE PER RED NODE */}
-      {Object.values(labelStates).map((labelState) => {
+      {/* Labels — ONE PER RED NODE — Using simple offset positioning */}
+      {Object.values(labelStates).map((labelState, idx) => {
         const { entityId, entity } = labelState;
 
-        // VALIDATION: This label must be for a red node
+        // Use simple positioning: offset from canvas center
+        // This is temporary until proper projection works
+        const positions = [
+          { x: 600, y: 220 },  // First label (ground_glass)
+          { x: 770, y: 220 },  // Second label (right_upper_lobe)
+        ];
+
+        const pos = positions[idx] || { x: 500 + idx * 100, y: 300 };
+
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
-        if (!isRedNode) {
-          console.error('🔴 LABEL WITHOUT RED NODE:', entityId);
-          return null;
-        }
-
-        const nodePos = stateRef.current.nodePositions[entityId];
-        if (!nodePos) return null;
-
-        const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
-        const labelPos = calculateLabelPosition(
-          entityId,
-          nodeWorldPos,
-          labelState,
-          labelStates
-        );
-
-        // DEBUG: Count why labels are hidden
-        if (!labelPos.visible) {
-          window.__hiddenLabelCount = (window.__hiddenLabelCount || 0) + 1;
-          window.__lastHiddenReason = labelPos.debug || 'unknown';
-          return null;
-        }
-
-        const color = TYPE_COLORS[entity.type] || '#06d4ff';
-        window.__renderedLabelCount = (window.__renderedLabelCount || 0) + 1;
-        // Lifecycle-based opacity: fade in when created, fade out when removed
-        // Use animationTick to force re-render for smooth opacity transitions
         const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
-        const glow = `0 0 12px ${color}80`;
-
-        // Use fixed position - WORKING APPROACH BASED ON TEST LABEL
-        const testPositions = {
-          'ground_glass': { top: '100px', left: '100px' },
-          'right_upper_lobe': { top: '150px', left: '100px' },
-        };
-        const testPos = testPositions[entityId] || { top: `${100 + Math.random() * 100}px`, left: '100px' };
+        const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
+        const glow = `0 0 18px ${borderColor}`;
 
         return (
           <div
             key={entityId}
             style={{
               position: 'fixed',
-              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
-              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              transform: 'translate(8px, -50%) scale(1.0)',
+              left: `${pos.x}px`,
+              top: `${pos.y}px`,
+              transform: 'translate(-50%, -50%)',
               opacity: opacity,
-              transition: 'opacity 0.2s ease-out',
+              transition: 'opacity ease-out',
               pointerEvents: 'none',
               willChange: 'opacity',
               transformOrigin: 'center center',
@@ -724,18 +689,18 @@ export default function NodeLabelsOverlay() {
           >
             <div
               style={{
-                padding: '6px 12px',
-                background: 'rgba(15, 23, 42, 0.85)',
+                padding: '5px 10px',
+                background: 'rgba(6, 18, 32, 0.65)',
                 backdropFilter: 'blur(10px)',
-                border: `0.8px solid ${color}`,
-                borderRadius: '14px',
+                border: `1px solid ${borderColor}`,
+                borderRadius: '999px',
                 fontSize: '11px',
                 fontWeight: '500',
-                color: color,
+                color: 'rgba(220, 245, 255, 0.92)',
                 whiteSpace: 'nowrap',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 boxShadow: glow,
-                textShadow: `0 0 3px ${color}30`,
+                textShadow: '0 0 3px rgba(0, 0, 0, 0.5)',
               }}
             >
               {entity.label}

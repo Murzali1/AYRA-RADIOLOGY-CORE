@@ -115,6 +115,16 @@ export default function NodeLabelsOverlay() {
     });
   };
 
+  // TEST: Listen for ANY diagnosticsUpdate event to verify dispatch
+  useEffect(() => {
+    const testListener = (e) => {
+      console.log('[TEST-LISTENER] diagnosticsUpdate fired with entities:', e.detail.entities);
+      window.__testListenerCaught = (window.__testListenerCaught || 0) + 1;
+    };
+    window.addEventListener('diagnosticsUpdate', testListener, { once: false });
+    return () => window.removeEventListener('diagnosticsUpdate', testListener);
+  }, []);
+
   useEffect(() => {
     let frameCount = 0;
     const handleStateUpdate = (e) => {
@@ -392,6 +402,31 @@ export default function NodeLabelsOverlay() {
         {stateRef.current.activeRedNodes.size === Object.keys(labelStates).length ?
           '✅ MATCH' :
           '❌ MISMATCH'}
+      </div>
+
+      {/* DEBUG PANEL 1.5: Event listener test */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '200px',
+          left: '12px',
+          background: 'rgba(15, 23, 42, 0.95)',
+          border: '1px solid #9d4edd',
+          borderRadius: '4px',
+          padding: '8px',
+          fontSize: '8px',
+          color: '#9d4edd',
+          fontFamily: 'monospace',
+          pointerEvents: 'none',
+          zIndex: 200,
+          whiteSpace: 'pre-wrap',
+        }}
+      >
+        BUTTON CLICKS: {window.__testButtonClicks || 0}
+        {'\n'}
+        EVENTS CAUGHT: {window.__testListenerCaught || 0}
+        {'\n'}
+        Match: {(window.__testButtonClicks || 0) === (window.__testListenerCaught || 0) ? '✅' : '❌'}
       </div>
 
       {/* DEBUG PANEL 2: Cascade visualization */}

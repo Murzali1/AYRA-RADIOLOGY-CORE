@@ -33,9 +33,14 @@ export default function LeftPanel() {
       <button
         id="test-dispatch-button"
         onClick={() => {
-          window.dispatchEvent(new CustomEvent('diagnosticsUpdate', {
+          console.log('[TEST-BUTTON] Clicked, dispatching event...');
+          window.__testButtonClicks = (window.__testButtonClicks || 0) + 1;
+          const evt = new CustomEvent('diagnosticsUpdate', {
             detail: { entities: ['ground_glass', 'right_upper_lobe'] }
-          }));
+          });
+          console.log('[TEST-BUTTON] Event created:', evt);
+          window.dispatchEvent(evt);
+          console.log('[TEST-BUTTON] Event dispatched, click count:', window.__testButtonClicks);
         }}
         style={{
           padding: '8px 12px',

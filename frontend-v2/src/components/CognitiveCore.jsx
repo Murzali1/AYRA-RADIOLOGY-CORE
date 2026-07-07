@@ -159,6 +159,9 @@ export default function CognitiveCore() {
 
   // Listen for graph state updates
   useEffect(() => {
+    console.log('[CORE-SETUP] Event listener attached for diagnosticsUpdate');
+    window.__eventListenerSetup = true;
+
     let updateCount = 0;
     const handleUpdate = (e) => {
       updateCount++;

@@ -648,6 +648,38 @@ export default function NodeLabelsOverlay() {
         );
       })}
 
+      {/* DEBUG: Show cognitive state */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '100px',
+          right: '12px',
+          fontSize: '9px',
+          padding: '6px',
+          background: 'rgba(0, 0, 0, 0.8)',
+          color: '#fff',
+          fontFamily: 'monospace',
+          borderRadius: '4px',
+          maxWidth: '200px',
+          zIndex: 1002,
+          pointerEvents: 'none',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-word',
+        }}
+      >
+        {window.__labelStatesSnapshot ? (
+          <>
+            RED: {window.__labelStatesSnapshot.redCount || 0}
+            <br />
+            LABELS: {window.__labelStatesSnapshot.labelCount || 0}
+            <br />
+            REF STATE:
+            <br />
+            {stateRef.current?.activeRedNodes?.size || 0}
+          </>
+        ) : 'Waiting...'}
+      </div>
+
       {/* Proof Mode Validation Button & Display */}
       <div
         style={{

@@ -86,17 +86,24 @@ export default function NodeLabelsOverlay() {
     }
 
     const activationCount = Object.keys(currentActivation).length;
-    const aboveThreshold = Object.values(currentActivation).filter(a => a >= LABEL_THRESHOLD).length;
+    const activationValues = Object.values(currentActivation);
+    const aboveThreshold = activationValues.filter(a => a >= LABEL_THRESHOLD).length;
+    const maxActivation = activationValues.length > 0 ? Math.max(...activationValues) : 0;
 
-    console.log('[LABELS] Processing lifecycle:', {
-      activationCount,
-      aboveThreshold,
-      threshold: LABEL_THRESHOLD,
-      topActivations: Object.entries(currentActivation)
-        .sort(([,a], [,b]) => b - a)
-        .slice(0, 5)
-        .map(([k, v]) => `${k}=${v.toFixed(3)}`),
+    // Log every call, not just when there's activation
+    const topActivations = Object.entries(currentActivation)
+      .sort(([,a], [,b]) => b - a)
+      .slice(0, 8)
+      .map(([k, v]) => `${k}=${v.toFixed(3)}`);
+
+    console.log('[LABELS] Lifecycle:', {
+      count: activationCount,
+      above045: aboveThreshold,
+      max: maxActivation.toFixed(3),
+      top8: topActivations,
     });
+
+    window.__lastLabelCycleData = { activationCount, aboveThreshold, maxActivation, topActivations };
 
     setLabelStates((prev) => {
       const updated = { ...prev };
@@ -402,6 +409,34 @@ export default function NodeLabelsOverlay() {
         zIndex: 100,
       }}
     >
+      {/* DEBUG PANEL: Show current state */}
+      <div
+        style={{
+          position: 'fixed',
+          top: '160px',
+          left: '12px',
+          background: 'rgba(15, 23, 42, 0.95)',
+          border: '1px solid #06d4ff',
+          borderRadius: '4px',
+          padding: '8px',
+          fontSize: '9px',
+          color: '#06d4ff',
+          fontFamily: 'monospace',
+          maxWidth: '220px',
+          pointerEvents: 'none',
+          zIndex: 200,
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-all',
+        }}
+      >
+        LABELS: {Object.keys(labelStates).length}
+        {'\n'}
+        Src: {stateRef.current.currentActivation ? Object.keys(stateRef.current.currentActivation).length : 0}
+        {'\n'}
+        Max: {stateRef.current.currentActivation ?
+          Math.max(...Object.values(stateRef.current.currentActivation)).toFixed(2) :
+          'N/A'}
+      </div>
       {/* SVG canvas for debug lines (node to label connections) */}
       <svg
         style={{
@@ -529,8 +564,19 @@ export default function NodeLabelsOverlay() {
       >
         <button
           onClick={() => {
+            console.log('VALIDATION CLICKED');
+            console.log('labelStates:', Object.keys(labelStates));
+            console.log('stateRef:', stateRef.current);
+            console.log('window.__labelStatesSnapshot:', window.__labelStatesSnapshot);
             const result = validateLabels();
             console.log('Validation result:', result);
+            // Try to show first label state in console
+            const firstLabel = Object.values(labelStates)[0];
+            if (firstLabel) {
+              console.log('First label:', firstLabel);
+            } else {
+              console.log('❌ NO LABELS FOUND IN labelStates');
+            }
           }}
           style={{
             padding: '8px 12px',

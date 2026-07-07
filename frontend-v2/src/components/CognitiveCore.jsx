@@ -159,11 +159,13 @@ export default function CognitiveCore() {
 
   // Listen for graph state updates
   useEffect(() => {
+    let updateCount = 0;
     const handleUpdate = (e) => {
-      console.log('[CORE] Event received:', e.type, e.detail);
+      updateCount++;
       const entityIds = e.detail.entities || [];
-      console.log('[CORE] Belief state update - entities:', entityIds);
-      window.__lastCoreUpdate = { entityIds, detail: e.detail, timestamp: Date.now() };
+      console.log(`[CORE] Update #${updateCount}: entities=${entityIds.join(',')} at ${new Date().toLocaleTimeString()}`);
+      window.__lastCoreUpdate = { updateCount, entityIds, detail: e.detail, timestamp: Date.now() };
+      window.__coreUpdateCount = updateCount;
 
       // Store input entities for stage detection
       currentInputEntitiesRef.current = entityIds;
@@ -605,6 +607,17 @@ export default function CognitiveCore() {
     const activeRedNodes = Array.from(activatedEntitiesRef.current).filter(
       (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
     );
+
+    const activationKeys = Object.keys(currentActivationRef.current).length;
+    if (timeRef.current % 2.0 < 0.016) {
+      // Log every ~2 seconds
+      console.log('[BROADCAST] cognitiveStateUpdate:', {
+        activationCount: activationKeys,
+        sample: Object.entries(currentActivationRef.current)
+          .slice(0, 3)
+          .map(([k, v]) => `${k}=${v.toFixed(3)}`),
+      });
+    }
 
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {

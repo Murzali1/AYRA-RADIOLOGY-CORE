@@ -613,8 +613,8 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* DEBUG MARKERS: Show where labels should appear - TEMPORARILY DISABLED */}
-      {false && Object.values(labelStates).map((labelState) => {
+      {/* DEBUG MARKERS: Show where labels should appear */}
+      {true && Object.values(labelStates).map((labelState) => {
         const { entityId, entity } = labelState;
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
         const nodePos = stateRef.current.nodePositions[entityId];
@@ -718,17 +718,17 @@ export default function NodeLabelsOverlay() {
             <div
               style={{
                 padding: '8px 14px',
-                background: 'rgba(20, 30, 60, 1)', // Full opaque dark background
+                background: 'rgb(255, 0, 0)', // BRIGHT RED for visibility test
                 backdropFilter: 'blur(12px)',
                 border: `2px solid ${color}`, // Even thicker border
                 borderRadius: '16px',
                 fontSize: '12px',
                 fontWeight: '700',
-                color: color,
+                color: '#fff',
                 whiteSpace: 'nowrap',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 boxShadow: glow + ', 0 4px 12px rgba(0,0,0,0.8), 0 0 20px ' + color + '40',
-                textShadow: `0 0 6px ${color}80`,
+                textShadow: `0 0 6px rgba(0,0,0,0.8)`,
               }}
             >
               {entity.label}
@@ -784,7 +784,7 @@ export default function NodeLabelsOverlay() {
         <div
           style={{
             position: 'fixed',
-            top: '300px',
+            top: '450px',
             left: '50px',
             padding: '8px 14px',
             background: 'rgba(20, 30, 60, 1)',

@@ -597,8 +597,8 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
-      {/* DEBUG MARKERS: Show where labels should appear */}
-      {Object.values(labelStates).map((labelState) => {
+      {/* DEBUG MARKERS: Show where labels should appear - TEMPORARILY DISABLED */}
+      {false && Object.values(labelStates).map((labelState) => {
         const { entityId, entity } = labelState;
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
         const nodePos = stateRef.current.nodePositions[entityId];

@@ -23,6 +23,26 @@ import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 
 const RED_NODE_THRESHOLD = 0.75; // MUST match CognitiveCore line 608
 
+// Lifecycle animation: fade in on creation, fade out on deletion
+const FADE_IN_MS = 300; // 300ms to appear
+const FADE_OUT_MS = 300; // 300ms to disappear
+
+const getLifecycleOpacity = (labelState, isStillRed) => {
+  const now = Date.now();
+  const ageMs = now - labelState.createdAt;
+
+  if (isStillRed) {
+    // Card still active: fade in if young, then full opacity
+    if (ageMs < FADE_IN_MS) {
+      return ageMs / FADE_IN_MS; // 0 → 1 over 300ms
+    }
+    return 1.0;
+  } else {
+    // Card being removed: fade out
+    return Math.max(0, 1.0 - (ageMs / FADE_OUT_MS));
+  }
+};
+
 const STAGGER_DELAY = 400;
 const IDEAL_OFFSET_DISTANCE = 10; // pixels from node
 const MAX_OFFSET_DISTANCE = 15;
@@ -45,6 +65,7 @@ const TYPE_COLORS = {
 export default function NodeLabelsOverlay() {
   const [labelStates, setLabelStates] = useState({});
   const [validationErrors, setValidationErrors] = useState([]);
+  const [animationTick, setAnimationTick] = useState(0); // Force re-render for animations
   const canvasRef = useRef(null);
   const stateRef = useRef({
     camera: null,
@@ -105,10 +126,11 @@ export default function NodeLabelsOverlay() {
         const nodePos = nodePositions[entityId];
         if (!nodePos) continue;
 
-        // Create label for this red node
+        // Create label for this red node with lifecycle tracking
         updated[entityId] = {
           entityId,
           entity,
+          createdAt: Date.now(), // Track when card appeared for fade-in animation
           // smoothPos moved to debugRef to prevent mutation-triggered re-renders
         };
       }
@@ -128,6 +150,17 @@ export default function NodeLabelsOverlay() {
       return updated;
     });
   };
+
+  // Animation loop: trigger re-render for lifecycle opacity updates
+  useEffect(() => {
+    let frameId;
+    const animate = () => {
+      setAnimationTick(t => t + 1);
+      frameId = requestAnimationFrame(animate);
+    };
+    frameId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameId);
+  }, []);
 
   // TEST: Listen for ANY diagnosticsUpdate event to verify dispatch
   useEffect(() => {
@@ -554,7 +587,8 @@ export default function NodeLabelsOverlay() {
         if (!labelPos.visible) return null;
 
         const color = TYPE_COLORS[entity.type] || '#06d4ff';
-        const opacity = 1.0; // Red nodes always show labels at full opacity
+        // Lifecycle-based opacity: fade in when created, fade out when removed
+        const opacity = getLifecycleOpacity(labelState, isRedNode);
         const glow = `0 0 12px ${color}80`;
 
         return (

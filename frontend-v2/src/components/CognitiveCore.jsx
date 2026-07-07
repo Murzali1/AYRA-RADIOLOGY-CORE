@@ -169,6 +169,7 @@ export default function CognitiveCore() {
       console.log(`[CORE-EVENT] #${updateCount}: ${entityIds.join(',')} | targetActivation before: ${Object.keys(targetActivationRef.current).length} keys`);
       window.__coreHandleUpdateCalled = (window.__coreHandleUpdateCalled || 0) + 1;
       window.__coreLastEntityIds = entityIds;
+      window.__handleUpdateFired = true;
       window.__lastCoreUpdate = { updateCount, entityIds, detail: e.detail, timestamp: Date.now() };
       window.__coreUpdateCount = updateCount;
 

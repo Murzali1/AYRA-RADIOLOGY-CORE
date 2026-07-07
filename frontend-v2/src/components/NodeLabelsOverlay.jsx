@@ -769,6 +769,8 @@ export default function NodeLabelsOverlay() {
         <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>LABEL PIPELINE DEBUG</div>
         parserEntities: {(window.__coreLastEntityIds || []).length}
         <br />
+        handleUpdateFired: {window.__handleUpdateFired ? '✓' : '✗'}
+        <br />
         activationState: {Object.keys(stateRef.current?.currentActivation || {}).length}
         <br />
         redNodes: {stateRef.current?.activeRedNodes?.size || 0}

@@ -6,6 +6,18 @@ import TextInputPanel from './TextInputPanel';
 import DemoButtons from './DemoButtons';
 
 export default function LeftPanel() {
+  // AUTO-TEST: Fire diagnosticsUpdate event 2 seconds after mount (for demonstration/testing)
+  useEffect(() => {
+    const autoTestTimeout = setTimeout(() => {
+      console.log('[AUTO-TEST] Firing diagnosticsUpdate with test entities...');
+      window.dispatchEvent(new CustomEvent('diagnosticsUpdate', {
+        detail: { entities: ['ground_glass', 'right_upper_lobe'] }
+      }));
+      window.__autoTestFired = true;
+      console.log('[AUTO-TEST] Event dispatched');
+    }, 2000);
+    return () => clearTimeout(autoTestTimeout);
+  }, []);
 
   const [status, setStatus] = useState('ready');
   const [dialogue, setDialogue] = useState([

@@ -164,12 +164,14 @@ export default function CognitiveCore() {
 
     let updateCount = 0;
     const handleUpdate = (e) => {
-      updateCount++;
-      const entityIds = e.detail.entities || [];
-      console.log(`[CORE-EVENT] #${updateCount}: ${entityIds.join(',')} | targetActivation before: ${Object.keys(targetActivationRef.current).length} keys`);
-      window.__coreHandleUpdateCalled = (window.__coreHandleUpdateCalled || 0) + 1;
-      window.__coreLastEntityIds = entityIds;
-      window.__handleUpdateFired = true;
+      try {
+        window.__handleUpdateFired = true;
+        console.log('[CORE-HANDLE-UPDATE] FIRED!');
+        updateCount++;
+        const entityIds = e.detail.entities || [];
+        console.log(`[CORE-EVENT] #${updateCount}: ${entityIds.join(',')} | targetActivation before: ${Object.keys(targetActivationRef.current).length} keys`);
+        window.__coreHandleUpdateCalled = (window.__coreHandleUpdateCalled || 0) + 1;
+        window.__coreLastEntityIds = entityIds;
       window.__lastCoreUpdate = { updateCount, entityIds, detail: e.detail, timestamp: Date.now() };
       window.__coreUpdateCount = updateCount;
 
@@ -255,6 +257,10 @@ export default function CognitiveCore() {
       }));
 
       console.log('[CORE] Cognitive field reorganizing...');
+      } catch (err) {
+        console.error('[CORE-HANDLE-UPDATE ERROR]', err);
+        window.__handleUpdateError = err.message;
+      }
     };
 
     window.addEventListener('diagnosticsUpdate', handleUpdate);

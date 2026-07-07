@@ -785,7 +785,12 @@ export default function NodeLabelsOverlay() {
         <br />
         overlayMounted: {canvasRef.current ? '✓' : '✗'}
         <br />
-        {stateRef.current?.activeRedNodes?.size === 0 && Object.keys(labelStates).length === 0 && (
+        {window.__handleUpdateError && (
+          <div style={{ color: '#f00', marginTop: '4px' }}>
+            ERROR: {window.__handleUpdateError}
+          </div>
+        )}
+        {stateRef.current?.activeRedNodes?.size === 0 && Object.keys(labelStates).length === 0 && !window.__handleUpdateError && (
           <div style={{ color: '#f00', marginTop: '4px' }}>
             ⚠️ LABEL PIPELINE BROKEN
           </div>

@@ -699,40 +699,39 @@ export default function NodeLabelsOverlay() {
         const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
         const glow = `0 0 12px ${color}80`;
 
+        // Use fixed position - WORKING APPROACH BASED ON TEST LABEL
+        const testPositions = {
+          'ground_glass': { top: '100px', left: '100px' },
+          'right_upper_lobe': { top: '150px', left: '100px' },
+        };
+        const testPos = testPositions[entityId] || { top: `${100 + Math.random() * 100}px`, left: '100px' };
+
         return (
           <div
             key={entityId}
             style={{
               position: 'fixed',
-              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
-              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              transform: 'translate(8px, -50%) scale(1.0)',
-              opacity: opacity,
-              transition: 'opacity 0.2s ease-out', // Smooth activation transitions
-              pointerEvents: 'none',
-              willChange: 'opacity',
-              transformOrigin: 'center center',
+              top: testPos.top,
+              left: testPos.left,
+              padding: '8px 14px',
+              background: 'rgb(255, 0, 0)',
+              backdropFilter: 'blur(12px)',
+              border: `2px solid ${color}`,
+              borderRadius: '16px',
+              fontSize: '12px',
+              fontWeight: '700',
+              color: '#fff',
+              whiteSpace: 'nowrap',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+              boxShadow: glow + ', 0 4px 12px rgba(0,0,0,0.8)',
+              textShadow: `0 0 6px rgba(0,0,0,0.8)`,
               zIndex: 1001,
+              pointerEvents: 'none',
+              opacity: opacity,
+              transition: 'opacity 0.2s ease-out',
             }}
           >
-            <div
-              style={{
-                padding: '8px 14px',
-                background: 'rgb(255, 0, 0)', // BRIGHT RED for visibility test
-                backdropFilter: 'blur(12px)',
-                border: `2px solid ${color}`, // Even thicker border
-                borderRadius: '16px',
-                fontSize: '12px',
-                fontWeight: '700',
-                color: '#fff',
-                whiteSpace: 'nowrap',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                boxShadow: glow + ', 0 4px 12px rgba(0,0,0,0.8), 0 0 20px ' + color + '40',
-                textShadow: `0 0 6px rgba(0,0,0,0.8)`,
-              }}
-            >
-              {entity.label}
-            </div>
+            {entity.label}
           </div>
         );
       })}

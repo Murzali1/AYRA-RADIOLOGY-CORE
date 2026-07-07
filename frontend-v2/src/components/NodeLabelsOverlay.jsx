@@ -662,30 +662,29 @@ export default function NodeLabelsOverlay() {
           position: 'fixed',
           top: '100px',
           right: '12px',
-          fontSize: '9px',
+          fontSize: '8px',
           padding: '6px',
           background: 'rgba(0, 0, 0, 0.8)',
-          color: '#fff',
+          color: '#0f0',
           fontFamily: 'monospace',
           borderRadius: '4px',
-          maxWidth: '200px',
+          maxWidth: '220px',
           zIndex: 1002,
           pointerEvents: 'none',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
+          lineHeight: '1.2',
         }}
       >
-        {window.__labelStatesSnapshot ? (
-          <>
-            RED: {window.__labelStatesSnapshot.redCount || 0}
-            <br />
-            LABELS: {window.__labelStatesSnapshot.labelCount || 0}
-            <br />
-            REF STATE:
-            <br />
-            {stateRef.current?.activeRedNodes?.size || 0}
-          </>
-        ) : 'Waiting...'}
+        RED: {window.__labelStatesSnapshot?.redCount || 0}
+        <br />
+        LABELS: {window.__labelStatesSnapshot?.labelCount || 0}
+        <br />
+        CORE UPDATES: {window.__coreHandleUpdateCalled || 0}
+        <br />
+        ENTITY IDS: {(window.__coreLastEntityIds || []).length}
+        <br />
+        ACTIVATION: {animationTick % 60}
       </div>
 
       {/* Proof Mode Validation Button & Display */}

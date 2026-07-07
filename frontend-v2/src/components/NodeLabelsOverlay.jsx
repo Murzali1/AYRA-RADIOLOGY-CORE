@@ -599,7 +599,7 @@ export default function NodeLabelsOverlay() {
 
       {/* DEBUG MARKERS: Show where labels should appear */}
       {Object.values(labelStates).map((labelState) => {
-        const { entityId } = labelState;
+        const { entityId, entity } = labelState;
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
         const nodePos = stateRef.current.nodePositions[entityId];
         if (!isRedNode || !nodePos) return null;
@@ -614,6 +614,9 @@ export default function NodeLabelsOverlay() {
 
         if (!labelPos.visible) return null;
 
+        // Calculate opacity for debug display
+        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
+
         return (
           <div
             key={`marker-${entityId}`}
@@ -621,23 +624,25 @@ export default function NodeLabelsOverlay() {
               position: 'fixed',
               left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
               top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
-              width: '40px',
-              height: '20px',
+              width: '60px',
+              height: '28px',
               background: 'yellow',
               border: '2px solid red',
               borderRadius: '4px',
               pointerEvents: 'none',
               zIndex: 1000,
-              opacity: 0.7,
+              opacity: 0.8,
               fontSize: '8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: 'black',
               fontWeight: 'bold',
+              flexDirection: 'column',
             }}
           >
-            {entityId.slice(0, 4)}
+            <div>{entityId.slice(0, 6)}</div>
+            <div style={{ fontSize: '6px' }}>{opacity.toFixed(2)}</div>
           </div>
         );
       })}

@@ -74,39 +74,29 @@ export default function NodeLabelsOverlay() {
     lastValidation: {},
   });
 
-  useEffect(() => {
-    const handleStateUpdate = (e) => {
-      const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
-
-      if (renderer) {
-        canvasRef.current = renderer.domElement;
-      }
-
-      stateRef.current = {
-        camera,
-        renderer,
-        nodePositions,
-        currentActivation,
-        groupMatrix,
-        activeRedNodes: new Set(activeRedNodes || []),
-      };
-
-      processLabelLifecycle(nodePositions, currentActivation, new Set(activeRedNodes || []));
-    };
-
-    window.addEventListener('cognitiveStateUpdate', handleStateUpdate);
-    return () => window.removeEventListener('cognitiveStateUpdate', handleStateUpdate);
-  }, []);
-
+  // DEFINE processLabelLifecycle BEFORE useEffect that uses it
   const processLabelLifecycle = (nodePositions, currentActivation, activeRedNodes) => {
-    if (!nodePositions || !currentActivation) return;
+    if (!nodePositions) {
+      console.warn('[LABELS] ❌ No nodePositions');
+      return;
+    }
+    if (!currentActivation) {
+      console.warn('[LABELS] ❌ No currentActivation');
+      return;
+    }
 
-    // NEW PHILOSOPHY:
-    // Cards are visual manifestations of activated nodes.
-    // No artificial limits. No fixed maximums.
-    // Cards exist if and only if: activation >= LABEL_THRESHOLD
-    // Opacity is determined by activation level.
-    // Cards live as long as nodes are active.
+    const activationCount = Object.keys(currentActivation).length;
+    const aboveThreshold = Object.values(currentActivation).filter(a => a >= LABEL_THRESHOLD).length;
+
+    console.log('[LABELS] Processing lifecycle:', {
+      activationCount,
+      aboveThreshold,
+      threshold: LABEL_THRESHOLD,
+      topActivations: Object.entries(currentActivation)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 5)
+        .map(([k, v]) => `${k}=${v.toFixed(3)}`),
+    });
 
     setLabelStates((prev) => {
       const updated = { ...prev };
@@ -130,11 +120,13 @@ export default function NodeLabelsOverlay() {
 
         const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
         if (!entity) {
+          console.log('[LABELS] No entity found for:', entityId);
           continue;
         }
 
         const nodePos = nodePositions[entityId];
         if (!nodePos) {
+          console.log('[LABELS] No node position for:', entityId);
           continue;
         }
 
@@ -146,11 +138,66 @@ export default function NodeLabelsOverlay() {
           smoothPos: { x: 0, y: 0 },
           activationLevel: activation, // Store current activation for opacity calculation
         };
+
+        console.log('[LABELS] Created card for:', entityId, `activation=${activation.toFixed(2)}`);
       }
 
+      const created = Object.keys(updated).length;
+      if (created > 0 || Object.keys(prev).length > 0) {
+        console.log('[LABELS] Label state updated:', {
+          prevCount: Object.keys(prev).length,
+          newCount: created,
+          activeCards: Object.keys(updated).map(id => `${id}=${(currentActivation[id] || 0).toFixed(2)}`),
+        });
+      }
+
+      window.__labelStatesSnapshot = { ...updated };
       return updated;
     });
   };
+
+  useEffect(() => {
+    let frameCount = 0;
+    const handleStateUpdate = (e) => {
+      frameCount++;
+      const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
+
+      // Log every 30 frames to reduce spam but still see updates
+      if (frameCount % 30 === 0) {
+        const activationCount = currentActivation ? Object.keys(currentActivation).length : 0;
+        const aboveThreshold = currentActivation ? Object.values(currentActivation).filter(a => a >= LABEL_THRESHOLD).length : 0;
+        console.log('[LABELS] cognitiveStateUpdate:', {
+          frame: frameCount,
+          nodePositions: nodePositions ? Object.keys(nodePositions).length : 0,
+          activation: activationCount,
+          aboveThreshold,
+          sample: currentActivation ? Object.entries(currentActivation).slice(0, 2).map(([k, v]) => `${k}=${v.toFixed(3)}`) : [],
+        });
+      }
+
+      if (renderer) {
+        canvasRef.current = renderer.domElement;
+      }
+
+      stateRef.current = {
+        camera,
+        renderer,
+        nodePositions,
+        currentActivation,
+        groupMatrix,
+        activeRedNodes: new Set(activeRedNodes || []),
+      };
+
+      processLabelLifecycle(nodePositions, currentActivation, new Set(activeRedNodes || []));
+    };
+
+    window.addEventListener('cognitiveStateUpdate', handleStateUpdate);
+    window.__labelOverlayListenerAdded = true;
+    return () => {
+      window.removeEventListener('cognitiveStateUpdate', handleStateUpdate);
+      window.__labelOverlayListenerAdded = false;
+    };
+  }, []);
 
 
   /**

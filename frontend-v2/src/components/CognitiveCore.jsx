@@ -160,8 +160,10 @@ export default function CognitiveCore() {
   // Listen for graph state updates
   useEffect(() => {
     const handleUpdate = (e) => {
+      console.log('[CORE] Event received:', e.type, e.detail);
       const entityIds = e.detail.entities || [];
-      console.log('[CORE] Belief state update:', entityIds);
+      console.log('[CORE] Belief state update - entities:', entityIds);
+      window.__lastCoreUpdate = { entityIds, detail: e.detail, timestamp: Date.now() };
 
       // Store input entities for stage detection
       currentInputEntitiesRef.current = entityIds;

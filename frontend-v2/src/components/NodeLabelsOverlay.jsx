@@ -3,21 +3,20 @@ import * as THREE from 'three';
 import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
 
 /**
- * NODE LABELS OVERLAY — Visual Manifestation of Clinical Thought
+ * NODE LABELS OVERLAY — Captions Physically Tethered to 3D Nodes
  *
- * Each card is not a UI element floating over the canvas.
- * Each card is a label that BELONGS to its node.
+ * CRITICAL RULE: Each label must be positioned relative to its specific node's
+ * current screen position. Not relative to window, not grouped, not anchored
+ * to a common point.
  *
- * The card is positioned relative to the node, maintains strict distance (8-12px),
- * and moves in perfect sync with the node as the sphere rotates.
+ * labelScreenPos = nodeScreenPos + offset (8-12px from node)
  *
- * The label should feel like a caption growing out of the node itself.
+ * If a label appears more than 20px away from its node, validation fails.
  */
 
 const ACTIVATION_THRESHOLD = 0.3;
 const MAX_LABELS = 7;
 
-// Lifecycle (ms)
 const LIFECYCLE = {
   APPEARING: 10000,
   STABLE: 30000,
@@ -26,9 +25,10 @@ const LIFECYCLE = {
 };
 
 const STAGGER_DELAY = 400;
-const IDEAL_OFFSET_DISTANCE = 10; // 8-12px as a default target
-const MAX_OFFSET_DISTANCE = 15; // Never more than 15px from node
-const COLLISION_MIN_DISTANCE = 25; // If cards closer than this, apply avoidance
+const IDEAL_OFFSET_DISTANCE = 10; // pixels from node
+const MAX_OFFSET_DISTANCE = 15;
+const MAX_VALID_DISTANCE = 20; // Validation threshold
+const COLLISION_MIN_DISTANCE = 25;
 const LERP_SMOOTHING = 0.15;
 
 const TYPE_COLORS = {
@@ -45,17 +45,27 @@ const TYPE_COLORS = {
 
 export default function NodeLabelsOverlay() {
   const [labelStates, setLabelStates] = useState({});
+  const canvasRef = useRef(null);
   const stateRef = useRef({
     camera: null,
     renderer: null,
-    nodePositions: {},
+    nodePositions: {}, // World positions of nodes (with group transform applied)
     currentActivation: {},
     groupMatrix: null,
+  });
+
+  // Track debug validation data
+  const debugRef = useRef({
+    lastValidation: {},
   });
 
   useEffect(() => {
     const handleStateUpdate = (e) => {
       const { camera, renderer, nodePositions, currentActivation, groupMatrix } = e.detail;
+
+      if (renderer) {
+        canvasRef.current = renderer.domElement;
+      }
 
       stateRef.current = {
         camera,
@@ -107,8 +117,8 @@ export default function NodeLabelsOverlay() {
         const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
         if (!entity) return;
 
-        const pos = nodePositions[entityId];
-        if (!pos) return;
+        const nodePos = nodePositions[entityId];
+        if (!nodePos) return;
 
         const appearanceDelay = index * STAGGER_DELAY;
 
@@ -117,7 +127,6 @@ export default function NodeLabelsOverlay() {
           entity,
           lifecycleStart: now + appearanceDelay,
           smoothPos: { x: 0, y: 0 },
-          targetOffsetAngle: 0, // Angle for collision avoidance (0-360 degrees)
           isQuestion: entity.type === 'question',
         };
       });
@@ -142,69 +151,48 @@ export default function NodeLabelsOverlay() {
   };
 
   /**
-   * Calculate label position relative to node
+   * CRITICAL: Calculate label position tethered to specific node
    *
-   * Key principles:
-   * 1. Project node to screen
-   * 2. Calculate offset direction using camera.up (world space)
-   * 3. Project offset point to screen to get direction in 2D
-   * 4. Apply ideal distance (8-12px) in screen space
-   * 5. Apply collision avoidance if needed
-   * 6. Lerp smooth the position
+   * Steps:
+   * 1. Get node's current world position
+   * 2. Project to screen via camera.project()
+   * 3. Offset by 10px upward in screen space
+   * 4. Apply collision avoidance if needed
+   * 5. Validate distance (must be < 20px)
+   * 6. Return screen coordinates for absolute positioning
    */
-  const calculateLabelPosition = (nodeWorldPos, labelState, allLabelStates, now) => {
+  const calculateLabelPosition = (entityId, nodeWorldPos, labelState, allLabelStates) => {
     const { camera, renderer, groupMatrix } = stateRef.current;
 
-    if (!camera || !renderer) {
-      return { x: 0, y: 0, visible: false };
+    if (!camera || !renderer || !canvasRef.current) {
+      return { x: 0, y: 0, visible: false, nodeScreenX: 0, nodeScreenY: 0 };
     }
 
     try {
-      const canvas = renderer.domElement;
+      const canvas = canvasRef.current;
       const rect = canvas.getBoundingClientRect();
 
-      // Apply group transformation
+      // Step 1: Apply group transformation to get world position
       const worldPos = new THREE.Vector3(nodeWorldPos.x, nodeWorldPos.y, nodeWorldPos.z);
       if (groupMatrix) {
         worldPos.applyMatrix4(groupMatrix);
       }
 
-      // Project node to screen
-      const screenVec = worldPos.clone().project(camera);
-      const nodeScreenX = (screenVec.x * 0.5 + 0.5) * rect.width;
-      const nodeScreenY = (-screenVec.y * 0.5 + 0.5) * rect.height;
+      // Step 2: Project to camera space
+      const projected = worldPos.clone().project(camera);
 
-      // Calculate offset direction using camera.up in screen space
-      // Project two reference points: node, and node + small world offset
-      const smallOffset = 0.1; // Small world-space offset for direction calculation
+      // Step 3: Convert to screen pixels within canvas
+      const nodeScreenX = (projected.x * 0.5 + 0.5) * rect.width;
+      const nodeScreenY = (-projected.y * 0.5 + 0.5) * rect.height;
 
-      const upTestPoint = worldPos.clone().add(camera.up.clone().multiplyScalar(smallOffset));
-      const upTestScreenVec = upTestPoint.project(camera);
-      const upTestScreenX = (upTestScreenVec.x * 0.5 + 0.5) * rect.width;
-      const upTestScreenY = (-upTestScreenVec.y * 0.5 + 0.5) * rect.height;
+      // Step 4: Calculate offset direction (upward in screen space = -Y)
+      let offsetX = 0;
+      let offsetY = -IDEAL_OFFSET_DISTANCE;
 
-      // Calculate screen-space direction vector
-      let dirX = upTestScreenX - nodeScreenX;
-      let dirY = upTestScreenY - nodeScreenY;
-      const dirLen = Math.sqrt(dirX * dirX + dirY * dirY);
-
-      if (dirLen < 0.1) {
-        // Fallback: position directly above in screen space
-        dirX = 0;
-        dirY = -IDEAL_OFFSET_DISTANCE;
-      } else {
-        // Normalize and apply ideal distance in SCREEN PIXELS
-        dirX = (dirX / dirLen) * IDEAL_OFFSET_DISTANCE;
-        dirY = (dirY / dirLen) * IDEAL_OFFSET_DISTANCE;
-      }
-
-      // Collision avoidance: check distance to other labels
-      let finalOffsetX = dirX;
-      let finalOffsetY = dirY;
-
+      // Step 5: Collision avoidance - adjust offset if too close to other labels
       const allLabels = Object.values(allLabelStates);
       for (const otherLabel of allLabels) {
-        if (otherLabel.entityId === labelState.entityId) continue;
+        if (otherLabel.entityId === entityId) continue;
 
         const otherWorldPos = stateRef.current.nodePositions[otherLabel.entityId];
         if (!otherWorldPos) continue;
@@ -214,13 +202,13 @@ export default function NodeLabelsOverlay() {
           otherPos.applyMatrix4(groupMatrix);
         }
 
-        const otherScreenVec = otherPos.project(camera);
-        const otherScreenX = (otherScreenVec.x * 0.5 + 0.5) * rect.width;
-        const otherScreenY = (-otherScreenVec.y * 0.5 + 0.5) * rect.height;
+        const otherProjected = otherPos.clone().project(camera);
+        const otherScreenX = (otherProjected.x * 0.5 + 0.5) * rect.width;
+        const otherScreenY = (-otherProjected.y * 0.5 + 0.5) * rect.height;
 
-        // Calculate positions with current offsets
-        const thisLabelX = nodeScreenX + finalOffsetX;
-        const thisLabelY = nodeScreenY + finalOffsetY;
+        // Calculate if labels would collide
+        const thisLabelX = nodeScreenX + offsetX;
+        const thisLabelY = nodeScreenY + offsetY;
         const otherLabelX = otherScreenX + (otherLabel.smoothPos?.x || 0);
         const otherLabelY = otherScreenY + (otherLabel.smoothPos?.y || 0);
 
@@ -228,28 +216,27 @@ export default function NodeLabelsOverlay() {
         const dy = thisLabelY - otherLabelY;
         const dist = Math.sqrt(dx * dx + dy * dy);
 
-        // If too close, apply collision avoidance
         if (dist < COLLISION_MIN_DISTANCE && dist > 0.1) {
-          // Calculate angle around node for avoidance
+          // Apply circular offset around node
           const angle = Math.atan2(dy, dx);
-          const avoidanceAngle = angle + Math.PI / 4; // Offset by 45 degrees
+          const avoidanceAngle = angle + Math.PI / 4;
 
-          finalOffsetX = Math.cos(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
-          finalOffsetY = Math.sin(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
+          offsetX = Math.cos(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
+          offsetY = Math.sin(avoidanceAngle) * IDEAL_OFFSET_DISTANCE;
 
-          // Ensure we don't exceed max distance
-          const offsetLen = Math.sqrt(finalOffsetX * finalOffsetX + finalOffsetY * finalOffsetY);
+          // Clamp to max distance
+          const offsetLen = Math.sqrt(offsetX * offsetX + offsetY * offsetY);
           if (offsetLen > MAX_OFFSET_DISTANCE) {
-            finalOffsetX = (finalOffsetX / offsetLen) * MAX_OFFSET_DISTANCE;
-            finalOffsetY = (finalOffsetY / offsetLen) * MAX_OFFSET_DISTANCE;
+            offsetX = (offsetX / offsetLen) * MAX_OFFSET_DISTANCE;
+            offsetY = (offsetY / offsetLen) * MAX_OFFSET_DISTANCE;
           }
         }
       }
 
-      // Apply lerp smoothing
+      // Step 6: Apply lerp smoothing
       const newSmoothPos = {
-        x: labelState.smoothPos.x + (finalOffsetX - labelState.smoothPos.x) * LERP_SMOOTHING,
-        y: labelState.smoothPos.y + (finalOffsetY - labelState.smoothPos.y) * LERP_SMOOTHING,
+        x: labelState.smoothPos.x + (offsetX - labelState.smoothPos.x) * LERP_SMOOTHING,
+        y: labelState.smoothPos.y + (offsetY - labelState.smoothPos.y) * LERP_SMOOTHING,
       };
 
       labelState.smoothPos = newSmoothPos;
@@ -257,17 +244,47 @@ export default function NodeLabelsOverlay() {
       const finalX = nodeScreenX + newSmoothPos.x;
       const finalY = nodeScreenY + newSmoothPos.y;
 
-      // Check visibility
+      // Step 7: Validation - check distance
+      const distFromNode = Math.sqrt(newSmoothPos.x ** 2 + newSmoothPos.y ** 2);
+
+      if (distFromNode > MAX_VALID_DISTANCE) {
+        console.error('LABEL DETACHED FROM NODE', {
+          entityId,
+          nodeScreenX,
+          nodeScreenY,
+          labelX: finalX,
+          labelY: finalY,
+          distance: distFromNode,
+        });
+      }
+
+      // Store for debug visualization
+      debugRef.current.lastValidation[entityId] = {
+        nodeScreenX,
+        nodeScreenY,
+        labelScreenX: finalX,
+        labelScreenY: finalY,
+        distance: distFromNode,
+      };
+
       const visible =
-        screenVec.z < 1 &&
+        projected.z < 1 &&
         finalX > -200 &&
         finalX < rect.width + 200 &&
         finalY > -200 &&
         finalY < rect.height + 200;
 
-      return { x: finalX, y: finalY, visible };
+      return {
+        x: finalX,
+        y: finalY,
+        visible,
+        nodeScreenX,
+        nodeScreenY,
+        distance: distFromNode,
+      };
     } catch (e) {
-      return { x: 0, y: 0, visible: false };
+      console.error('Label position calculation failed:', e);
+      return { x: 0, y: 0, visible: false, nodeScreenX: 0, nodeScreenY: 0 };
     }
   };
 
@@ -283,6 +300,50 @@ export default function NodeLabelsOverlay() {
         zIndex: 100,
       }}
     >
+      {/* SVG canvas for debug lines (node to label connections) */}
+      <svg
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+          zIndex: 99,
+        }}
+      >
+        {Object.values(labelStates).map((labelState) => {
+          const nodePos = stateRef.current.nodePositions[labelState.entityId];
+          if (!nodePos) return null;
+
+          const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
+          const labelPos = calculateLabelPosition(
+            labelState.entityId,
+            nodeWorldPos,
+            labelState,
+            labelStates
+          );
+
+          if (!labelPos.visible) return null;
+
+          const color = TYPE_COLORS[labelState.entity.type] || '#06d4ff';
+
+          return (
+            <line
+              key={`debug-line-${labelState.entityId}`}
+              x1={labelPos.nodeScreenX}
+              y1={labelPos.nodeScreenY}
+              x2={labelPos.x}
+              y2={labelPos.y}
+              stroke={color}
+              strokeWidth="0.5"
+              opacity="0.3"
+            />
+          );
+        })}
+      </svg>
+
+      {/* Labels */}
       {Object.values(labelStates).map((labelState) => {
         const { entityId, entity, lifecycleStart, isQuestion } = labelState;
         const now = Date.now();
@@ -294,7 +355,12 @@ export default function NodeLabelsOverlay() {
         if (!nodePos) return null;
 
         const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
-        const labelPos = calculateLabelPosition(nodeWorldPos, labelState, labelStates, now);
+        const labelPos = calculateLabelPosition(
+          entityId,
+          nodeWorldPos,
+          labelState,
+          labelStates
+        );
 
         if (!labelPos.visible) return null;
 
@@ -309,7 +375,7 @@ export default function NodeLabelsOverlay() {
               position: 'fixed',
               left: `${labelPos.x}px`,
               top: `${labelPos.y}px`,
-              transform: 'translate(-50%, -50%)',
+              transform: 'translate(8px, -50%)',
               opacity: Math.max(0, Math.min(1, opacity)),
               transition: 'opacity 0.1s linear',
               pointerEvents: 'none',

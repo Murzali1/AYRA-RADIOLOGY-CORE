@@ -30,31 +30,28 @@ export default function LeftPanel() {
       <TextInputPanel setDialogue={setDialogue} />
       <DemoButtons setDialogue={setDialogue} setDiagnostics={setDiagnostics} />
 
-      {/* TEST BUTTON for browser automation */}
+      {/* DIRECT TEST BUTTON - bypass parser, activate labels directly */}
       <button
-        id="test-dispatch-button"
+        id="test-direct-labels"
         onClick={() => {
-          console.log('[TEST-BUTTON] Clicked, dispatching event...');
-          window.__testButtonClicks = (window.__testButtonClicks || 0) + 1;
-          const evt = new CustomEvent('diagnosticsUpdate', {
+          console.log('[TEST-DIRECT] Firing test entities...');
+          window.dispatchEvent(new CustomEvent('diagnosticsUpdate', {
             detail: { entities: ['ground_glass', 'right_upper_lobe'] }
-          });
-          console.log('[TEST-BUTTON] Event created:', evt);
-          window.dispatchEvent(evt);
-          console.log('[TEST-BUTTON] Event dispatched, click count:', window.__testButtonClicks);
+          }));
         }}
         style={{
-          padding: '8px 12px',
-          fontSize: '11px',
-          background: 'rgba(34, 197, 94, 0.3)',
-          border: '1px solid rgba(34, 197, 94, 0.6)',
+          padding: '10px 14px',
+          fontSize: '12px',
+          background: 'rgba(255, 0, 0, 0.5)',
+          border: '2px solid #ff0000',
           borderRadius: '4px',
-          color: '#22c55e',
+          color: '#fff',
           cursor: 'pointer',
           marginTop: '8px',
+          fontWeight: 'bold',
         }}
       >
-        🔧 Test: Dispatch Event
+        🧪 TEST LABELS (Direct)
       </button>
     </div>
   );

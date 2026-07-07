@@ -60,6 +60,9 @@ export default function NodeLabelsOverlay() {
     lastValidation: {},
   });
 
+  // Memoize red nodes to prevent flicker
+  const prevRedNodesRef = useRef(new Set());
+
   // GOLDEN RULE: Create labels ONLY for red nodes in activeRedNodes
   const processLabelLifecycle = (nodePositions, currentActivation, activeRedNodes) => {
     if (!nodePositions || !activeRedNodes) return;
@@ -67,6 +70,16 @@ export default function NodeLabelsOverlay() {
     const redNodesList = activeRedNodes instanceof Set ?
       Array.from(activeRedNodes) :
       (Array.isArray(activeRedNodes) ? activeRedNodes : []);
+
+    // PREVENT FLICKER: Only update if red nodes actually changed
+    const redNodesSet = new Set(redNodesList);
+    const nodesChanged =
+      prevRedNodesRef.current.size !== redNodesSet.size ||
+      [...redNodesSet].some(id => !prevRedNodesRef.current.has(id));
+
+    if (!nodesChanged) return; // Don't update if red nodes are the same
+
+    prevRedNodesRef.current = redNodesSet;
 
     setLabelStates((prev) => {
       const updated = { ...prev };

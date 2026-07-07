@@ -609,13 +609,16 @@ export default function CognitiveCore() {
     );
 
     const activationKeys = Object.keys(currentActivationRef.current).length;
-    if (timeRef.current % 2.0 < 0.016) {
-      // Log every ~2 seconds
-      console.log('[BROADCAST] cognitiveStateUpdate:', {
-        activationCount: activationKeys,
-        sample: Object.entries(currentActivationRef.current)
-          .slice(0, 3)
-          .map(([k, v]) => `${k}=${v.toFixed(3)}`),
+    const targetKeys = Object.keys(targetActivationRef.current).length;
+
+    // CRITICAL: Log activation state for debugging
+    if (timeRef.current % 2.0 < 0.016 || (activationKeys === 0 && targetKeys > 0)) {
+      console.log('[BROADCAST]', {
+        time: timeRef.current.toFixed(2),
+        target: targetKeys,
+        current: activationKeys,
+        maxCurrent: activationKeys > 0 ? Math.max(...Object.values(currentActivationRef.current)).toFixed(3) : 'NONE',
+        maxTarget: targetKeys > 0 ? Math.max(...Object.values(targetActivationRef.current)).toFixed(3) : 'NONE',
       });
     }
 
@@ -625,7 +628,7 @@ export default function CognitiveCore() {
         renderer: gl,
         nodePositions: nodePositionsRef.current,
         activatedNodePositions: activatedNodeScreenPositionsRef.current,
-        currentActivation: currentActivationRef.current,
+        currentActivation: Object.freeze({...currentActivationRef.current}),
         groupMatrix: groupRef.current.matrixWorld,
         activeRedNodes,
       },

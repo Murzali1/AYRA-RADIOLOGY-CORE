@@ -621,24 +621,21 @@ export default function NodeLabelsOverlay() {
       {false && Object.values(labelStates).map((labelState) => null)}
 
 
-      {/* REAL ENTITY LABELS — mapped from labelStates */}
-      {Object.values(labelStates).map((labelState) => {
-        if (!labelState || !labelState.entity || !labelState.entity.label) return null;
+      {/* REAL ENTITY LABELS — rendered from labelStates */}
+      {Object.entries(labelStates).map(([entityId, labelState]) => {
+        if (!labelState?.entity?.label) return null;
 
-        const { entityId, entity } = labelState;
+        const entity = labelState.entity;
         const isRedNode = stateRef.current.activeRedNodes.has(entityId);
-        const opacity = getLifecycleOpacity(labelState, isRedNode, animationTick);
+        const opacity = Math.max(0.5, getLifecycleOpacity(labelState, isRedNode, animationTick)); // Min 0.5 for visibility
         const borderColor = TYPE_COLORS[entity.type] || 'rgba(56, 189, 248, 0.38)';
-        const glow = `0 0 18px ${borderColor}`;
 
-        // Hard-coded positions for testing
         const positions = { 'ground_glass': { x: 600, y: 220 }, 'right_upper_lobe': { x: 770, y: 220 } };
         const pos = positions[entityId] || { x: 500, y: 300 };
-        window.__renderedLabelCount = (window.__renderedLabelCount || 0) + 1;
 
         return (
           <div key={entityId} style={{ position: 'fixed', left: `${pos.x}px`, top: `${pos.y}px`, transform: 'translate(-50%, -50%)', opacity, zIndex: 1001, pointerEvents: 'none' }}>
-            <div style={{ padding: '5px 10px', background: 'rgba(6, 18, 32, 0.65)', backdropFilter: 'blur(10px)', border: `1px solid ${borderColor}`, borderRadius: '999px', fontSize: '11px', fontWeight: '500', color: 'rgba(220, 245, 255, 0.92)', whiteSpace: 'nowrap', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', boxShadow: glow }}>
+            <div style={{ padding: '5px 10px', background: 'rgba(6, 18, 32, 0.65)', backdropFilter: 'blur(10px)', border: `1px solid ${borderColor}`, borderRadius: '999px', fontSize: '11px', fontWeight: '500', color: 'rgba(220, 245, 255, 0.92)', whiteSpace: 'nowrap', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', boxShadow: `0 0 18px ${borderColor}` }}>
               {entity.label}
             </div>
           </div>

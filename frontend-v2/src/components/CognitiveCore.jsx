@@ -615,9 +615,9 @@ export default function CognitiveCore() {
 
     // STEP 6: Broadcast full state for node labels overlay
     // This must happen every frame so labels follow nodes as they rotate/drift
-    // activeRedNodes: nodes that are BOTH activated AND have activation >= 0.5 (TEST)
+    // activeRedNodes: nodes that are BOTH activated AND have activation >= 0.75 (strict rule)
     const activeRedNodes = Array.from(activatedEntitiesRef.current).filter(
-      (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.5
+      (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
     );
 
     // Export debug state every frame (no condition)
@@ -629,7 +629,7 @@ export default function CognitiveCore() {
       maxActivation: debugMaxActivation,
       currentActivationKeys: Object.keys(currentActivationRef.current || {}),
       ground_glass_activation: currentActivationRef.current['ground_glass'],
-      threshold: 0.5,
+      threshold: 0.75,
     };
 
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {

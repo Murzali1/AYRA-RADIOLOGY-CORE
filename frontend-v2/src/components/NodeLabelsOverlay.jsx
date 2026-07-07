@@ -14,7 +14,7 @@ import { UNIVERSAL_ENTITY_REGISTRY } from '../visual/universalEntityRegistry';
  * If a label appears more than 20px away from its node, validation fails.
  */
 
-const ACTIVATION_THRESHOLD = 0.5; // TEST: lowered from 0.75 to see if logic works
+const ACTIVATION_THRESHOLD = 0.75; // Only show labels for truly active nodes (high conviction)
 const MAX_LABELS = 3; // Primary + Diagnosis + Question only
 
 const LIFECYCLE = {

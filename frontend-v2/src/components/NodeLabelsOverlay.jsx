@@ -597,6 +597,51 @@ export default function NodeLabelsOverlay() {
         })}
       </svg>
 
+      {/* DEBUG MARKERS: Show where labels should appear */}
+      {Object.values(labelStates).map((labelState) => {
+        const { entityId } = labelState;
+        const isRedNode = stateRef.current.activeRedNodes.has(entityId);
+        const nodePos = stateRef.current.nodePositions[entityId];
+        if (!isRedNode || !nodePos) return null;
+
+        const nodeWorldPos = new THREE.Vector3(nodePos.x, nodePos.y, nodePos.z);
+        const labelPos = calculateLabelPosition(
+          entityId,
+          nodeWorldPos,
+          labelState,
+          labelStates
+        );
+
+        if (!labelPos.visible) return null;
+
+        return (
+          <div
+            key={`marker-${entityId}`}
+            style={{
+              position: 'fixed',
+              left: `${labelPos.x + canvasRef.current.getBoundingClientRect().x}px`,
+              top: `${labelPos.y + canvasRef.current.getBoundingClientRect().y}px`,
+              width: '40px',
+              height: '20px',
+              background: 'yellow',
+              border: '2px solid red',
+              borderRadius: '4px',
+              pointerEvents: 'none',
+              zIndex: 1000,
+              opacity: 0.7,
+              fontSize: '8px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'black',
+              fontWeight: 'bold',
+            }}
+          >
+            {entityId.slice(0, 4)}
+          </div>
+        );
+      })}
+
       {/* Labels — ONE PER RED NODE */}
       {Object.values(labelStates).map((labelState) => {
         const { entityId, entity } = labelState;

@@ -239,6 +239,10 @@ export default function CognitiveCore() {
       // Set target activation (topology will reorganize toward this)
       targetActivationRef.current = state.nodeActivation;
 
+      // DEBUG: export activation for inspection
+      window.__lastActivationState = state;
+      window.__targetActivation = state.nodeActivation;
+
       // Broadcast activation state for inspector
       window.dispatchEvent(new CustomEvent('inspectorActivationUpdate', {
         detail: { activationState: state.nodeActivation },
@@ -603,10 +607,19 @@ export default function CognitiveCore() {
 
     // STEP 6: Broadcast full state for node labels overlay
     // This must happen every frame so labels follow nodes as they rotate/drift
-    // activeRedNodes: nodes that are BOTH activated AND have activation >= 0.75
+    // activeRedNodes: nodes that are BOTH activated AND have activation >= 0.5 (TEST)
     const activeRedNodes = Array.from(activatedEntitiesRef.current).filter(
-      (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
+      (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.5
     );
+
+    // Debug: log state every 30 frames
+    if (timeRef.current % 30 === 0) {
+      console.log('[CORE]', {
+        activatedCount: activatedEntitiesRef.current.size,
+        activeRedNodes: activeRedNodes.length,
+        maxActivation: Math.max(0, ...Object.values(currentActivationRef.current || {})),
+      });
+    }
 
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {

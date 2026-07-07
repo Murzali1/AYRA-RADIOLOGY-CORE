@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import CognitiveCore from './CognitiveCore';
 import GraphInspector from './GraphInspector';
 import ProofModeValidator from './ProofModeValidator';
-import EntityLabels from './EntityLabels';
+import NodeLabelsOverlay from './NodeLabelsOverlay';
 
 export default function CenterPanel() {
   return (
@@ -20,7 +20,7 @@ export default function CenterPanel() {
         </Canvas>
         <GraphInspector />
         <ProofModeValidator />
-        <EntityLabels />
+        <NodeLabelsOverlay />
       </Suspense>
       <div style={{
         padding: '12px',

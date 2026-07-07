@@ -601,14 +601,16 @@ export default function CognitiveCore() {
     groupRef.current.rotation.x = wobbleX;
     groupRef.current.rotation.z = wobbleZ;
 
-    // STEP 6: Broadcast camera/renderer state for EntityLabels to project nodes to screen
-    // This must happen every frame so popup cards follow nodes as they move
+    // STEP 6: Broadcast full state for node labels overlay
+    // This must happen every frame so labels follow nodes as they rotate/drift
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {
         camera,
         renderer: gl,
         nodePositions: nodePositionsRef.current,
         activatedNodePositions: activatedNodeScreenPositionsRef.current,
+        currentActivation: currentActivationRef.current,
+        groupMatrix: groupRef.current.matrixWorld,
       },
     }));
   });

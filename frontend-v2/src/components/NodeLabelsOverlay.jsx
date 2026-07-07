@@ -377,10 +377,26 @@ export default function NodeLabelsOverlay() {
         finalY > -200 &&
         finalY < rect.height + 200;
 
+      // DEBUG: Track why labels might be hidden
+      if (!visible) {
+        window.__labelVisibilityDebug = {
+          entityId,
+          projectedZ: projected.z.toFixed(3),
+          zCheck: projected.z < 1,
+          finalX: Math.round(finalX),
+          xCheck: finalX > -200 && finalX < rect.width + 200,
+          finalY: Math.round(finalY),
+          yCheck: finalY > -200 && finalY < rect.height + 200,
+          rectWidth: Math.round(rect.width),
+          rectHeight: Math.round(rect.height),
+        };
+      }
+
       return {
         x: finalX,
         y: finalY,
         visible,
+        debug: visible ? null : window.__labelVisibilityDebug,
         nodeScreenX,
         nodeScreenY,
         distance: distFromNode,
@@ -669,8 +685,10 @@ export default function NodeLabelsOverlay() {
           labelStates
         );
 
+        // DEBUG: Count why labels are hidden
         if (!labelPos.visible) {
           window.__hiddenLabelCount = (window.__hiddenLabelCount || 0) + 1;
+          window.__lastHiddenReason = labelPos.debug || 'unknown';
           return null;
         }
 
@@ -727,16 +745,16 @@ export default function NodeLabelsOverlay() {
           right: '12px',
           fontSize: '8px',
           padding: '6px',
-          background: 'rgba(0, 0, 0, 0.9)',
-          color: (window.__renderedLabelCount || 0) > 0 ? '#0f0' : '#ff0',
+          background: 'rgba(0, 0, 0, 0.95)',
+          color: (window.__renderedLabelCount || 0) > 0 ? '#0f0' : '#f00',
           fontFamily: 'monospace',
           borderRadius: '4px',
-          maxWidth: '240px',
+          maxWidth: '280px',
           zIndex: 1002,
           pointerEvents: 'none',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
-          lineHeight: '1.2',
+          lineHeight: '1.3',
         }}
       >
         RED: {window.__labelStatesSnapshot?.redCount || 0}
@@ -746,8 +764,19 @@ export default function NodeLabelsOverlay() {
         RENDERED: {window.__renderedLabelCount || 0}
         <br />
         HIDDEN: {window.__hiddenLabelCount || 0}
-        <br />
-        TICK: {animationTick % 60}
+        {window.__labelVisibilityDebug && (
+          <>
+            <br />
+            Z: {window.__labelVisibilityDebug.projectedZ}
+            ({window.__labelVisibilityDebug.zCheck ? '✓' : '✗'})
+            <br />
+            X: {window.__labelVisibilityDebug.finalX}
+            ({window.__labelVisibilityDebug.xCheck ? '✓' : '✗'})
+            <br />
+            Y: {window.__labelVisibilityDebug.finalY}
+            ({window.__labelVisibilityDebug.yCheck ? '✓' : '✗'})
+          </>
+        )}
       </div>
 
       {/* TEST: Show a test label card in fixed position */}

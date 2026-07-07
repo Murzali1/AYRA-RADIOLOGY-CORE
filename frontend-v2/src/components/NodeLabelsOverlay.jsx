@@ -767,9 +767,11 @@ export default function NodeLabelsOverlay() {
         }}
       >
         <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>LABEL PIPELINE DEBUG</div>
-        parserEntities: {(window.__coreLastEntityIds || []).length}
+        listenerAttached: {window.__cognitiveListenerAttached ? '✓' : '✗'}
         <br />
         handleUpdateFired: {window.__handleUpdateFired ? '✓' : '✗'}
+        <br />
+        parserEntities: {(window.__coreLastEntityIds || []).length}
         <br />
         activationState: {Object.keys(stateRef.current?.currentActivation || {}).length}
         <br />

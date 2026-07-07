@@ -258,7 +258,14 @@ export default function CognitiveCore() {
     };
 
     window.addEventListener('diagnosticsUpdate', handleUpdate);
-    return () => window.removeEventListener('diagnosticsUpdate', handleUpdate);
+    window.__cognitiveListenerAttached = true;
+    console.log('[CORE-SETUP] diagnosticsUpdate listener attached');
+
+    return () => {
+      window.removeEventListener('diagnosticsUpdate', handleUpdate);
+      window.__cognitiveListenerAttached = false;
+      console.log('[CORE-CLEANUP] diagnosticsUpdate listener removed');
+    };
   }, []);
 
   useEffect(() => {

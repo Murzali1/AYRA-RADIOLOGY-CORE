@@ -159,6 +159,8 @@ export default function CognitiveCore() {
 
   // Listen for graph state updates
   useEffect(() => {
+    console.log('[CORE-INIT] Setting up diagnosticsUpdate listener');
+
     // Add global listener for debugging
     if (!window.__diagnosticsGlobalListener) {
       window.__diagnosticsGlobalListener = (e) => {
@@ -168,6 +170,7 @@ export default function CognitiveCore() {
     }
 
     const handleUpdate = (e) => {
+      console.log('[CORE-HANDLER] diagnosticsUpdate event fired');
       const entityIds = e.detail.entities || [];
       console.log('[CORE] Belief state update:', entityIds);
 
@@ -252,7 +255,12 @@ export default function CognitiveCore() {
     };
 
     window.addEventListener('diagnosticsUpdate', handleUpdate);
-    return () => window.removeEventListener('diagnosticsUpdate', handleUpdate);
+    console.log('[CORE-INIT] diagnosticsUpdate listener registered');
+    window.__diagnosticsUpdateHandler = handleUpdate;
+    return () => {
+      window.removeEventListener('diagnosticsUpdate', handleUpdate);
+      console.log('[CORE-CLEANUP] diagnosticsUpdate listener removed');
+    };
   }, []);
 
   useEffect(() => {

@@ -62,27 +62,11 @@ export default function NodeLabelsOverlay() {
   });
 
   useEffect(() => {
-    let frameCount = 0;
     const handleStateUpdate = (e) => {
       const { camera, renderer, nodePositions, currentActivation, groupMatrix, activeRedNodes } = e.detail;
 
       if (renderer) {
         canvasRef.current = renderer.domElement;
-      }
-
-      // Debug log every 30 frames (~0.5s at 60fps)
-      frameCount++;
-      if (frameCount % 30 === 0) {
-        const maxActivation = Math.max(0, ...Object.values(currentActivation || {}));
-        const redNodesCount = (activeRedNodes || []).length;
-        console.log('[LABELS]', {
-          frame: frameCount,
-          totalActivation: Object.keys(currentActivation || {}).length,
-          maxActivation: maxActivation.toFixed(2),
-          threshold: ACTIVATION_THRESHOLD,
-          activeRedNodes: redNodesCount,
-          visibleLabels: Object.keys(labelStates).length,
-        });
       }
 
       stateRef.current = {
@@ -226,12 +210,6 @@ export default function NodeLabelsOverlay() {
       const canvas = canvasRef.current;
       const rect = canvas.getBoundingClientRect();
 
-      // DEBUG: log first time this is called for an entity
-      if (!window.__labelPosDebug) window.__labelPosDebug = {};
-      if (!window.__labelPosDebug[entityId]) {
-        console.log('[LABEL-POS-DEBUG] First calculation for', entityId);
-      }
-
       // Step 1: Apply group transformation to get world position
       const worldPos = new THREE.Vector3(nodeWorldPos.x, nodeWorldPos.y, nodeWorldPos.z);
       if (groupMatrix) {
@@ -333,19 +311,6 @@ export default function NodeLabelsOverlay() {
         finalX < rect.width + 200 &&
         finalY > -200 &&
         finalY < rect.height + 200;
-
-      // DEBUG: log position calculation (update every frame)
-      window.__labelPosDebug[entityId] = {
-        nodeScreenX,
-        nodeScreenY,
-        offsetX: newSmoothPos.x,
-        offsetY: newSmoothPos.y,
-        finalX,
-        finalY,
-        canvasWidth: rect.width,
-        canvasHeight: rect.height,
-        visible,
-      };
 
       return {
         x: finalX,

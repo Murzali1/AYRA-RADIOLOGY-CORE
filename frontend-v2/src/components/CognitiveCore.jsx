@@ -159,18 +159,7 @@ export default function CognitiveCore() {
 
   // Listen for graph state updates
   useEffect(() => {
-    console.log('[CORE-INIT] Setting up diagnosticsUpdate listener');
-
-    // Add global listener for debugging
-    if (!window.__diagnosticsGlobalListener) {
-      window.__diagnosticsGlobalListener = (e) => {
-        console.log('[GLOBAL-LISTENER] diagnosticsUpdate received:', e.detail);
-      };
-      window.addEventListener('diagnosticsUpdate', window.__diagnosticsGlobalListener);
-    }
-
     const handleUpdate = (e) => {
-      console.log('[CORE-HANDLER] diagnosticsUpdate event fired');
       const entityIds = e.detail.entities || [];
       console.log('[CORE] Belief state update:', entityIds);
 
@@ -255,12 +244,7 @@ export default function CognitiveCore() {
     };
 
     window.addEventListener('diagnosticsUpdate', handleUpdate);
-    console.log('[CORE-INIT] diagnosticsUpdate listener registered');
-    window.__diagnosticsUpdateHandler = handleUpdate;
-    return () => {
-      window.removeEventListener('diagnosticsUpdate', handleUpdate);
-      console.log('[CORE-CLEANUP] diagnosticsUpdate listener removed');
-    };
+    return () => window.removeEventListener('diagnosticsUpdate', handleUpdate);
   }, []);
 
   useEffect(() => {
@@ -619,18 +603,6 @@ export default function CognitiveCore() {
     const activeRedNodes = Array.from(activatedEntitiesRef.current).filter(
       (entityId) => (currentActivationRef.current[entityId] || 0) >= 0.75
     );
-
-    // Export debug state every frame (no condition)
-    // Re-calculate for debug export (maxActivation already exists from STEP 1)
-    const debugMaxActivation = Math.max(0, ...Object.values(currentActivationRef.current || {}));
-    window.__coreDebugState = {
-      activatedCount: activatedEntitiesRef.current.size,
-      activeRedNodes: activeRedNodes,
-      maxActivation: debugMaxActivation,
-      currentActivationKeys: Object.keys(currentActivationRef.current || {}),
-      ground_glass_activation: currentActivationRef.current['ground_glass'],
-      threshold: 0.75,
-    };
 
     window.dispatchEvent(new CustomEvent('cognitiveStateUpdate', {
       detail: {

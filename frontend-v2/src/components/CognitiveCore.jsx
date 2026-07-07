@@ -163,7 +163,7 @@ export default function CognitiveCore() {
     const handleUpdate = (e) => {
       updateCount++;
       const entityIds = e.detail.entities || [];
-      console.log(`[CORE] Update #${updateCount}: entities=${entityIds.join(',')} at ${new Date().toLocaleTimeString()}`);
+      console.log(`[CORE-EVENT] #${updateCount}: ${entityIds.join(',')} | targetActivation before: ${Object.keys(targetActivationRef.current).length} keys`);
       window.__lastCoreUpdate = { updateCount, entityIds, detail: e.detail, timestamp: Date.now() };
       window.__coreUpdateCount = updateCount;
 
@@ -222,18 +222,22 @@ export default function CognitiveCore() {
       // Compute new belief state
       const state = activateUniversalEntities(entityIds);
 
+      const nodeActivationKeys = Object.keys(state.nodeActivation).length;
+      console.log(`[CORE-ACTIVATE] nodeActivation: ${nodeActivationKeys} keys, max: ${
+        nodeActivationKeys > 0 ? Math.max(...Object.values(state.nodeActivation)).toFixed(3) : 'N/A'
+      }`);
+
       // Detect reasoning stage based on clinical completeness
       const detectedStage = detectReasoningStage(state, entityIds);
       previousStageRef.current = currentStageRef.current;
       currentStageRef.current = detectedStage;
       setCurrentStage(detectedStage);
 
-      console.log('[CORE] Detected stage:', detectedStage, 'from entities:', entityIds);
-
       setActivationState(state);
 
       // Set target activation (topology will reorganize toward this)
       targetActivationRef.current = state.nodeActivation;
+      console.log(`[CORE-TARGET] targetActivationRef set to ${Object.keys(targetActivationRef.current).length} keys`);
 
       // DEBUG: export activation for inspection
       window.__lastActivationState = state;
@@ -634,6 +638,13 @@ export default function CognitiveCore() {
       },
     }));
   });
+
+  // Export debug state for external visibility
+  window.__coreDebugState = {
+    updateCount: window.__coreUpdateCount || 0,
+    targetKeys: Object.keys(targetActivationRef.current).length,
+    currentKeys: Object.keys(currentActivationRef.current).length,
+  };
 
   return null;
 }

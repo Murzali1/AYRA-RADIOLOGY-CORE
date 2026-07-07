@@ -230,6 +230,7 @@ export default function NodeLabelsOverlay() {
       if (!window.__labelPosDebug) window.__labelPosDebug = {};
       if (!window.__labelPosDebug[entityId]) {
         console.log('[LABEL-POS-DEBUG] First calculation for', entityId);
+      }
 
       // Step 1: Apply group transformation to get world position
       const worldPos = new THREE.Vector3(nodeWorldPos.x, nodeWorldPos.y, nodeWorldPos.z);

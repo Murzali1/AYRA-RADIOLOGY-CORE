@@ -226,6 +226,11 @@ export default function NodeLabelsOverlay() {
       const canvas = canvasRef.current;
       const rect = canvas.getBoundingClientRect();
 
+      // DEBUG: log first time this is called for an entity
+      if (!window.__labelPosDebug) window.__labelPosDebug = {};
+      if (!window.__labelPosDebug[entityId]) {
+        console.log('[LABEL-POS-DEBUG] First calculation for', entityId);
+
       // Step 1: Apply group transformation to get world position
       const worldPos = new THREE.Vector3(nodeWorldPos.x, nodeWorldPos.y, nodeWorldPos.z);
       if (groupMatrix) {
@@ -327,6 +332,22 @@ export default function NodeLabelsOverlay() {
         finalX < rect.width + 200 &&
         finalY > -200 &&
         finalY < rect.height + 200;
+
+      // DEBUG: log position calculation
+      if (!window.__labelPosDebug[entityId]) {
+        window.__labelPosDebug[entityId] = {
+          nodeScreenX,
+          nodeScreenY,
+          offsetX: newSmoothPos.x,
+          offsetY: newSmoothPos.y,
+          finalX,
+          finalY,
+          canvasWidth: rect.width,
+          canvasHeight: rect.height,
+          visible,
+        };
+        console.log('[LABEL-POS]', entityId, window.__labelPosDebug[entityId]);
+      }
 
       return {
         x: finalX,

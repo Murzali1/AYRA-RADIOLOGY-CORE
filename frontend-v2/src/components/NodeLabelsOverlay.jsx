@@ -203,6 +203,17 @@ export default function NodeLabelsOverlay() {
         canvasRef.current = renderer.domElement;
       }
 
+      // DEBUG: Log raw activeRedNodes from event
+      if (frameCount === 1 || (frameCount % 30 === 0)) {
+        console.log('[LABELS] RAW activeRedNodes from event:', {
+          type: typeof activeRedNodes,
+          isArray: Array.isArray(activeRedNodes),
+          isSet: activeRedNodes instanceof Set,
+          value: activeRedNodes,
+          length: activeRedNodes ? (Array.isArray(activeRedNodes) ? activeRedNodes.length : activeRedNodes.size) : 'null',
+        });
+      }
+
       stateRef.current = {
         camera,
         renderer,

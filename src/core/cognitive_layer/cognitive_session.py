@@ -28,9 +28,13 @@ from .types import (
     ContextFact,
     ContextRule,
     ContextEngineConfig,
+    ContradictionRule,
+    ContradictionDetectorConfig,
+    ContradictionReport,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
+from .contradiction_detector import ContradictionDetector
 
 
 class CognitiveSession:
@@ -84,6 +88,10 @@ class CognitiveSession:
         # Context engine (Phase 2A)
         context_config = ContextEngineConfig()
         self.context_engine = ContextEngine(context_config)
+
+        # Contradiction detector (Phase 2B)
+        contradiction_config = ContradictionDetectorConfig()
+        self.contradiction_detector = ContradictionDetector(contradiction_config)
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -372,6 +380,59 @@ class CognitiveSession:
             "total_modifications": len(edge_mods),
         }
 
+    # ===== Contradiction Detection (Phase 2B) =====
+
+    def add_contradiction_rule(self, rule: ContradictionRule) -> bool:
+        """Add a contradiction detection rule"""
+        return self.contradiction_detector.add_rule(rule)
+
+    def remove_contradiction_rule(self, rule_id: str) -> bool:
+        """Remove a contradiction rule"""
+        return self.contradiction_detector.remove_rule(rule_id)
+
+    def detect_contradictions(self) -> ContradictionReport:
+        """
+        Detect all contradictions in current state.
+
+        Returns:
+            ContradictionReport with all detected contradictions
+        """
+        if not self.knowledge_nodes:
+            return ContradictionReport()
+
+        return self.contradiction_detector.detect_all(
+            node_states=self.activations,
+            nodes=self.knowledge_nodes,
+            context_facts=self.context_engine.get_active_context(),
+            iteration=self.iteration,
+        )
+
+    def get_active_contradictions(self) -> List[Dict]:
+        """Get all active contradictions"""
+        return [
+            c.to_dict() for c in self.contradiction_detector.get_active_contradictions()
+        ]
+
+    def get_contradiction_report(self) -> Dict:
+        """Get latest contradiction report"""
+        report = self.detect_contradictions()
+        return report.to_dict()
+
+    def resolve_contradiction(self, contradiction_id: str) -> bool:
+        """Resolve a contradiction"""
+        success = self.contradiction_detector.resolve_contradiction(contradiction_id)
+
+        if success:
+            evidence = ActivationEvidence(
+                edge_id=contradiction_id,
+                reason="Contradiction resolved",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONTRADICTION_RESOLVED,
+            )
+            self.history.record_activation_event(f"_contradiction_{contradiction_id}", evidence)
+
+        return success
+
     def get_reasoning_trace(self) -> List[ReasoningStep]:
         """Get complete reasoning trace"""
         return self.history.steps
@@ -388,6 +449,7 @@ class CognitiveSession:
             "total_nodes": len(self.activations),
             "history": self.history.get_stats(),
             "context": self.context_engine.get_stats(),
+            "contradictions": self.contradiction_detector.get_stats(),
         }
 
     def finalize(self) -> Dict:
@@ -434,6 +496,7 @@ class CognitiveSession:
         self.activations.clear()
         self.history.clear()
         self.context_engine.clear()
+        self.contradiction_detector.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

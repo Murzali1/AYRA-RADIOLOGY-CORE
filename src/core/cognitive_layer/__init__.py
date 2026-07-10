@@ -20,6 +20,10 @@ from .types import (
     SessionState,
     ContextType,
     EvidenceScope,
+    ContradictionType,
+    ContradictionSeverity,
+    ContradictionStatus,
+    EvidenceSource,
     KnowledgeNode,
     KnowledgeEdge,
     NodeActivationState,
@@ -34,19 +38,31 @@ from .types import (
     ContextRule,
     ContextModification,
     ContextEngineConfig,
+    ContradictionRule,
+    DetectedContradiction,
+    ContradictionReport,
+    ContradictionDetectorConfig,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
+from .contradiction_detector import ContradictionDetector
 
 __all__ = [
-    # Types
+    # Types - Basic
     "NodeType",
     "EdgeType",
     "ActivationEventType",
     "SessionState",
+    # Types - Context (Phase 2A)
     "ContextType",
     "EvidenceScope",
+    # Types - Contradiction (Phase 2B)
+    "ContradictionType",
+    "ContradictionSeverity",
+    "ContradictionStatus",
+    "EvidenceSource",
+    # Data classes
     "KnowledgeNode",
     "KnowledgeEdge",
     "NodeActivationState",
@@ -56,13 +72,20 @@ __all__ = [
     "ReasoningStep",
     "CognitiveResult",
     "ResultStatus",
+    # Context types
     "ContextFact",
     "ContextCondition",
     "ContextRule",
     "ContextModification",
     "ContextEngineConfig",
+    # Contradiction types
+    "ContradictionRule",
+    "DetectedContradiction",
+    "ContradictionReport",
+    "ContradictionDetectorConfig",
     # Classes
     "CognitiveSession",
     "ActivationHistory",
     "ContextEngine",
+    "ContradictionDetector",
 ]

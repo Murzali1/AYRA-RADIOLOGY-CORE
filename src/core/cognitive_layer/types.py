@@ -61,6 +61,12 @@ class ActivationEventType(str, Enum):
     CONTEXT_WEIGHT_PREVIEW = "CONTEXT_WEIGHT_PREVIEW"
     CONTEXT_SKIPPED_LOW_CONFIDENCE = "CONTEXT_SKIPPED_LOW_CONFIDENCE"
     CONTEXT_CONFLICT = "CONTEXT_CONFLICT"
+    CONTRADICTION_DETECTED = "CONTRADICTION_DETECTED"
+    CONTRADICTION_RECONFIRMED = "CONTRADICTION_RECONFIRMED"
+    CONTRADICTION_RESOLVED = "CONTRADICTION_RESOLVED"
+    CONTRADICTION_SUPPRESSED = "CONTRADICTION_SUPPRESSED"
+    CONTRADICTION_INVALIDATED = "CONTRADICTION_INVALIDATED"
+    CONTRADICTION_EFFECT_PREVIEW = "CONTRADICTION_EFFECT_PREVIEW"
 
 
 class SessionState(str, Enum):
@@ -91,6 +97,50 @@ class EvidenceScope(str, Enum):
     BACKGROUND = "BACKGROUND"
     GLOBAL = "GLOBAL"
     UNKNOWN = "UNKNOWN"
+
+
+class ContradictionType(str, Enum):
+    """Types of logical contradictions"""
+    MUTUAL_EXCLUSION = "mutual_exclusion"
+    VALUE_CONFLICT = "value_conflict"
+    TEMPORAL_CONFLICT = "temporal_conflict"
+    CONTEXT_CONFLICT = "context_conflict"
+    HYPOTHESIS_EVIDENCE_CONFLICT = "hypothesis_evidence_conflict"
+    REQUIRED_EVIDENCE_MISSING = "required_evidence_missing"
+    FORBIDDEN_EVIDENCE_PRESENT = "forbidden_evidence_present"
+    SCOPE_CONFLICT = "scope_conflict"
+    SOURCE_CONFLICT = "source_conflict"
+    STATE_CONFLICT = "state_conflict"
+    NUMERIC_CONFLICT = "numeric_conflict"
+    LOGICAL_CONFLICT = "logical_conflict"
+
+
+class ContradictionSeverity(str, Enum):
+    """Severity of contradiction"""
+    INFO = "info"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class ContradictionStatus(str, Enum):
+    """Status of contradiction"""
+    ACTIVE = "active"
+    RESOLVED = "resolved"
+    SUPPRESSED = "suppressed"
+    INVALIDATED = "invalidated"
+
+
+class EvidenceSource(str, Enum):
+    """Source of evidence"""
+    USER = "user"
+    MODEL = "model"
+    GRAPH = "graph"
+    IMAGE_ANALYSIS = "image_analysis"
+    DICOM_METADATA = "dicom_metadata"
+    PRIOR_STUDY = "prior_study"
+    MANUAL_CONFIRMATION = "manual_confirmation"
 
 
 # ===== Knowledge Graph Structures =====
@@ -345,6 +395,111 @@ class HypothesisResult:
             "supporting_evidence": self.supporting_evidence,
             "contradicting_evidence": self.contradicting_evidence,
         }
+
+
+# ===== Contradiction Detection Types =====
+
+@dataclass(frozen=True)
+class ContradictionRule:
+    """Rule for detecting contradictions"""
+    id: str
+    contradiction_type: ContradictionType
+    left_node_id: Optional[str] = None
+    right_node_id: Optional[str] = None
+    left_node_type: Optional[NodeType] = None
+    right_node_type: Optional[NodeType] = None
+    left_value: Optional[str] = None
+    right_value: Optional[str] = None
+    severity: ContradictionSeverity = ContradictionSeverity.MEDIUM
+    confidence_threshold: float = 0.5
+    activation_threshold: float = 0.25
+    symmetric: bool = True
+    reason: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "contradiction_type": self.contradiction_type.value,
+            "left_node_id": self.left_node_id,
+            "right_node_id": self.right_node_id,
+            "severity": self.severity.value,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class DetectedContradiction:
+    """A detected contradiction"""
+    id: str
+    contradiction_type: ContradictionType
+    severity: ContradictionSeverity
+    left_entity_id: str
+    right_entity_id: Optional[str] = None
+    rule_id: Optional[str] = None
+    left_activation: Optional[float] = None
+    right_activation: Optional[float] = None
+    confidence: float = 1.0
+    reason: str = ""
+    affected_hypothesis_ids: Tuple[str, ...] = ()
+    context_ids: Tuple[str, ...] = ()
+    evidence_ids: Tuple[str, ...] = ()
+    iteration: int = 0
+    blocks_stable_output: bool = False
+    status: ContradictionStatus = ContradictionStatus.ACTIVE
+    first_seen_iteration: int = 0
+    last_seen_iteration: int = 0
+    occurrence_count: int = 1
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "type": self.contradiction_type.value,
+            "severity": self.severity.value,
+            "left": self.left_entity_id,
+            "right": self.right_entity_id,
+            "confidence": self.confidence,
+            "reason": self.reason,
+            "blocks_output": self.blocks_stable_output,
+            "affected_hypotheses": self.affected_hypothesis_ids,
+        }
+
+
+@dataclass(frozen=True)
+class ContradictionReport:
+    """Report of all detected contradictions"""
+    contradictions: Tuple[DetectedContradiction, ...] = ()
+    highest_severity: Optional[ContradictionSeverity] = None
+    blocks_stable_output: bool = False
+    affected_hypothesis_ids: Tuple[str, ...] = ()
+    summary: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "count": len(self.contradictions),
+            "highest_severity": self.highest_severity.value if self.highest_severity else None,
+            "blocks_output": self.blocks_stable_output,
+            "affected_hypotheses": self.affected_hypothesis_ids,
+            "summary": self.summary,
+        }
+
+
+@dataclass
+class ContradictionDetectorConfig:
+    """Configuration for contradiction detector"""
+    enabled: bool = True
+    auto_detect_on_snapshot: bool = True
+    min_activation_threshold: float = 0.25
+    min_confidence_threshold: float = 0.5
+    deduplicate: bool = True
+    retain_resolved: bool = True
+    block_on_critical: bool = True
+    block_on_high: bool = False
+    debug_mode: bool = False
 
 
 # ===== Context Engine Types =====

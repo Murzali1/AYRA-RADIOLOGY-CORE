@@ -1,0 +1,368 @@
+"""
+Cognitive Session
+
+Manages the lifecycle of cognitive reasoning for a single case.
+
+Architecture:
+    CognitiveSession (lifecycle management, temporal state)
+        ├─ ActivationHistory (event recording)
+        ├─ NodeActivationState[] (temporary activation per node)
+        └─ UniversalGraphEngine (existing mathematical engine)
+            └─ GraphState (existing permanent graph)
+"""
+
+from typing import Dict, List, Optional
+import uuid
+from datetime import datetime
+
+from .types import (
+    NodeActivationState,
+    NodeType,
+    KnowledgeNode,
+    CognitiveSessionConfig,
+    CognitiveSessionMetadata,
+    SessionState,
+    ActivationEvidence,
+    ActivationEventType,
+    ReasoningStep,
+)
+from .activation_history import ActivationHistory
+
+
+class CognitiveSession:
+    """
+    Manages temporary activation state for one diagnostic case.
+
+    Does NOT modify existing GraphState or UniversalGraphEngine.
+    Works in "observe-only" mode: watches existing engine, records history,
+    explains reasoning, but does not change calculations.
+
+    Lifecycle:
+    1. __init__ — create session
+    2. initialize_nodes() — set up tracking
+    3. step() — record iteration state
+    4. finalize() — complete and return results
+    """
+
+    def __init__(
+        self,
+        case_id: str,
+        knowledge_nodes: Optional[Dict[str, KnowledgeNode]] = None,
+        config: Optional[CognitiveSessionConfig] = None,
+        graph_metadata: Optional[Dict] = None,
+    ):
+        """
+        Create new cognitive session.
+
+        Args:
+            case_id: Unique case identifier
+            knowledge_nodes: Map of node_id → KnowledgeNode (for future use)
+            config: Session configuration
+            graph_metadata: Metadata about the knowledge graph
+        """
+        self.session_id = str(uuid.uuid4())
+        self.case_id = case_id
+        self.knowledge_nodes = knowledge_nodes or {}
+        self.graph_metadata = graph_metadata or {}
+
+        # Configuration
+        self.config = config or CognitiveSessionConfig()
+
+        # Temporary activation state
+        self.activations: Dict[str, NodeActivationState] = {}
+
+        # History tracking
+        self.history = ActivationHistory(
+            case_id,
+            max_events=self.config.max_history_events,
+        )
+
+        # Lifecycle state
+        self.state = SessionState.CREATED
+        self.iteration = 0
+        self.converged = False
+        self.stop_reason = ""
+
+        # Metadata
+        self.start_time = datetime.now()
+        self.metadata = CognitiveSessionMetadata(
+            session_id=self.session_id,
+            case_id=case_id,
+            timestamp_iso=self.start_time.isoformat(),
+            graph_version=self.graph_metadata.get("version", "unknown"),
+            graph_hash=self.graph_metadata.get("hash", ""),
+            config=self.config,
+        )
+
+    def start(self) -> bool:
+        """
+        Start session lifecycle.
+
+        Returns:
+            True if started, False if invalid state
+        """
+        if self.state != SessionState.CREATED:
+            return False
+
+        self.state = SessionState.RUNNING
+        return True
+
+    def initialize_node(self, node_id: str) -> bool:
+        """
+        Initialize tracking for a single node.
+
+        Args:
+            node_id: Node identifier
+
+        Returns:
+            True if initialized, False if already exists
+        """
+        if node_id in self.activations:
+            return False
+
+        self.activations[node_id] = NodeActivationState(node_id=node_id)
+        return True
+
+    def initialize_nodes(self, node_ids: List[str]) -> int:
+        """
+        Initialize tracking for multiple nodes.
+
+        Args:
+            node_ids: List of node identifiers
+
+        Returns:
+            Number of successfully initialized nodes
+        """
+        count = 0
+        for node_id in node_ids:
+            if self.initialize_node(node_id):
+                count += 1
+        return count
+
+    def update_activation(
+        self,
+        node_id: str,
+        new_activation: float,
+        reason: str = "",
+        contribution: float = 0.0,
+        event_type: ActivationEventType = ActivationEventType.PROPAGATION,
+        source_node_id: Optional[str] = None,
+    ) -> bool:
+        """
+        Record activation update for a node.
+
+        Args:
+            node_id: Node to update
+            new_activation: New activation value
+            reason: Explanation of why this changed
+            contribution: Amount of change from this source
+            event_type: Type of activation event
+            source_node_id: Node that caused this change
+
+        Returns:
+            True if recorded, False if at history limit
+        """
+        if node_id not in self.activations:
+            self.initialize_node(node_id)
+
+        state = self.activations[node_id]
+        state.previous_activation = state.activation
+
+        # Clamp value
+        new_activation = max(0.0, min(1.0, new_activation))
+        state.activation = new_activation
+        state.delta = new_activation - state.previous_activation
+        state.iteration = self.iteration
+        state.last_updated = self.iteration
+
+        # Record evidence
+        evidence = ActivationEvidence(
+            source_node_id=source_node_id,
+            target_node_id=node_id,
+            contribution=contribution,
+            reason=reason,
+            iteration=self.iteration,
+            event_type=event_type,
+        )
+
+        if contribution > 0:
+            state.add_excitatory_evidence(evidence)
+        elif contribution < 0:
+            state.add_inhibitory_evidence(evidence)
+
+        # Record in history
+        if not self.history.record_activation_event(node_id, evidence):
+            self.stop_reason = "HISTORY_LIMIT_REACHED"
+            return False
+
+        return True
+
+    def set_threshold_crossed(self, node_id: str):
+        """Record that a node crossed its threshold"""
+        if node_id not in self.activations:
+            self.initialize_node(node_id)
+
+        state = self.activations[node_id]
+        knowledge = self.knowledge_nodes.get(node_id)
+        if knowledge:
+            state.is_above_threshold = state.activation >= knowledge.threshold
+        else:
+            state.is_above_threshold = state.activation >= 0.25
+
+    def step(self):
+        """
+        Execute one iteration of the session.
+
+        Typically called once per graph propagation step.
+        """
+        if self.state != SessionState.RUNNING:
+            return
+
+        self.iteration += 1
+
+        # Update threshold crossings
+        for node_id, state in self.activations.items():
+            self.set_threshold_crossed(node_id)
+
+        # Record snapshot if configured
+        if (
+            self.config.trace_enabled
+            and self.iteration % self.config.snapshot_interval == 0
+        ):
+            snapshot = {
+                node_id: state.activation
+                for node_id, state in self.activations.items()
+            }
+            self.history.record_snapshot(self.iteration, snapshot)
+
+        # Check iteration limit
+        if self.iteration >= self.config.max_iterations:
+            self.converged = True
+            self.state = SessionState.CONVERGED
+            self.stop_reason = "MAX_ITERATIONS_REACHED"
+
+    def mark_converged(self, reason: str = ""):
+        """Mark session as converged"""
+        self.converged = True
+        self.state = SessionState.CONVERGED
+        self.stop_reason = reason or "CONVERGENCE_REACHED"
+
+    def get_activation(self, node_id: str) -> float:
+        """Get current activation of a node"""
+        if node_id not in self.activations:
+            return 0.0
+        return self.activations[node_id].activation
+
+    def get_state_snapshot(self, node_id: str) -> Dict:
+        """Get snapshot of node's state"""
+        if node_id not in self.activations:
+            return {}
+
+        state = self.activations[node_id]
+        return state.to_dict()
+
+    def get_active_nodes(self, threshold: Optional[float] = None) -> List[str]:
+        """
+        Get list of active nodes.
+
+        Args:
+            threshold: Activation threshold (None = use is_above_threshold flag)
+
+        Returns:
+            Sorted list of active node IDs
+        """
+        if threshold is None:
+            nodes = [
+                node_id
+                for node_id, state in self.activations.items()
+                if state.is_above_threshold
+            ]
+        else:
+            nodes = [
+                node_id
+                for node_id, state in self.activations.items()
+                if state.activation >= threshold
+            ]
+
+        return sorted(nodes)
+
+    def get_activation_path(self, node_id: str) -> List[str]:
+        """Get activation chain for a node"""
+        return self.history.get_activation_path(node_id)
+
+    def get_top_contributors(self, node_id: str, limit: int = 5) -> List[Dict]:
+        """Get most impactful sources for a node"""
+        evidence_list = self.history.get_top_contributors(node_id, limit)
+        return [e.to_dict() for e in evidence_list]
+
+    def get_reasoning_trace(self) -> List[ReasoningStep]:
+        """Get complete reasoning trace"""
+        return self.history.steps
+
+    def get_session_stats(self) -> Dict:
+        """Get overall session statistics"""
+        return {
+            "session_id": self.session_id,
+            "case_id": self.case_id,
+            "state": self.state.value,
+            "iterations": self.iteration,
+            "converged": self.converged,
+            "active_nodes": len(self.get_active_nodes()),
+            "total_nodes": len(self.activations),
+            "history": self.history.get_stats(),
+        }
+
+    def finalize(self) -> Dict:
+        """
+        Complete session and return results.
+
+        After finalization, session state is cleared.
+
+        Returns:
+            Dictionary with session results
+        """
+        if self.state not in (SessionState.RUNNING, SessionState.CONVERGED):
+            self.state = SessionState.COMPLETED
+            return {"error": f"Invalid state: {self.state.value}"}
+
+        self.state = SessionState.COMPLETED
+
+        # Build result
+        result = {
+            "session_id": self.session_id,
+            "case_id": self.case_id,
+            "status": "completed",
+            "iterations": self.iteration,
+            "converged": self.converged,
+            "stop_reason": self.stop_reason,
+            "duration_seconds": (datetime.now() - self.start_time).total_seconds(),
+            "active_nodes": self.get_active_nodes(),
+            "activations_snapshot": {
+                node_id: self.get_state_snapshot(node_id)
+                for node_id in self.activations
+            },
+            "history_stats": self.history.get_stats(),
+            "reasoning_trace": [s.to_dict() for s in self.history.steps],
+        }
+
+        # Optional cleanup
+        if not self.config.retain_completed_session:
+            self.reset()
+
+        return result
+
+    def reset(self):
+        """Clear all session state"""
+        self.activations.clear()
+        self.history.clear()
+        self.iteration = 0
+        self.converged = False
+        self.stop_reason = ""
+        self.state = SessionState.CREATED
+
+    def __repr__(self) -> str:
+        return (
+            f"CognitiveSession(session_id={self.session_id[:8]}, "
+            f"case_id={self.case_id}, state={self.state.value}, "
+            f"iteration={self.iteration})"
+        )

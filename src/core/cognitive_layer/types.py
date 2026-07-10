@@ -6,7 +6,7 @@ Separates permanent knowledge from temporary activation state.
 """
 
 from dataclasses import dataclass, field
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple, Literal, Any
 from enum import Enum
 
 
@@ -55,6 +55,12 @@ class ActivationEventType(str, Enum):
     INHIBITION = "INHIBITION"
     SNAPSHOT = "SNAPSHOT"
     THRESHOLD_CROSSED = "THRESHOLD_CROSSED"
+    CONTEXT_ADDED = "CONTEXT_ADDED"
+    CONTEXT_REMOVED = "CONTEXT_REMOVED"
+    CONTEXT_RULE_MATCHED = "CONTEXT_RULE_MATCHED"
+    CONTEXT_WEIGHT_PREVIEW = "CONTEXT_WEIGHT_PREVIEW"
+    CONTEXT_SKIPPED_LOW_CONFIDENCE = "CONTEXT_SKIPPED_LOW_CONFIDENCE"
+    CONTEXT_CONFLICT = "CONTEXT_CONFLICT"
 
 
 class SessionState(str, Enum):
@@ -65,6 +71,26 @@ class SessionState(str, Enum):
     STOPPED = "STOPPED"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+
+
+class ContextType(str, Enum):
+    """Types of contextual facts"""
+    STUDY = "STUDY"
+    CLINICAL = "CLINICAL"
+    ANATOMICAL = "ANATOMICAL"
+    TECHNICAL = "TECHNICAL"
+    TEMPORAL = "TEMPORAL"
+    PATIENT = "PATIENT"
+    LOCAL = "LOCAL"
+    BACKGROUND = "BACKGROUND"
+
+
+class EvidenceScope(str, Enum):
+    """Scope of evidence (LOCAL vs BACKGROUND)"""
+    LOCAL = "LOCAL"
+    BACKGROUND = "BACKGROUND"
+    GLOBAL = "GLOBAL"
+    UNKNOWN = "UNKNOWN"
 
 
 # ===== Knowledge Graph Structures =====
@@ -319,6 +345,112 @@ class HypothesisResult:
             "supporting_evidence": self.supporting_evidence,
             "contradicting_evidence": self.contradicting_evidence,
         }
+
+
+# ===== Context Engine Types =====
+
+@dataclass(frozen=True)
+class ContextFact:
+    """A contextual fact that modulates reasoning"""
+    id: str
+    type: ContextType
+    value: str
+    confidence: float
+    source: str
+    scope: Optional[EvidenceScope] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "type": self.type.value,
+            "value": self.value,
+            "confidence": self.confidence,
+            "source": self.source,
+            "scope": self.scope.value if self.scope else None,
+            "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True)
+class ContextCondition:
+    """Condition for applying a context rule"""
+    field_name: str
+    operator: str
+    value: Any
+
+
+@dataclass(frozen=True)
+class ContextRule:
+    """Rule for modulating edge weight based on context"""
+    id: str
+    context_type: ContextType
+    context_value: str
+    edge_type: Optional[EdgeType] = None
+    source_node_type: Optional[NodeType] = None
+    target_node_type: Optional[NodeType] = None
+    source_node_id: Optional[str] = None
+    target_node_id: Optional[str] = None
+    multiplier: float = 1.0
+    priority: int = 100
+    reason: str = ""
+    conditions: Tuple[ContextCondition, ...] = ()
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "context_type": self.context_type.value,
+            "context_value": self.context_value,
+            "edge_type": self.edge_type.value if self.edge_type else None,
+            "source_node_type": self.source_node_type.value if self.source_node_type else None,
+            "target_node_type": self.target_node_type.value if self.target_node_type else None,
+            "source_node_id": self.source_node_id,
+            "target_node_id": self.target_node_id,
+            "multiplier": self.multiplier,
+            "priority": self.priority,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ContextModification:
+    """Record of context-based weight modification"""
+    rule_id: str
+    edge_id: str
+    original_weight: float
+    effective_weight: float
+    multiplier: float
+    context_fact_id: str
+    context_fact_value: str
+    confidence: float
+    reason: str
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "rule_id": self.rule_id,
+            "edge_id": self.edge_id,
+            "original_weight": self.original_weight,
+            "effective_weight": self.effective_weight,
+            "multiplier": self.multiplier,
+            "context_fact_id": self.context_fact_id,
+            "context_fact_value": self.context_fact_value,
+            "confidence": self.confidence,
+            "reason": self.reason,
+        }
+
+
+@dataclass
+class ContextEngineConfig:
+    """Configuration for context engine"""
+    min_effective_weight: float = -3.0
+    max_effective_weight: float = 3.0
+    max_combined_multiplier: float = 3.0
+    min_combined_multiplier: float = 0.0
+    require_context_confidence: float = 0.5
+    debug_mode: bool = False
 
 
 @dataclass

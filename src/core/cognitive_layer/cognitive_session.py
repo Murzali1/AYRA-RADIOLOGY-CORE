@@ -25,8 +25,12 @@ from .types import (
     ActivationEvidence,
     ActivationEventType,
     ReasoningStep,
+    ContextFact,
+    ContextRule,
+    ContextEngineConfig,
 )
 from .activation_history import ActivationHistory
+from .context_engine import ContextEngine
 
 
 class CognitiveSession:
@@ -76,6 +80,10 @@ class CognitiveSession:
             case_id,
             max_events=self.config.max_history_events,
         )
+
+        # Context engine (Phase 2A)
+        context_config = ContextEngineConfig()
+        self.context_engine = ContextEngine(context_config)
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -295,6 +303,75 @@ class CognitiveSession:
         evidence_list = self.history.get_top_contributors(node_id, limit)
         return [e.to_dict() for e in evidence_list]
 
+    # ===== Context Management (Phase 2A) =====
+
+    def add_context(self, fact: ContextFact) -> bool:
+        """
+        Add contextual fact to session.
+
+        Args:
+            fact: ContextFact to add
+
+        Returns:
+            True if added, False if already exists
+        """
+        success = self.context_engine.add_context(fact)
+
+        if success:
+            # Record in history
+            evidence = ActivationEvidence(
+                edge_id=fact.id,
+                reason=f"Context: {fact.value}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONTEXT_ADDED,
+                contribution=fact.confidence,
+            )
+            self.history.record_activation_event(f"_context_{fact.id}", evidence)
+
+        return success
+
+    def remove_context(self, context_id: str) -> bool:
+        """Remove contextual fact"""
+        success = self.context_engine.remove_context(context_id)
+
+        if success:
+            evidence = ActivationEvidence(
+                edge_id=context_id,
+                reason="Context removed",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONTEXT_REMOVED,
+            )
+            self.history.record_activation_event(f"_context_{context_id}", evidence)
+
+        return success
+
+    def get_context(self) -> List[Dict]:
+        """Get all active contextual facts"""
+        facts = self.context_engine.get_active_context()
+        return [f.to_dict() for f in facts]
+
+    def add_context_rule(self, rule: ContextRule) -> bool:
+        """Add context modulation rule"""
+        return self.context_engine.add_rule(rule)
+
+    def explain_context_effect(self, edge_id: str) -> Dict:
+        """
+        Explain how context affects an edge weight.
+
+        Returns:
+            Dictionary with base weight, effective weight, and modifications
+        """
+        # This would require access to the actual KnowledgeEdge from GraphState
+        # For now, return context modifications if any
+        mods = self.context_engine.modifications_history
+        edge_mods = [m for m in mods if m.edge_id == edge_id]
+
+        return {
+            "edge_id": edge_id,
+            "modifications": [m.to_dict() for m in edge_mods],
+            "total_modifications": len(edge_mods),
+        }
+
     def get_reasoning_trace(self) -> List[ReasoningStep]:
         """Get complete reasoning trace"""
         return self.history.steps
@@ -310,6 +387,7 @@ class CognitiveSession:
             "active_nodes": len(self.get_active_nodes()),
             "total_nodes": len(self.activations),
             "history": self.history.get_stats(),
+            "context": self.context_engine.get_stats(),
         }
 
     def finalize(self) -> Dict:
@@ -355,6 +433,7 @@ class CognitiveSession:
         """Clear all session state"""
         self.activations.clear()
         self.history.clear()
+        self.context_engine.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

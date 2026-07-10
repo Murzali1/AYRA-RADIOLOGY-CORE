@@ -18,6 +18,8 @@ from .types import (
     EdgeType,
     ActivationEventType,
     SessionState,
+    ContextType,
+    EvidenceScope,
     KnowledgeNode,
     KnowledgeEdge,
     NodeActivationState,
@@ -27,9 +29,15 @@ from .types import (
     ReasoningStep,
     CognitiveResult,
     ResultStatus,
+    ContextFact,
+    ContextCondition,
+    ContextRule,
+    ContextModification,
+    ContextEngineConfig,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
+from .context_engine import ContextEngine
 
 __all__ = [
     # Types
@@ -37,6 +45,8 @@ __all__ = [
     "EdgeType",
     "ActivationEventType",
     "SessionState",
+    "ContextType",
+    "EvidenceScope",
     "KnowledgeNode",
     "KnowledgeEdge",
     "NodeActivationState",
@@ -46,7 +56,13 @@ __all__ = [
     "ReasoningStep",
     "CognitiveResult",
     "ResultStatus",
+    "ContextFact",
+    "ContextCondition",
+    "ContextRule",
+    "ContextModification",
+    "ContextEngineConfig",
     # Classes
     "CognitiveSession",
     "ActivationHistory",
+    "ContextEngine",
 ]

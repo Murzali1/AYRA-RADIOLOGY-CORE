@@ -1,0 +1,670 @@
+{
+  "timestamp": "2026-07-09T23:30:48.857140",
+  "status": "BLOCKED",
+  "summary": {
+    "total_cases": 26,
+    "passed": 0,
+    "failed": 26,
+    "success_rate": "0%"
+  },
+  "by_category": {
+    "Unknown": {
+      "pass": 0,
+      "fail": 26
+    }
+  },
+  "detailed_results": [
+    {
+      "case_id": "UIP_001",
+      "category": "Unknown",
+      "title": "Типичный UIP паттерн",
+      "status": "FAIL",
+      "activated_nodes": 5,
+      "expected_nodes": 5,
+      "nodes_match": true,
+      "activated_patterns": [
+        "fibrotic_ild_pattern",
+        "uip_pattern"
+      ],
+      "expected_patterns": [
+        "fibrotic_ild_pattern",
+        "uip_pattern"
+      ],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "UIP-паттерн",
+      "hypothesis_match": false,
+      "next_question_target": "None",
+      "expected_question_target": "architectural_distortion",
+      "question_match": false,
+      "errors": [
+        "Hypothesis mismatch: expected 'UIP-паттерн', got ['идиопатический легочный фиброз']",
+        "Question mismatch: expected target 'architectural_distortion', got 'None'"
+      ]
+    },
+    {
+      "case_id": "UIP_002",
+      "category": "Unknown",
+      "title": "UIP с архитектурной деформацией",
+      "status": "FAIL",
+      "activated_nodes": 6,
+      "expected_nodes": 5,
+      "nodes_match": false,
+      "activated_patterns": [
+        "fibrotic_ild_pattern",
+        "uip_pattern"
+      ],
+      "expected_patterns": [
+        "fibrotic_ild_pattern",
+        "uip_pattern"
+      ],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "UIP-паттерн",
+      "hypothesis_match": false,
+      "next_question_target": "None",
+      "expected_question_target": "pleurisy_or_effusion",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'honeycombing', 'reticulation', 'bilateral_lower_lobes', 'architectural_distortion', 'traction_bronchiectasis'}, got {'subpleural_distribution', 'honeycombing', 'reticulation', 'bilateral_lower_lobes', 'architectural_distortion', 'traction_bronchiectasis'}",
+        "Hypothesis mismatch: expected 'UIP-паттерн', got ['идиопатический легочный фиброз']",
+        "Question mismatch: expected target 'pleurisy_or_effusion', got 'None'"
+      ]
+    },
+    {
+      "case_id": "UIP_003",
+      "category": "Unknown",
+      "title": "UIP при ограниченной информации",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 4,
+      "nodes_match": true,
+      "activated_patterns": [
+        "fibrotic_ild_pattern",
+        "uip_pattern"
+      ],
+      "expected_patterns": [
+        "fibrotic_ild_pattern"
+      ],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "Фиброзирующее ИЗЛ (паттерн требует уточнения)",
+      "hypothesis_match": false,
+      "next_question_target": "None",
+      "expected_question_target": "traction_bronchiectasis",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected {'fibrotic_ild_pattern'}, got {'uip_pattern', 'fibrotic_ild_pattern'}",
+        "Hypothesis mismatch: expected 'Фиброзирующее ИЗЛ (паттерн требует уточнения)', got ['идиопатический легочный фиброз']",
+        "Question mismatch: expected target 'traction_bronchiectasis', got 'None'"
+      ]
+    },
+    {
+      "case_id": "NSIP_001",
+      "category": "Unknown",
+      "title": "Типичный NSIP паттерн",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 4,
+      "nodes_match": true,
+      "activated_patterns": [
+        "nsip_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "consolidation",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'nsip_pattern'}",
+        "Hypothesis mismatch: expected None, got ['неспецифическая интерстициальная пневмония', 'кардиогенный отек легких', 'организующаяся пневмония', 'вирусная пневмония', 'идиопатический легочный фиброз', 'бактериальная пневмония', 'метастазы в легких', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'consolidation', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "NSIP_002",
+      "category": "Unknown",
+      "title": "NSIP с ограниченным фиброзом",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "nsip_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "honeycombing",
+      "expected_question_target": "distribution_pattern",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'reticulation', 'bilateral_lower_lobes', 'ground_glass'}, got {'reticulation', 'ground_glass'}",
+        "Patterns mismatch: expected set(), got {'nsip_pattern'}",
+        "Hypothesis mismatch: expected None, got ['неспецифическая интерстициальная пневмония', 'идиопатический легочный фиброз', 'кардиогенный отек легких', 'вирусная пневмония', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'distribution_pattern', got 'honeycombing'"
+      ]
+    },
+    {
+      "case_id": "OP_001",
+      "category": "Unknown",
+      "title": "OP с консолидацией и воздушной ловушкой",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 4,
+      "nodes_match": false,
+      "activated_patterns": [
+        "organizing_pneumonia_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "pleural_involvement",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'bilateral_lower_lobes', 'air_trapping', 'consolidation', 'ground_glass'}, got {'air_trapping', 'consolidation', 'ground_glass'}",
+        "Patterns mismatch: expected set(), got {'organizing_pneumonia_pattern'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'кардиогенный отек легких', 'сепсис-эмболическая пневмония', 'вирусная пневмония', 'бактериальная пневмония', 'неспецифическая интерстициальная пневмония', 'гиперсенситивный пневмонит', 'саркоидоз', 'активный туберкулез']",
+        "Question mismatch: expected target 'pleural_involvement', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "OP_002",
+      "category": "Unknown",
+      "title": "OP с распределением в перибронховаскулярной зоне",
+      "status": "FAIL",
+      "activated_nodes": 1,
+      "expected_nodes": 2,
+      "nodes_match": false,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "air_bronchogram",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'peribronchovascular_distribution', 'consolidation'}, got {'consolidation'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'кардиогенный отек легких', 'активный туберкулез', 'вирусная пневмония']",
+        "Question mismatch: expected target 'air_bronchogram', got 'cavitation'"
+      ]
+    },
+    {
+      "case_id": "HP_001",
+      "category": "Unknown",
+      "title": "HP с диффузным матовым стеклом",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 2,
+      "nodes_match": true,
+      "activated_patterns": [
+        "nsip_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "honeycombing",
+      "expected_question_target": "mosaic_attenuation",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'nsip_pattern'}",
+        "Hypothesis mismatch: expected None, got ['неспецифическая интерстициальная пневмония', 'идиопатический легочный фиброз', 'кардиогенный отек легких', 'вирусная пневмония', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'mosaic_attenuation', got 'honeycombing'"
+      ]
+    },
+    {
+      "case_id": "CAP_001",
+      "category": "Unknown",
+      "title": "Типичная очаговая консолидация",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "community_acquired_pneumonia_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "fever_history",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_upper_lobe', 'consolidation', 'air_bronchogram'}, got {'right_upper_lobe', 'right_lung', 'consolidation', 'air_bronchogram'}",
+        "Patterns mismatch: expected set(), got {'community_acquired_pneumonia_pattern'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'кардиогенный отек легких', 'активный туберкулез', 'вирусная пневмония']",
+        "Question mismatch: expected target 'fever_history', got 'cavitation'"
+      ]
+    },
+    {
+      "case_id": "VIRAL_001",
+      "category": "Unknown",
+      "title": "Вирусная пневмония с матовым стеклом и консолидацией",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 4,
+      "nodes_match": true,
+      "activated_patterns": [
+        "organizing_pneumonia_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bronchial_wall_thickening",
+      "expected_question_target": "timeline_acute",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'organizing_pneumonia_pattern'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'кардиогенный отек легких', 'вирусная пневмония', 'бактериальная пневмония', 'неспецифическая интерстициальная пневмония', 'сепсис-эмболическая пневмония', 'метастазы в легких', 'гиперсенситивный пневмонит', 'саркоидоз', 'активный туберкулез']",
+        "Question mismatch: expected target 'timeline_acute', got 'bronchial_wall_thickening'"
+      ]
+    },
+    {
+      "case_id": "TB_001",
+      "category": "Unknown",
+      "title": "Туберкулёз верхушечно-сегментарный",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "honeycombing",
+      "expected_question_target": "sputum_smear",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_upper_lobe', 'cavitation', 'consolidation'}, got {'right_upper_lobe', 'cavitation', 'right_lung', 'consolidation'}",
+        "Hypothesis mismatch: expected None, got ['активный туберкулез', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'метастазы в легких']",
+        "Question mismatch: expected target 'sputum_smear', got 'honeycombing'"
+      ]
+    },
+    {
+      "case_id": "SOLID_NODULE_001",
+      "category": "Unknown",
+      "title": "Солидный узел с четкими границами",
+      "status": "FAIL",
+      "activated_nodes": 5,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "pulmonary_nodule_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "nodule_characteristics",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_upper_lobe', 'pulmonary_nodule', 'size_10mm'}, got {'pulmonary_nodule', 'right_lung', 'right_upper_lobe', 'size_10mm', 'ground_glass'}",
+        "Patterns mismatch: expected set(), got {'pulmonary_nodule_pattern'}",
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'неспецифическая интерстициальная пневмония', 'вирусная пневмония', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'nodule_characteristics', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "SOLID_NODULE_002",
+      "category": "Unknown",
+      "title": "Солидный узел размером 20 мм",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 3,
+      "nodes_match": true,
+      "activated_patterns": [
+        "pulmonary_nodule_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": true,
+      "next_question_target": "None",
+      "expected_question_target": "malignancy_risk",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'pulmonary_nodule_pattern'}",
+        "Question mismatch: expected target 'malignancy_risk', got 'None'"
+      ]
+    },
+    {
+      "case_id": "SUBSOLID_001",
+      "category": "Unknown",
+      "title": "Чистое матовое стекло (pure GGO)",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "nodule_growth",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_upper_lobe', 'size_8mm', 'ground_glass'}, got {'right_upper_lobe', 'right_lung', 'ground_glass'}",
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'неспецифическая интерстициальная пневмония', 'вирусная пневмония', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'nodule_growth', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "SUBSOLID_002",
+      "category": "Unknown",
+      "title": "Полусолидный узел (part-solid)",
+      "status": "FAIL",
+      "activated_nodes": 1,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "malignancy_probability",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'pulmonary_nodule', 'size_15mm', 'ground_glass'}, got {'ground_glass'}",
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'неспецифическая интерстициальная пневмония', 'вирусная пневмония', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'сепсис-эмболическая пневмония', 'саркоидоз']",
+        "Question mismatch: expected target 'malignancy_probability', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "EMPHYSEMA_001",
+      "category": "Unknown",
+      "title": "Центраципетальная эмфизема",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 2,
+      "nodes_match": true,
+      "activated_patterns": [
+        "emphysema_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": true,
+      "next_question_target": "None",
+      "expected_question_target": "smoking_status",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'emphysema_pattern'}",
+        "Question mismatch: expected target 'smoking_status', got 'None'"
+      ]
+    },
+    {
+      "case_id": "EMPHYSEMA_002",
+      "category": "Unknown",
+      "title": "Панацинарная эмфизема",
+      "status": "FAIL",
+      "activated_nodes": 1,
+      "expected_nodes": 2,
+      "nodes_match": false,
+      "activated_patterns": [
+        "emphysema_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": true,
+      "next_question_target": "None",
+      "expected_question_target": "disease_severity",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'emphysema', 'bilateral_lungs'}, got {'emphysema'}",
+        "Patterns mismatch: expected set(), got {'emphysema_pattern'}",
+        "Question mismatch: expected target 'disease_severity', got 'None'"
+      ]
+    },
+    {
+      "case_id": "AIR_TRAP_001",
+      "category": "Unknown",
+      "title": "Air Trapping при COPD",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 2,
+      "nodes_match": true,
+      "activated_patterns": [
+        "emphysema_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": true,
+      "next_question_target": "None",
+      "expected_question_target": "bronchospasm_reversibility",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'emphysema_pattern'}",
+        "Question mismatch: expected target 'bronchospasm_reversibility', got 'None'"
+      ]
+    },
+    {
+      "case_id": "TIB_001",
+      "category": "Unknown",
+      "title": "Tree in Bud паттерн при бронхиолите",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 3,
+      "nodes_match": true,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "bronchiolitis_timeline",
+      "question_match": false,
+      "errors": [
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'организующаяся пневмония', 'гиперсенситивный пневмонит', 'неспецифическая интерстициальная пневмония', 'бактериальная пневмония', 'активный туберкулез', 'метастазы в легких', 'вирусная пневмония']",
+        "Question mismatch: expected target 'bronchiolitis_timeline', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "CONSOLIDATION_001",
+      "category": "Unknown",
+      "title": "Лобарная консолидация",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 3,
+      "nodes_match": true,
+      "activated_patterns": [
+        "community_acquired_pneumonia_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "fever_duration",
+      "question_match": false,
+      "errors": [
+        "Patterns mismatch: expected set(), got {'community_acquired_pneumonia_pattern'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'кардиогенный отек легких', 'активный туберкулез', 'вирусная пневмония']",
+        "Question mismatch: expected target 'fever_duration', got 'cavitation'"
+      ]
+    },
+    {
+      "case_id": "CONSOLIDATION_002",
+      "category": "Unknown",
+      "title": "Сегментарная консолидация",
+      "status": "FAIL",
+      "activated_nodes": 4,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "community_acquired_pneumonia_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "bacterial_culture",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_s6', 'consolidation', 'air_bronchogram'}, got {'right_lung', 'consolidation', 'right_s6', 'air_bronchogram'}",
+        "Patterns mismatch: expected set(), got {'community_acquired_pneumonia_pattern'}",
+        "Hypothesis mismatch: expected None, got ['организующаяся пневмония', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'кардиогенный отек легких', 'активный туберкулез', 'вирусная пневмония']",
+        "Question mismatch: expected target 'bacterial_culture', got 'cavitation'"
+      ]
+    },
+    {
+      "case_id": "CAVITATION_001",
+      "category": "Unknown",
+      "title": "Полость с толстой стенкой",
+      "status": "FAIL",
+      "activated_nodes": 3,
+      "expected_nodes": 3,
+      "nodes_match": true,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "honeycombing",
+      "expected_question_target": "infectious_agent",
+      "question_match": false,
+      "errors": [
+        "Hypothesis mismatch: expected None, got ['активный туберкулез', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'метастазы в легких']",
+        "Question mismatch: expected target 'infectious_agent', got 'honeycombing'"
+      ]
+    },
+    {
+      "case_id": "CAVITATION_002",
+      "category": "Unknown",
+      "title": "Полость с тонкой стенкой",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 2,
+      "nodes_match": false,
+      "activated_patterns": [],
+      "expected_patterns": [],
+      "patterns_match": true,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "honeycombing",
+      "expected_question_target": "bullous_disease_type",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'cavitation', 'bilateral_upper_lobes'}, got {'right_upper_lobe', 'cavitation'}",
+        "Hypothesis mismatch: expected None, got ['активный туберкулез', 'бактериальная пневмония', 'метастазы в легких']",
+        "Question mismatch: expected target 'bullous_disease_type', got 'honeycombing'"
+      ]
+    },
+    {
+      "case_id": "PLEURAL_001",
+      "category": "Unknown",
+      "title": "Плевральный выпот при пневмонии",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "pleural_pathology_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "bilateral_distribution_symmetric",
+      "expected_question_target": "effusion_volume",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'right_upper_lobe', 'consolidation', 'pleural_effusion'}, got {'consolidation', 'pleural_effusion'}",
+        "Patterns mismatch: expected set(), got {'pleural_pathology_pattern'}",
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'организующаяся пневмония', 'бактериальная пневмония', 'сепсис-эмболическая пневмония', 'активный туберкулез', 'вирусная пневмония', 'рак легкого']",
+        "Question mismatch: expected target 'effusion_volume', got 'bilateral_distribution_symmetric'"
+      ]
+    },
+    {
+      "case_id": "PLEURAL_002",
+      "category": "Unknown",
+      "title": "Массивный плевральный выпот",
+      "status": "FAIL",
+      "activated_nodes": 2,
+      "expected_nodes": 3,
+      "nodes_match": false,
+      "activated_patterns": [
+        "pleural_pathology_pattern"
+      ],
+      "expected_patterns": [],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "None",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "effusion_aspiration",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'bilateral_lower_lobes', 'pleural_effusion', 'atelectasis'}, got {'pleural_effusion', 'atelectasis'}",
+        "Patterns mismatch: expected set(), got {'pleural_pathology_pattern'}",
+        "Hypothesis mismatch: expected None, got ['кардиогенный отек легких', 'рак легкого']",
+        "Question mismatch: expected target 'effusion_aspiration', got 'cavitation'"
+      ]
+    },
+    {
+      "case_id": "COMBINED_001",
+      "category": "Unknown",
+      "title": "UIP с плевральным поражением",
+      "status": "FAIL",
+      "activated_nodes": 5,
+      "expected_nodes": 4,
+      "nodes_match": false,
+      "activated_patterns": [
+        "fibrotic_ild_pattern",
+        "pleural_pathology_pattern"
+      ],
+      "expected_patterns": [
+        "fibrotic_ild_pattern"
+      ],
+      "patterns_match": false,
+      "activated_hypothesis": "None",
+      "expected_hypothesis": "UIP-паттерн",
+      "hypothesis_match": false,
+      "next_question_target": "cavitation",
+      "expected_question_target": "effusion_characteristics",
+      "question_match": false,
+      "errors": [
+        "Nodes mismatch: expected {'reticulation', 'honeycombing', 'bilateral_lower_lobes', 'pleural_effusion'}, got {'honeycombing', 'left_lung', 'reticulation', 'bilateral_lower_lobes', 'pleural_effusion'}",
+        "Patterns mismatch: expected {'fibrotic_ild_pattern'}, got {'pleural_pathology_pattern', 'fibrotic_ild_pattern'}",
+        "Hypothesis mismatch: expected 'UIP-паттерн', got ['идиопатический легочный фиброз', 'рак легкого']",
+        "Question mismatch: expected target 'effusion_characteristics', got 'cavitation'"
+      ]
+    }
+  ]
+}

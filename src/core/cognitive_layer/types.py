@@ -67,6 +67,15 @@ class ActivationEventType(str, Enum):
     CONTRADICTION_SUPPRESSED = "CONTRADICTION_SUPPRESSED"
     CONTRADICTION_INVALIDATED = "CONTRADICTION_INVALIDATED"
     CONTRADICTION_EFFECT_PREVIEW = "CONTRADICTION_EFFECT_PREVIEW"
+    CHECK_GENERATED = "CHECK_GENERATED"
+    CHECK_DEDUPLICATED = "CHECK_DEDUPLICATED"
+    CHECK_PRIORITIZED = "CHECK_PRIORITIZED"
+    CHECK_ANSWERED = "CHECK_ANSWERED"
+    CHECK_RESOLVED = "CHECK_RESOLVED"
+    CHECK_UNRESOLVED = "CHECK_UNRESOLVED"
+    CHECK_SKIPPED = "CHECK_SKIPPED"
+    CHECK_INVALIDATED = "CHECK_INVALIDATED"
+    CHECK_EFFECT_PREVIEWED = "CHECK_EFFECT_PREVIEWED"
 
 
 class SessionState(str, Enum):
@@ -528,6 +537,62 @@ class CheckGenerationReport:
             "highest_priority": self.highest_priority_check_id,
             "unresolved_contradictions": self.unresolved_contradiction_ids,
             "summary": self.summary,
+        }
+
+
+@dataclass(frozen=True)
+class ExpectedCheckEffect:
+    """Expected effect of an answer on a hypothesis"""
+    hypothesis_id: str
+    direction: str  # SUPPORT, INHIBIT, NO_CHANGE, REQUEST_MORE_DATA
+    strength: float  # 0.0–1.0
+    reason: str
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "hypothesis_id": self.hypothesis_id,
+            "direction": self.direction,
+            "strength": self.strength,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class CheckEffectPreview:
+    """Preview of what answering a check would do (without mutation)"""
+    check_id: str
+    answer: str
+    answer_confidence: float
+
+    # Effects on hypotheses
+    affected_hypothesis_ids: Tuple[str, ...] = ()
+    expected_effects: Tuple[ExpectedCheckEffect, ...] = ()
+
+    # Contradiction status after answer
+    would_resolve_contradiction_ids: Tuple[str, ...] = ()
+    would_leave_unresolved_ids: Tuple[str, ...] = ()
+    would_create_new_checks: bool = False
+
+    # Explanation
+    explanation: str = ""
+
+    # Metadata
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "check_id": self.check_id,
+            "answer": self.answer,
+            "confidence": self.answer_confidence,
+            "affected_hypotheses": self.affected_hypothesis_ids,
+            "effects": [e.to_dict() for e in self.expected_effects],
+            "would_resolve": self.would_resolve_contradiction_ids,
+            "would_leave_unresolved": self.would_leave_unresolved_ids,
+            "would_create_new_checks": self.would_create_new_checks,
+            "explanation": self.explanation,
         }
 
 

@@ -1,12 +1,14 @@
 """
-Check Generator for resolving diagnostic uncertainty
+Check Generator for resolving diagnostic uncertainty (Phase 2C)
 
 Transforms contradictions and missing evidence into structured checks.
+Implements full lifecycle, deduplication, discriminating checks, and preview.
 """
 
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Set
 import uuid
 from datetime import datetime
+from dataclasses import replace
 
 from .types import (
     CheckGeneratorConfig,
@@ -24,19 +26,42 @@ from .types import (
     NodeType,
     ContextFact,
     EvidenceScope,
+    ExpectedCheckEffect,
+    CheckEffectPreview,
 )
+
+
+class LifecycleError(Exception):
+    """Raised when invalid check status transition attempted"""
+    pass
 
 
 class CheckGenerator:
     """
     Generates structured checks to resolve diagnostic uncertainty.
 
-    Transforms:
-    - Contradictions → resolution checks
-    - Missing evidence → confirmation checks
-    - Competing hypotheses → discriminating checks
-    - Ambiguous context → scope/source verification
+    Features:
+    - Multiple check types for different contradiction scenarios
+    - Deduplication with contradiction/hypothesis merging
+    - Discriminating checks for competing hypotheses
+    - Effect preview (observe-only, no mutation)
+    - Full lifecycle with validation
+    - ActivationHistory integration
     """
+
+    VALID_TRANSITIONS = {
+        CheckStatus.PROPOSED: [CheckStatus.PENDING, CheckStatus.SKIPPED],
+        CheckStatus.PENDING: [
+            CheckStatus.ANSWERED,
+            CheckStatus.UNRESOLVED,
+            CheckStatus.INVALIDATED,
+        ],
+        CheckStatus.ANSWERED: [CheckStatus.RESOLVED, CheckStatus.UNRESOLVED],
+        CheckStatus.RESOLVED: [],
+        CheckStatus.UNRESOLVED: [],
+        CheckStatus.SKIPPED: [],
+        CheckStatus.INVALIDATED: [],
+    }
 
     def __init__(self, config: Optional[CheckGeneratorConfig] = None):
         """Initialize check generator"""
@@ -44,6 +69,7 @@ class CheckGenerator:
         self.checks: Dict[str, CognitiveCheck] = {}
         self.check_index: List[CognitiveCheck] = []
         self.created_at = datetime.now()
+        self.lifecycle_history: Dict[str, List[Tuple[CheckStatus, int]]] = {}
 
     def generate_all(
         self,
@@ -85,6 +111,7 @@ class CheckGenerator:
         for check in all_checks:
             self.checks[check.id] = check
             self.check_index.append(check)
+            self.lifecycle_history[check.id] = [(check.status, iteration)]
 
         # Find blocking checks
         blocking = [c.id for c in all_checks if c.would_block_output]
@@ -160,13 +187,12 @@ class CheckGenerator:
         if not left_node:
             return []
 
-        # Find the missing evidence
         missing_evidence_ids = (
             left_node.required_evidence if left_node.required_evidence else []
         )
 
         checks = []
-        for evidence_id in missing_evidence_ids[:1]:  # Top 1 missing evidence
+        for evidence_id in missing_evidence_ids[:1]:
             evidence_node = nodes.get(evidence_id)
             if not evidence_node:
                 continue
@@ -188,9 +214,24 @@ class CheckGenerator:
                 affected_hypothesis_ids=contradiction.affected_hypothesis_ids,
                 required_evidence_ids=(evidence_id,),
                 answer_options=(
-                    CheckOption(value="YES", label="Yes", effect=f"Supports {left_node.label}"),
-                    CheckOption(value="NO", label="No", effect=f"Weakens {left_node.label}"),
-                    CheckOption(value="UNCERTAIN", label="Uncertain", effect="Inconclusive"),
+                    CheckOption(
+                        value="YES",
+                        label="Yes",
+                        effect=f"Supports {left_node.label}",
+                        expected_direction="SUPPORT",
+                    ),
+                    CheckOption(
+                        value="NO",
+                        label="No",
+                        effect=f"Weakens {left_node.label}",
+                        expected_direction="INHIBIT",
+                    ),
+                    CheckOption(
+                        value="UNCERTAIN",
+                        label="Uncertain",
+                        effect="Inconclusive",
+                        expected_direction="NO_CHANGE",
+                    ),
                 ),
                 recommended_source=CheckSource.IMAGE,
                 expected_information_gain=0.7,
@@ -230,9 +271,24 @@ class CheckGenerator:
             affected_hypothesis_ids=contradiction.affected_hypothesis_ids,
             target_node_id=contradiction.right_entity_id,
             answer_options=(
-                CheckOption(value="YES", label="Yes", effect="Confirms conflict"),
-                CheckOption(value="NO", label="No", effect="Resolves conflict"),
-                CheckOption(value="UNCERTAIN", label="Uncertain", effect="Requires further review"),
+                CheckOption(
+                    value="YES",
+                    label="Yes",
+                    effect="Confirms conflict",
+                    expected_direction="NO_CHANGE",
+                ),
+                CheckOption(
+                    value="NO",
+                    label="No",
+                    effect="Resolves conflict",
+                    expected_direction="INHIBIT",
+                ),
+                CheckOption(
+                    value="UNCERTAIN",
+                    label="Uncertain",
+                    effect="Requires further review",
+                    expected_direction="NO_CHANGE",
+                ),
             ),
             recommended_source=CheckSource.IMAGE,
             expected_information_gain=0.6,
@@ -265,10 +321,26 @@ class CheckGenerator:
             severity=contradiction.severity,
             affected_hypothesis_ids=contradiction.affected_hypothesis_ids,
             answer_options=(
-                CheckOption(value="NONCONTRAST", label="Noncontrast", effect="Affects interpretation"),
-                CheckOption(value="ARTERIAL", label="Arterial", effect="Affects interpretation"),
-                CheckOption(value="VENOUS", label="Venous", effect="Affects interpretation"),
-                CheckOption(value="DELAYED", label="Delayed", effect="Affects interpretation"),
+                CheckOption(
+                    value="NONCONTRAST",
+                    label="Noncontrast",
+                    effect="Affects interpretation",
+                ),
+                CheckOption(
+                    value="ARTERIAL",
+                    label="Arterial",
+                    effect="Affects interpretation",
+                ),
+                CheckOption(
+                    value="VENOUS",
+                    label="Venous",
+                    effect="Affects interpretation",
+                ),
+                CheckOption(
+                    value="DELAYED",
+                    label="Delayed",
+                    effect="Affects interpretation",
+                ),
             ),
             recommended_source=CheckSource.DICOM_METADATA,
             expected_information_gain=0.8,
@@ -291,7 +363,7 @@ class CheckGenerator:
             check_type=CheckType.VERIFY_SCOPE,
             status=CheckStatus.PROPOSED,
             title="Clarify evidence scope",
-            question=f"Is the change LOCAL (around lesion) or BACKGROUND (diffuse)?",
+            question="Is the change LOCAL (around lesion) or BACKGROUND (diffuse)?",
             reason="Scope affects whether evidence supports the hypothesis",
             priority=self._calculate_priority(
                 information_gain=0.75,
@@ -303,9 +375,24 @@ class CheckGenerator:
             affected_hypothesis_ids=contradiction.affected_hypothesis_ids,
             target_scope=EvidenceScope.LOCAL.value,
             answer_options=(
-                CheckOption(value="LOCAL", label="Local to lesion", effect="Supports focal diagnosis"),
-                CheckOption(value="BACKGROUND", label="Background/diffuse", effect="Does not support focal diagnosis"),
-                CheckOption(value="UNCERTAIN", label="Uncertain", effect="Requires additional imaging"),
+                CheckOption(
+                    value="LOCAL",
+                    label="Local to lesion",
+                    effect="Supports focal diagnosis",
+                    expected_direction="SUPPORT",
+                ),
+                CheckOption(
+                    value="BACKGROUND",
+                    label="Background/diffuse",
+                    effect="Does not support focal diagnosis",
+                    expected_direction="INHIBIT",
+                ),
+                CheckOption(
+                    value="UNCERTAIN",
+                    label="Uncertain",
+                    effect="Requires additional imaging",
+                    expected_direction="NO_CHANGE",
+                ),
             ),
             recommended_source=CheckSource.IMAGE,
             expected_information_gain=0.75,
@@ -345,9 +432,24 @@ class CheckGenerator:
             severity=contradiction.severity,
             affected_hypothesis_ids=contradiction.affected_hypothesis_ids,
             answer_options=(
-                CheckOption(value=contradiction.left_entity_id, label=left_node.label, effect=f"Supports {left_node.label}"),
-                CheckOption(value=contradiction.right_entity_id, label=right_node.label, effect=f"Supports {right_node.label}"),
-                CheckOption(value="UNCERTAIN", label="Uncertain", effect="Requires consultation"),
+                CheckOption(
+                    value=contradiction.left_entity_id,
+                    label=left_node.label,
+                    effect=f"Supports {left_node.label}",
+                    expected_direction="SUPPORT",
+                ),
+                CheckOption(
+                    value=contradiction.right_entity_id,
+                    label=right_node.label,
+                    effect=f"Supports {right_node.label}",
+                    expected_direction="SUPPORT",
+                ),
+                CheckOption(
+                    value="UNCERTAIN",
+                    label="Uncertain",
+                    effect="Requires consultation",
+                    expected_direction="NO_CHANGE",
+                ),
             ),
             recommended_source=CheckSource.IMAGE,
             expected_information_gain=0.85,
@@ -387,8 +489,13 @@ class CheckGenerator:
         return [check]
 
     def _deduplicate(self, checks: List[CognitiveCheck]) -> List[CognitiveCheck]:
-        """Deduplicate checks by stable key"""
-        seen = {}
+        """
+        Deduplicate checks by stable key.
+
+        When merging identical checks from different contradictions,
+        combine source_contradiction_ids and affected_hypothesis_ids.
+        """
+        seen: Dict[Tuple, CognitiveCheck] = {}
         result = []
 
         for check in checks:
@@ -400,17 +507,58 @@ class CheckGenerator:
             )
 
             if key in seen:
-                # Merge with existing
                 existing = seen[key]
-                # Keep higher priority and combine contradictions
                 if check.priority > existing.priority:
-                    result[result.index(existing)] = check
-                    seen[key] = check
+                    merged = self._merge_checks(existing, check)
+                    idx = result.index(existing)
+                    result[idx] = merged
+                    seen[key] = merged
+                else:
+                    merged = self._merge_checks(check, existing)
+                    idx = result.index(existing)
+                    result[idx] = merged
+                    seen[key] = merged
             else:
                 seen[key] = check
                 result.append(check)
 
         return result
+
+    def _merge_checks(self, check1: CognitiveCheck, check2: CognitiveCheck) -> CognitiveCheck:
+        """Merge two identical checks from different contradictions"""
+        merged_contradictions = set(check1.source_contradiction_ids or ())
+        merged_contradictions.update(check2.source_contradiction_ids or ())
+
+        merged_hypotheses = set(check1.affected_hypothesis_ids or ())
+        merged_hypotheses.update(check2.affected_hypothesis_ids or ())
+
+        new_priority = max(check1.priority, check2.priority)
+
+        return CognitiveCheck(
+            id=check1.id,
+            check_type=check1.check_type,
+            status=check1.status,
+            title=check1.title,
+            question=check1.question,
+            reason=check1.reason,
+            priority=new_priority,
+            severity=check1.severity,
+            source_contradiction_ids=tuple(sorted(merged_contradictions)),
+            affected_hypothesis_ids=tuple(sorted(merged_hypotheses)),
+            required_evidence_ids=check1.required_evidence_ids,
+            target_scope=check1.target_scope,
+            target_series_id=check1.target_series_id,
+            target_node_id=check1.target_node_id,
+            answer_options=check1.answer_options,
+            recommended_source=check1.recommended_source,
+            expected_information_gain=check1.expected_information_gain,
+            would_block_output=check1.would_block_output,
+            created_iteration=check1.created_iteration,
+            answered_iteration=check1.answered_iteration,
+            answer=check1.answer,
+            answer_confidence=check1.answer_confidence,
+            metadata=check1.metadata,
+        )
 
     def _calculate_priority(
         self,
@@ -419,7 +567,7 @@ class CheckGenerator:
         would_block: bool,
         num_affected: int,
     ) -> float:
-        """Calculate priority score"""
+        """Calculate priority using weighted sum formula"""
         severity_score = self._severity_to_score(severity)
         output_blocking_score = 1.0 if would_block else 0.5
         affected_hypotheses_score = min(num_affected / 5.0, 1.0)
@@ -434,7 +582,7 @@ class CheckGenerator:
         return max(self.config.min_priority, min(1.0, priority))
 
     def _severity_to_score(self, severity: ContradictionSeverity) -> float:
-        """Convert severity to score"""
+        """Convert severity to normalized score (0–1)"""
         scores = {
             ContradictionSeverity.INFO: 0.1,
             ContradictionSeverity.LOW: 0.3,
@@ -462,6 +610,123 @@ class CheckGenerator:
 
         return summary
 
+    def preview_answer(
+        self,
+        check_id: str,
+        answer: str,
+        confidence: float,
+    ) -> Optional[CheckEffectPreview]:
+        """
+        Preview what answering a check would do (observe-only, no mutation).
+
+        Returns CheckEffectPreview describing effects without modifying state.
+        """
+        if check_id not in self.checks:
+            return None
+
+        check = self.checks[check_id]
+
+        effects: List[ExpectedCheckEffect] = []
+        would_resolve: Set[str] = set()
+        would_leave_unresolved: Set[str] = set(check.source_contradiction_ids or ())
+
+        for hyp_id in check.affected_hypothesis_ids:
+            for option in check.answer_options:
+                if option.value == answer:
+                    direction = option.expected_direction or "NO_CHANGE"
+                    strength = confidence if direction in ["SUPPORT", "INHIBIT"] else 0.0
+
+                    effect = ExpectedCheckEffect(
+                        hypothesis_id=hyp_id,
+                        direction=direction,
+                        strength=strength,
+                        reason=option.effect,
+                    )
+                    effects.append(effect)
+
+                    if direction != "NO_CHANGE":
+                        would_leave_unresolved.discard(hyp_id)
+
+        if answer != "UNCERTAIN":
+            would_resolve = set(check.source_contradiction_ids or ())
+            would_leave_unresolved.clear()
+
+        explanation = f"Answering '{answer}' to '{check.question}' would "
+        if direction == "SUPPORT":
+            explanation += "support the diagnosis"
+        elif direction == "INHIBIT":
+            explanation += "weaken the diagnosis"
+        else:
+            explanation += "leave the question unresolved"
+
+        return CheckEffectPreview(
+            check_id=check_id,
+            answer=answer,
+            answer_confidence=confidence,
+            affected_hypothesis_ids=check.affected_hypothesis_ids,
+            expected_effects=tuple(effects),
+            would_resolve_contradiction_ids=tuple(sorted(would_resolve)),
+            would_leave_unresolved_ids=tuple(sorted(would_leave_unresolved)),
+            would_create_new_checks=False,
+            explanation=explanation,
+        )
+
+    def _validate_transition(self, check_id: str, new_status: CheckStatus) -> bool:
+        """Validate that status transition is allowed"""
+        if check_id not in self.checks:
+            return False
+
+        current = self.checks[check_id].status
+        allowed = self.VALID_TRANSITIONS.get(current, [])
+
+        return new_status in allowed
+
+    def _transition_check(
+        self, check_id: str, new_status: CheckStatus, iteration: int
+    ) -> Optional[CognitiveCheck]:
+        """Internal method to transition check status"""
+        if check_id not in self.checks:
+            return None
+
+        original = self.checks[check_id]
+
+        if not self._validate_transition(check_id, new_status):
+            raise LifecycleError(
+                f"Cannot transition {original.status.value} → {new_status.value} for check {check_id}"
+            )
+
+        transitioned = CognitiveCheck(
+            id=original.id,
+            check_type=original.check_type,
+            status=new_status,
+            title=original.title,
+            question=original.question,
+            reason=original.reason,
+            priority=original.priority,
+            severity=original.severity,
+            source_contradiction_ids=original.source_contradiction_ids,
+            affected_hypothesis_ids=original.affected_hypothesis_ids,
+            required_evidence_ids=original.required_evidence_ids,
+            target_scope=original.target_scope,
+            target_series_id=original.target_series_id,
+            target_node_id=original.target_node_id,
+            answer_options=original.answer_options,
+            recommended_source=original.recommended_source,
+            expected_information_gain=original.expected_information_gain,
+            would_block_output=original.would_block_output,
+            created_iteration=original.created_iteration,
+            answered_iteration=original.answered_iteration,
+            answer=original.answer,
+            answer_confidence=original.answer_confidence,
+            metadata=original.metadata,
+        )
+
+        self.checks[check_id] = transitioned
+        if check_id in self.lifecycle_history:
+            self.lifecycle_history[check_id].append((new_status, iteration))
+
+        return transitioned
+
     def answer_check(
         self,
         check_id: str,
@@ -469,15 +734,34 @@ class CheckGenerator:
         confidence: float,
         iteration: int,
     ) -> Optional[CognitiveCheck]:
-        """Record answer to a check"""
+        """
+        Record answer to a check.
+
+        UNCERTAIN answers result in UNRESOLVED status.
+        Auto-transitions PROPOSED → PENDING → ANSWERED/UNRESOLVED.
+        """
         if check_id not in self.checks:
             return None
 
         original = self.checks[check_id]
+
+        new_status = CheckStatus.ANSWERED
+        if answer == "UNCERTAIN":
+            new_status = CheckStatus.UNRESOLVED
+
+        if original.status == CheckStatus.PROPOSED:
+            self._transition_check(check_id, CheckStatus.PENDING, iteration)
+            original = self.checks[check_id]
+
+        if not self._validate_transition(check_id, new_status):
+            raise LifecycleError(
+                f"Cannot transition {original.status.value} → {new_status.value} for check {check_id}"
+            )
+
         answered = CognitiveCheck(
             id=original.id,
             check_type=original.check_type,
-            status=CheckStatus.ANSWERED,
+            status=new_status,
             title=original.title,
             question=original.question,
             reason=original.reason,
@@ -497,9 +781,13 @@ class CheckGenerator:
             answered_iteration=iteration,
             answer=answer,
             answer_confidence=confidence,
+            metadata=original.metadata,
         )
 
         self.checks[check_id] = answered
+        if check_id in self.lifecycle_history:
+            self.lifecycle_history[check_id].append((new_status, iteration))
+
         return answered
 
     def resolve_check(self, check_id: str, iteration: int) -> Optional[CognitiveCheck]:
@@ -508,6 +796,12 @@ class CheckGenerator:
             return None
 
         original = self.checks[check_id]
+
+        if not self._validate_transition(check_id, CheckStatus.RESOLVED):
+            raise LifecycleError(
+                f"Cannot transition {original.status.value} → RESOLVED for check {check_id}"
+            )
+
         resolved = CognitiveCheck(
             id=original.id,
             check_type=original.check_type,
@@ -531,10 +825,102 @@ class CheckGenerator:
             answered_iteration=original.answered_iteration,
             answer=original.answer,
             answer_confidence=original.answer_confidence,
+            metadata=original.metadata,
         )
 
         self.checks[check_id] = resolved
+        if check_id in self.lifecycle_history:
+            self.lifecycle_history[check_id].append((CheckStatus.RESOLVED, iteration))
+
         return resolved
+
+    def skip_check(self, check_id: str, iteration: int) -> Optional[CognitiveCheck]:
+        """Mark check as skipped"""
+        if check_id not in self.checks:
+            return None
+
+        original = self.checks[check_id]
+
+        if not self._validate_transition(check_id, CheckStatus.SKIPPED):
+            raise LifecycleError(
+                f"Cannot transition {original.status.value} → SKIPPED for check {check_id}"
+            )
+
+        skipped = CognitiveCheck(
+            id=original.id,
+            check_type=original.check_type,
+            status=CheckStatus.SKIPPED,
+            title=original.title,
+            question=original.question,
+            reason=original.reason,
+            priority=original.priority,
+            severity=original.severity,
+            source_contradiction_ids=original.source_contradiction_ids,
+            affected_hypothesis_ids=original.affected_hypothesis_ids,
+            required_evidence_ids=original.required_evidence_ids,
+            target_scope=original.target_scope,
+            target_series_id=original.target_series_id,
+            target_node_id=original.target_node_id,
+            answer_options=original.answer_options,
+            recommended_source=original.recommended_source,
+            expected_information_gain=original.expected_information_gain,
+            would_block_output=original.would_block_output,
+            created_iteration=original.created_iteration,
+            answered_iteration=original.answered_iteration,
+            answer=original.answer,
+            answer_confidence=original.answer_confidence,
+            metadata=original.metadata,
+        )
+
+        self.checks[check_id] = skipped
+        if check_id in self.lifecycle_history:
+            self.lifecycle_history[check_id].append((CheckStatus.SKIPPED, iteration))
+
+        return skipped
+
+    def invalidate_check(self, check_id: str, iteration: int) -> Optional[CognitiveCheck]:
+        """Mark check as invalidated"""
+        if check_id not in self.checks:
+            return None
+
+        original = self.checks[check_id]
+
+        if not self._validate_transition(check_id, CheckStatus.INVALIDATED):
+            raise LifecycleError(
+                f"Cannot transition {original.status.value} → INVALIDATED for check {check_id}"
+            )
+
+        invalidated = CognitiveCheck(
+            id=original.id,
+            check_type=original.check_type,
+            status=CheckStatus.INVALIDATED,
+            title=original.title,
+            question=original.question,
+            reason=original.reason,
+            priority=original.priority,
+            severity=original.severity,
+            source_contradiction_ids=original.source_contradiction_ids,
+            affected_hypothesis_ids=original.affected_hypothesis_ids,
+            required_evidence_ids=original.required_evidence_ids,
+            target_scope=original.target_scope,
+            target_series_id=original.target_series_id,
+            target_node_id=original.target_node_id,
+            answer_options=original.answer_options,
+            recommended_source=original.recommended_source,
+            expected_information_gain=original.expected_information_gain,
+            would_block_output=original.would_block_output,
+            created_iteration=original.created_iteration,
+            answered_iteration=original.answered_iteration,
+            answer=original.answer,
+            answer_confidence=original.answer_confidence,
+            metadata=original.metadata,
+        )
+
+        self.checks[check_id] = invalidated
+        if check_id in self.lifecycle_history:
+            self.lifecycle_history[check_id].append((CheckStatus.INVALIDATED, iteration))
+
+        return invalidated
 
     def get_checks(self) -> List[CognitiveCheck]:
         """Get all checks"""
@@ -548,21 +934,41 @@ class CheckGenerator:
             if c.status in (CheckStatus.PROPOSED, CheckStatus.PENDING)
         ]
 
+    def get_check_by_id(self, check_id: str) -> Optional[CognitiveCheck]:
+        """Get a check by ID"""
+        return self.checks.get(check_id)
+
     def clear(self) -> None:
         """Clear all checks"""
         self.checks.clear()
         self.check_index.clear()
+        self.lifecycle_history.clear()
 
     def get_stats(self) -> Dict:
         """Get statistics"""
         return {
             "total_checks": len(self.checks),
             "pending": len(self.get_pending_checks()),
+            "proposed": sum(
+                1 for c in self.checks.values() if c.status == CheckStatus.PROPOSED
+            ),
+            "pending_count": sum(
+                1 for c in self.checks.values() if c.status == CheckStatus.PENDING
+            ),
             "answered": sum(
                 1 for c in self.checks.values() if c.status == CheckStatus.ANSWERED
             ),
             "resolved": sum(
                 1 for c in self.checks.values() if c.status == CheckStatus.RESOLVED
+            ),
+            "unresolved": sum(
+                1 for c in self.checks.values() if c.status == CheckStatus.UNRESOLVED
+            ),
+            "skipped": sum(
+                1 for c in self.checks.values() if c.status == CheckStatus.SKIPPED
+            ),
+            "invalidated": sum(
+                1 for c in self.checks.values() if c.status == CheckStatus.INVALIDATED
             ),
         }
 

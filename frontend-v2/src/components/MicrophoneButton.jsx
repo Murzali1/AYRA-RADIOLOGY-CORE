@@ -168,6 +168,14 @@ function initializeRecognition(setIsListening, setDialogue) {
     console.log('[MIC] Final transcript:', JSON.stringify(finalTranscript.trim()));
     console.log('[MIC] Interim transcript:', JSON.stringify(interimTranscript));
 
+    // Dispatch transcript update for live display
+    const displayTranscript = (finalTranscript + interimTranscript).trim();
+    if (displayTranscript) {
+      window.dispatchEvent(new CustomEvent('transcriptUpdate', {
+        detail: { transcript: displayTranscript }
+      }));
+    }
+
     const cleaned = finalTranscript.trim();
     if (!cleaned) {
       console.log('[MIC] onresult: transcript empty, returning');
@@ -175,7 +183,9 @@ function initializeRecognition(setIsListening, setDialogue) {
     }
 
     console.log('[MIC] onresult: calling handleTranscript with:', JSON.stringify(cleaned));
-    handleTranscript(cleaned, setDialogue);
+    handleTranscript(cleaned, setDialogue).catch(err => {
+      console.error('[MIC] handleTranscript error:', err);
+    });
   };
 
   console.log('[MIC] Attaching onerror handler');
@@ -216,7 +226,150 @@ function initializeRecognition(setIsListening, setDialogue) {
   }
 }
 
-function handleTranscript(transcript, setDialogue) {
+// ========== FINDING INSTANCE ROUTING ==========
+
+function detectMultiFinding(text) {
+  /**
+   * Detect if text contains multiple findings/locations
+   * that should trigger V1 Clinical Parser instead of simple V2
+   */
+  const lower = text.toLowerCase();
+
+  // Check for multiple location keywords
+  const locationPatterns = [
+    /справа/g,
+    /слева/g,
+    /верхн/g,
+    /нижн/g,
+    /сред/g,
+  ];
+
+  // Count occurrences of key clinical keywords
+  const findingKeywords = [
+    'консолид', 'матов', 'ретикул', 'бронхоэктаз', 'сотов',
+    'узел', 'выпот', 'тракц', 'кавит', 'полост',
+  ];
+
+  let findingCount = 0;
+  for (const kw of findingKeywords) {
+    const matches = lower.match(new RegExp(kw, 'g'));
+    if (matches) findingCount += matches.length;
+  }
+
+  // Multi-finding indicators:
+  // 1. Multiple location keywords (справа + слева, верхн + нижн, etc)
+  // 2. Commas or periods separating anatomical regions
+  // 3. Multiple finding keywords
+  // 4. Explicit conjunctions: и, а, также
+
+  const hasMultipleLocations = (lower.match(/справа.*слева|слева.*справа/g) || []).length > 0
+    || (lower.match(/верхн.*нижн|нижн.*верхн/g) || []).length > 0;
+
+  const hasClauseSeparators = (lower.match(/[,;]/g) || []).length >= 1;
+
+  const hasConjunctions = /\s+(и|а|также)\s+/.test(lower);
+
+  const isMultiFinding = (findingCount >= 2)
+    || hasMultipleLocations
+    || (hasClauseSeparators && findingCount >= 1)
+    || (hasConjunctions && findingCount >= 1);
+
+  console.log(`[ROUTER] detectMultiFinding: ${isMultiFinding}
+    - findingCount: ${findingCount}
+    - hasMultipleLocations: ${hasMultipleLocations}
+    - hasClauseSeparators: ${hasClauseSeparators}
+    - hasConjunctions: ${hasConjunctions}`);
+
+  return isMultiFinding;
+}
+
+async function parseWithV1(transcript) {
+  /**
+   * Call V1 Clinical Parser via backend API
+   * Returns findingInstances[] structure
+   */
+  try {
+    console.log('[V1_PARSER] Calling backend /analyze endpoint for V1 parsing');
+
+    const response = await fetch('http://localhost:8000/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_text: transcript }),
+    });
+
+    if (!response.ok) {
+      console.warn(`[V1_PARSER] Backend returned ${response.status}, falling back to V2`);
+      return null;
+    }
+
+    const backendData = await response.json();
+    console.log('[V1_PARSER] Backend response:', JSON.stringify(backendData, null, 2));
+
+    // Backend returns: { success, message, debug: { findingBindings, ... }, coreState }
+    const findingBindings = backendData.debug?.findingBindings || [];
+
+    if (findingBindings.length > 0) {
+      // Convert backend findingBindings to frontend findingInstances
+      const findingInstances = findingBindings.map((binding, idx) => ({
+        id: `finding_${idx + 1}`,
+        finding: binding.finding || 'unknown',
+        locations: binding.locations || [],
+        distributions: binding.distributions || [],
+        associated_findings: binding.associated_findings || [],
+        severity: null,
+        source: binding.sourceClause || transcript,
+      }));
+
+      // Extract unique findings for entities list (primary only, not associated)
+      const entities = [...new Set(findingBindings.map(b => b.finding).filter(Boolean))];
+
+      return {
+        parser_mode: 'V1_FINDING_INSTANCE',
+        finding_instances: findingInstances,
+        entities: entities,
+        message: `Найдено находок: ${entities.length}. Анализ выполнен (V1 Multi-Finding).`,
+      };
+    }
+
+    return null;
+  } catch (error) {
+    console.warn('[V1_PARSER] Error calling backend:', error.message);
+    return null;
+  }
+}
+
+async function routeParser(transcript) {
+  /**
+   * Route transcript to appropriate parser:
+   * - Multi-finding → V1 Clinical Parser (backend)
+   * - Simple finding → V2 mockParser (frontend)
+   */
+  const isMulti = detectMultiFinding(transcript);
+
+  if (isMulti) {
+    console.log('[ROUTER] Routing to V1 (multi-finding detected)');
+    const v1Result = await parseWithV1(transcript);
+
+    if (v1Result) {
+      return v1Result;
+    }
+
+    console.log('[ROUTER] V1 failed, falling back to V2');
+  }
+
+  // Use V2 mockParser
+  console.log('[ROUTER] Using V2 mockParser');
+  const v2Result = mockParser(transcript);
+  return {
+    parser_mode: 'V2_SIMPLE',
+    entities: v2Result.entities,
+    message: v2Result.message,
+  };
+}
+
+// ========== TRANSCRIPT HANDLER ==========
+
+async function handleTranscript(transcript, setDialogue) {
   console.log('[APP] handleTranscript received:', JSON.stringify(transcript));
 
   console.log('[APP] Adding doctor message to dialogue');
@@ -230,13 +383,13 @@ function handleTranscript(transcript, setDialogue) {
     },
   ]);
 
-  console.log('[APP] Calling mockParser');
-  const result = mockParser(transcript);
-  console.log('[PARSER] mockParser returned:', JSON.stringify(result));
+  console.log('[APP] Routing transcript to parser');
+  const result = await routeParser(transcript);
+  console.log('[ROUTER] Parser returned:', JSON.stringify(result));
 
   console.log('[APP] Dispatching diagnosticsUpdate CustomEvent');
   window.dispatchEvent(new CustomEvent('diagnosticsUpdate', { detail: result }));
-  console.log('[APP] CustomEvent dispatched with:', JSON.stringify(result));
+  console.log('[APP] CustomEvent dispatched with parser_mode:', result.parser_mode);
 
   console.log('[APP] Adding AYRA response to dialogue');
   setDialogue((prev) => [
@@ -256,6 +409,7 @@ export default function MicrophoneButton({ setStatus, setDialogue, setDiagnostic
   const [isListening, setIsListening] = useState(false);
 
   useEffect(() => {
+    console.log('[MIC] MicrophoneButton mounted');
     initializeRecognition(setIsListening, setDialogue);
 
     return () => {

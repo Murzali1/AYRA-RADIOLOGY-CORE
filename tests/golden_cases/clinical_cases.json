@@ -1,0 +1,515 @@
+{
+  "metadata": {
+    "framework_name": "Golden Clinical Validation Framework",
+    "version": "1.0",
+    "purpose": "Validate Cognitive Core quality on real clinical scenarios",
+    "total_cases": 35,
+    "validation_scope": "Activation Mapper → Node Activator → Propagation Engine → Hypothesis Engine → Question Selection Engine"
+  },
+
+  "cases": [
+    {
+      "category": "UIP (Usual Interstitial Pneumonia)",
+      "cases": [
+        {
+          "case_id": "UIP_001",
+          "title": "Типичный UIP паттерн",
+          "description": "Классический UIP с ретикуляцией, сотовой перестройкой, тракционными бронхоэктазами в нижних долях",
+          "input_findings": [
+            "ретикуляция в нижних долях",
+            "сотовая перестройка",
+            "тракционные бронхоэктазы",
+            "субплеврально",
+            "двусторонне"
+          ],
+          "expected_nodes": ["reticulation", "honeycombing", "traction_bronchiectasis", "bilateral_lower_lobes", "subpleural_distribution"],
+          "expected_patterns": ["fibrotic_ild_pattern", "uip_pattern"],
+          "expected_hypothesis": "UIP-паттерн",
+          "expected_next_question_target": "architectural_distortion",
+          "clinical_confidence": 0.9
+        },
+        {
+          "case_id": "UIP_002",
+          "title": "UIP с архитектурной деформацией",
+          "description": "UIP паттерн с явной архитектурной деформацией и уменьшением объёма",
+          "input_findings": [
+            "ретикуляция",
+            "сотовая перестройка",
+            "тракционные бронхоэктазы",
+            "архитектурная деформация",
+            "уменьшение объёма нижних долей",
+            "субплеврально",
+            "нижние доли",
+            "двусторонне"
+          ],
+          "expected_nodes": ["reticulation", "honeycombing", "traction_bronchiectasis", "architectural_distortion", "bilateral_lower_lobes"],
+          "expected_patterns": ["fibrotic_ild_pattern", "uip_pattern"],
+          "expected_hypothesis": "UIP-паттерн",
+          "expected_next_question_target": "pleurisy_or_effusion",
+          "clinical_confidence": 0.95
+        },
+        {
+          "case_id": "UIP_003",
+          "title": "UIP при ограниченной информации",
+          "description": "Ретикуляция и сотовая перестройка без тракционных бронхоэктазов (ограниченная визуальная информация)",
+          "input_findings": [
+            "ретикуляция в нижних долях",
+            "сотовая перестройка",
+            "субплеврально",
+            "двусторонне"
+          ],
+          "expected_nodes": ["reticulation", "honeycombing", "bilateral_lower_lobes", "subpleural_distribution"],
+          "expected_patterns": ["fibrotic_ild_pattern"],
+          "expected_hypothesis": "Фиброзирующее ИЗЛ (паттерн требует уточнения)",
+          "expected_next_question_target": "traction_bronchiectasis",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "NSIP (Non-Specific Interstitial Pneumonia)",
+      "cases": [
+        {
+          "case_id": "NSIP_001",
+          "title": "Типичный NSIP паттерн",
+          "description": "NSIP с матовым стеклом и минимальной ретикуляцией, без сотовой перестройки",
+          "input_findings": [
+            "матовое стекло в нижних долях",
+            "ретикуляция слабо выраженная",
+            "перибронховаскулярное распределение",
+            "двусторонне"
+          ],
+          "expected_nodes": ["ground_glass", "reticulation", "bilateral_lower_lobes", "peribronchovascular_distribution"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "consolidation",
+          "clinical_confidence": 0.70
+        },
+        {
+          "case_id": "NSIP_002",
+          "title": "NSIP с ограниченным фиброзом",
+          "description": "NSIP с матовым стеклом и редкой ретикуляцией, без тракционных бронхоэктазов",
+          "input_findings": [
+            "матовое стекло диффузное",
+            "минимальная ретикуляция",
+            "отсутствие консолидации",
+            "отсутствие сотовой перестройки",
+            "двусторонне"
+          ],
+          "expected_nodes": ["ground_glass", "reticulation", "bilateral_lower_lobes"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "distribution_pattern",
+          "clinical_confidence": 0.60
+        }
+      ]
+    },
+
+    {
+      "category": "Организующаяся пневмония (OP)",
+      "cases": [
+        {
+          "case_id": "OP_001",
+          "title": "OP с консолидацией и воздушной ловушкой",
+          "description": "Организующаяся пневмония с периферической консолидацией и воздушной ловушкой",
+          "input_findings": [
+            "консолидация периферическая",
+            "воздушная ловушка",
+            "матовое стекло",
+            "отсутствие сотовой перестройки",
+            "двусторонне"
+          ],
+          "expected_nodes": ["consolidation", "air_trapping", "ground_glass", "bilateral_lower_lobes"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "pleural_involvement",
+          "clinical_confidence": 0.75
+        },
+        {
+          "case_id": "OP_002",
+          "title": "OP с распределением в перибронховаскулярной зоне",
+          "description": "OP с консолидацией вокруг бронхососудистых пучков",
+          "input_findings": [
+            "консолидация перибронховаскулярная",
+            "отсутствие тракционных бронхоэктазов",
+            "отсутствие сотовой перестройки"
+          ],
+          "expected_nodes": ["consolidation", "peribronchovascular_distribution"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "air_bronchogram",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "Гиперчувствительный пневмонит (HP)",
+      "cases": [
+        {
+          "case_id": "HP_001",
+          "title": "HP с диффузным матовым стеклом",
+          "description": "Гиперчувствительный пневмонит с диффузным матовым стеклом и минимальной ретикуляцией",
+          "input_findings": [
+            "матовое стекло диффузное",
+            "ретикуляция минимальная",
+            "отсутствие консолидации",
+            "отсутствие сотовой перестройки"
+          ],
+          "expected_nodes": ["ground_glass", "reticulation"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "mosaic_attenuation",
+          "clinical_confidence": 0.60
+        }
+      ]
+    },
+
+    {
+      "category": "Внебольничная пневмония (CAP)",
+      "cases": [
+        {
+          "case_id": "CAP_001",
+          "title": "Типичная очаговая консолидация",
+          "description": "Очаговая консолидация в одной зоне, классическая внебольничная пневмония",
+          "input_findings": [
+            "консолидация очаговая в верхней доле справа",
+            "воздушная бронхограмма присутствует",
+            "отсутствие плеврального выпота"
+          ],
+          "expected_nodes": ["consolidation", "right_upper_lobe", "air_bronchogram"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "fever_history",
+          "clinical_confidence": 0.85
+        }
+      ]
+    },
+
+    {
+      "category": "Вирусная пневмония",
+      "cases": [
+        {
+          "case_id": "VIRAL_001",
+          "title": "Вирусная пневмония с матовым стеклом и консолидацией",
+          "description": "Вирусная пневмония с перибронховаскулярной консолидацией и матовым стеклом",
+          "input_findings": [
+            "матовое стекло перибронховаскулярное",
+            "консолидация пятнистая",
+            "воздушная ловушка"
+          ],
+          "expected_nodes": ["ground_glass", "consolidation", "peribronchovascular_distribution", "air_trapping"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "timeline_acute",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "Туберкулёз",
+      "cases": [
+        {
+          "case_id": "TB_001",
+          "title": "Туберкулёз верхушечно-сегментарный",
+          "description": "Активный ТБ с очаговой консолидацией в верхних долях",
+          "input_findings": [
+            "консолидация в верхней доле",
+            "консолидация в S1 справа",
+            "небольшая полость",
+            "отсутствие плеврального выпота"
+          ],
+          "expected_nodes": ["consolidation", "right_upper_lobe", "cavitation"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "sputum_smear",
+          "clinical_confidence": 0.80
+        }
+      ]
+    },
+
+    {
+      "category": "Солидные узлы",
+      "cases": [
+        {
+          "case_id": "SOLID_NODULE_001",
+          "title": "Солидный узел с четкими границами",
+          "description": "Солидный узел размером 10 мм с четкими границами в верхней доле",
+          "input_findings": [
+            "солидный узел размером 10 мм",
+            "чёткие границы",
+            "в верхней доле справа",
+            "отсутствие окружающего матового стекла"
+          ],
+          "expected_nodes": ["pulmonary_nodule", "right_upper_lobe", "size_10mm"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "nodule_characteristics",
+          "clinical_confidence": 0.65
+        },
+        {
+          "case_id": "SOLID_NODULE_002",
+          "title": "Солидный узел размером 20 мм",
+          "description": "Солидный узел размером 20 мм с неровными границами",
+          "input_findings": [
+            "солидный узел размером 20 мм",
+            "неровные границы",
+            "в нижней доле слева"
+          ],
+          "expected_nodes": ["pulmonary_nodule", "left_lower_lobe", "size_20mm"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "malignancy_risk",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "Субсолидные узлы",
+      "cases": [
+        {
+          "case_id": "SUBSOLID_001",
+          "title": "Чистое матовое стекло (pure GGO)",
+          "description": "Чистый узел из матового стекла без твёрдого компонента",
+          "input_findings": [
+            "матовое стекло в виде узла",
+            "отсутствие твёрдого ядра",
+            "размером 8 мм",
+            "в верхней доле справа"
+          ],
+          "expected_nodes": ["ground_glass", "right_upper_lobe", "size_8mm"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "nodule_growth",
+          "clinical_confidence": 0.50
+        },
+        {
+          "case_id": "SUBSOLID_002",
+          "title": "Полусолидный узел (part-solid)",
+          "description": "Узел с матовым стеклом и твёрдым компонентом",
+          "input_findings": [
+            "матовое стекло с твёрдым ядром",
+            "размером 15 мм",
+            "плотность смешанная"
+          ],
+          "expected_nodes": ["ground_glass", "pulmonary_nodule", "size_15mm"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "malignancy_probability",
+          "clinical_confidence": 0.65
+        }
+      ]
+    },
+
+    {
+      "category": "Эмфизема",
+      "cases": [
+        {
+          "case_id": "EMPHYSEMA_001",
+          "title": "Центраципетальная эмфизема",
+          "description": "Центраципетальная эмфизема с сохранением дистальных альвеол",
+          "input_findings": [
+            "эмфизема центраципетальная",
+            "преобладание в верхних долях",
+            "отсутствие ретикуляции"
+          ],
+          "expected_nodes": ["emphysema", "bilateral_upper_lobes"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "smoking_status",
+          "clinical_confidence": 0.75
+        },
+        {
+          "case_id": "EMPHYSEMA_002",
+          "title": "Панацинарная эмфизема",
+          "description": "Панацинарная эмфизема с поражением всех лёгких",
+          "input_findings": [
+            "эмфизема панацинарная диффузная",
+            "двусторонне",
+            "сохранены бронхи"
+          ],
+          "expected_nodes": ["emphysema", "bilateral_lungs"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "disease_severity",
+          "clinical_confidence": 0.80
+        }
+      ]
+    },
+
+    {
+      "category": "Air Trapping",
+      "cases": [
+        {
+          "case_id": "AIR_TRAP_001",
+          "title": "Air Trapping при COPD",
+          "description": "Воздушная ловушка на выдохе при COPD",
+          "input_findings": [
+            "воздушная ловушка",
+            "эмфизема",
+            "отсутствие консолидации"
+          ],
+          "expected_nodes": ["air_trapping", "emphysema"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "bronchospasm_reversibility",
+          "clinical_confidence": 0.75
+        }
+      ]
+    },
+
+    {
+      "category": "Tree in Bud",
+      "cases": [
+        {
+          "case_id": "TIB_001",
+          "title": "Tree in Bud паттерн при бронхиолите",
+          "description": "Характерный паттерн при инфекционном бронхиолите или нарушении дренажа",
+          "input_findings": [
+            "дерево на почке паттерн",
+            "перибронховаскулярное распределение",
+            "фокальное поражение в верхней доле"
+          ],
+          "expected_nodes": ["tree_in_bud", "peribronchovascular_distribution", "right_upper_lobe"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "bronchiolitis_timeline",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "Консолидация",
+      "cases": [
+        {
+          "case_id": "CONSOLIDATION_001",
+          "title": "Лобарная консолидация",
+          "description": "Массивная консолидация целой доли",
+          "input_findings": [
+            "консолидация лобарная",
+            "правая верхняя доля",
+            "воздушная бронхограмма"
+          ],
+          "expected_nodes": ["consolidation", "right_upper_lobe", "air_bronchogram"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "fever_duration",
+          "clinical_confidence": 0.85
+        },
+        {
+          "case_id": "CONSOLIDATION_002",
+          "title": "Сегментарная консолидация",
+          "description": "Консолидация сегмента лёгкого",
+          "input_findings": [
+            "консолидация сегментарная в S6 справа",
+            "воздушная бронхограмма",
+            "без плеврального выпота"
+          ],
+          "expected_nodes": ["consolidation", "right_s6", "air_bronchogram"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "bacterial_culture",
+          "clinical_confidence": 0.80
+        }
+      ]
+    },
+
+    {
+      "category": "Полости",
+      "cases": [
+        {
+          "case_id": "CAVITATION_001",
+          "title": "Полость с толстой стенкой",
+          "description": "Кавитирующее поражение с толстой, неровной стенкой",
+          "input_findings": [
+            "полость с толстой стенкой",
+            "стенка неровная",
+            "в верхней доле правого лёгкого",
+            "консолидация вокруг полости"
+          ],
+          "expected_nodes": ["cavitation", "right_upper_lobe", "consolidation"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "infectious_agent",
+          "clinical_confidence": 0.80
+        },
+        {
+          "case_id": "CAVITATION_002",
+          "title": "Полость с тонкой стенкой",
+          "description": "Тонкостенная полость, вероятно буллёза",
+          "input_findings": [
+            "полость с тонкой стенкой",
+            "без окружающей консолидации",
+            "в верхней доле"
+          ],
+          "expected_nodes": ["cavitation", "bilateral_upper_lobes"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "bullous_disease_type",
+          "clinical_confidence": 0.70
+        }
+      ]
+    },
+
+    {
+      "category": "Плевральная патология",
+      "cases": [
+        {
+          "case_id": "PLEURAL_001",
+          "title": "Плевральный выпот при пневмонии",
+          "description": "Паракостальный плевральный выпот с консолидацией лёгкого",
+          "input_findings": [
+            "плевральный выпот",
+            "консолидация верхней доли",
+            "без пневмоторакса"
+          ],
+          "expected_nodes": ["pleural_effusion", "consolidation", "right_upper_lobe"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "effusion_volume",
+          "clinical_confidence": 0.80
+        },
+        {
+          "case_id": "PLEURAL_002",
+          "title": "Массивный плевральный выпот",
+          "description": "Большой объём плеврального выпота, сдавливающий лёгкое",
+          "input_findings": [
+            "плевральный выпот массивный",
+            "ателектаз нижней доли вторичный",
+            "медиастинальный сдвиг"
+          ],
+          "expected_nodes": ["pleural_effusion", "atelectasis", "bilateral_lower_lobes"],
+          "expected_patterns": [],
+          "expected_hypothesis": null,
+          "expected_next_question_target": "effusion_aspiration",
+          "clinical_confidence": 0.85
+        }
+      ]
+    },
+
+    {
+      "category": "Комбинированные паттерны",
+      "cases": [
+        {
+          "case_id": "COMBINED_001",
+          "title": "UIP с плевральным поражением",
+          "description": "UIP паттерн плюс плевральный выпот",
+          "input_findings": [
+            "ретикуляция в нижних долях",
+            "сотовая перестройка",
+            "плевральный выпот слева"
+          ],
+          "expected_nodes": ["reticulation", "honeycombing", "bilateral_lower_lobes", "pleural_effusion"],
+          "expected_patterns": ["fibrotic_ild_pattern"],
+          "expected_hypothesis": "UIP-паттерн",
+          "expected_next_question_target": "effusion_characteristics",
+          "clinical_confidence": 0.80
+        }
+      ]
+    }
+  ]
+}

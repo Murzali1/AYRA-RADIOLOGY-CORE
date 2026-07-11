@@ -11,7 +11,7 @@ Architecture:
             └─ GraphState (existing permanent graph)
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 import uuid
 from datetime import datetime
 
@@ -32,6 +32,7 @@ from .types import (
     ContradictionDetectorConfig,
     ContradictionReport,
     CheckGeneratorConfig,
+    CheckEffectPreview,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -475,6 +476,56 @@ class CognitiveSession:
         check = self.check_generator.answer_check(
             check_id, answer, confidence, self.iteration
         )
+
+        if check:
+            event_type = ActivationEventType.CHECK_ANSWERED
+            if answer == "UNCERTAIN":
+                event_type = ActivationEventType.CHECK_UNRESOLVED
+
+            evidence = ActivationEvidence(
+                edge_id=check_id,
+                reason=f"Check answered: {answer}",
+                iteration=self.iteration,
+                event_type=event_type,
+                contribution=confidence,
+            )
+            self.history.record_activation_event(f"_check_{check_id}", evidence)
+
+        return check is not None
+
+    def preview_answer(
+        self, check_id: str, answer: str, confidence: float
+    ) -> Optional[Dict]:
+        """Preview effect of answering a check (observe-only)"""
+        preview = self.check_generator.preview_answer(check_id, answer, confidence)
+
+        if preview:
+            evidence = ActivationEvidence(
+                edge_id=check_id,
+                reason=f"Check effect preview: {answer}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CHECK_EFFECT_PREVIEWED,
+                contribution=confidence,
+            )
+            self.history.record_activation_event(f"_preview_{check_id}", evidence)
+
+            return preview.to_dict()
+
+        return None
+
+    def skip_check(self, check_id: str) -> bool:
+        """Skip a check"""
+        check = self.check_generator.skip_check(check_id, self.iteration)
+
+        if check:
+            evidence = ActivationEvidence(
+                edge_id=check_id,
+                reason="Check skipped",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CHECK_SKIPPED,
+            )
+            self.history.record_activation_event(f"_check_{check_id}", evidence)
+
         return check is not None
 
     def get_reasoning_trace(self) -> List[ReasoningStep]:

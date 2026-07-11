@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parser Validation — AYRA Radiology</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .panel h2 {
+            color: #333;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .input-section textarea {
+            width: 100%;
+            height: 300px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        .input-section textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-validate {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-validate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-validate:active {
+            transform: translateY(0);
+        }
+
+        .btn-clear {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-clear:hover {
+            background: #e0e0e0;
+        }
+
+        .output-section {
+            display: none;
+        }
+
+        .output-section.active {
+            display: block;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+
+        .status.loading {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .status.success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .result-card {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .result-card h3 {
+            color: #333;
+            font-size: 0.95em;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .result-items {
+            list-style: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .result-items li {
+            padding: 6px 0;
+            color: #555;
+            font-size: 0.9em;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .result-items li:last-child {
+            border-bottom: none;
+        }
+
+        .result-items li:before {
+            content: "✓ ";
+            color: #667eea;
+            font-weight: 600;
+            margin-right: 5px;
+        }
+
+        .summary-stats {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 12px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .stat-number {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #999;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+
+        .bindings-section {
+            margin-top: 20px;
+        }
+
+        .bindings-section h3 {
+            color: #333;
+            font-size: 1.1em;
+            margin-bottom: 12px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .binding-item {
+            background: #f9f9f9;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border-left: 4px solid #764ba2;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .binding-finding {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .binding-detail {
+            color: #666;
+            margin-top: 5px;
+            margin-left: 10px;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #c62828;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 40px;
+            font-size: 0.9em;
+        }
+
+        .example-button {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            margin-top: 10px;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .example-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔬 Parser Validation</h1>
+            <p>AYRA CT Report Parser — Extract and Analyze Radiology Findings</p>
+        </div>
+
+        <div class="main-grid">
+            <!-- Input Panel -->
+            <div class="panel input-panel">
+                <h2>📝 CT Report Input</h2>
+                <div class="input-section">
+                    <textarea id="input-text" placeholder="Paste full CT report here (2-4 paragraphs)...
+
+Example:
+КТ органов грудной клетки: В субплевральных отделах верхних долей обоих легких определяются участки матового стекла без консолидации. Плевральные выпоты отсутствуют. В нижних долях видна ретикуляция, сотовые изменения отсутствуют."></textarea>
+                </div>
+                <div class="button-group">
+                    <button class="btn-validate" onclick="validateParser()">Validate Parser</button>
+                    <button class="btn-clear" onclick="clearInput()">Clear</button>
+                </div>
+                <button class="example-button" onclick="loadExample()">Load Example Report</button>
+            </div>
+
+            <!-- Output Panel -->
+            <div class="panel output-panel">
+                <h2>📊 Parser Results</h2>
+                <div id="output-section" class="output-section">
+                    <div id="status-message"></div>
+                    <div id="output-content"></div>
+                </div>
+                <div id="error-section" style="display: none;">
+                    <div class="error-message" id="error-message"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>AYRA Radiology Parser v1.0 — Clinical Grade Text Extraction</p>
+        <p style="margin-top: 10px; opacity: 0.7;">Backend: http://localhost:8000/validate-parser</p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000';
+
+        function clearInput() {
+            document.getElementById('input-text').value = '';
+            document.getElementById('output-section').classList.remove('active');
+            document.getElementById('error-section').style.display = 'none';
+        }
+
+        function loadExample() {
+            const exampleText = `КТ органов грудной клетки выполнена в стандартном режиме.
+
+ЛЕГКИЕ И ПЛЕВРА: В субплевральных отделах верхних долей обоих легких определяются участки матового стекла без признаков консолидации. В нижних долях видны очаги ретикуляции. Плевральные выпоты отсутствуют. Данных за сотовые изменения не получено.
+
+СРЕДОСТЕНИЕ: Размеры лимфатических узлов в пределах нормы. Признаков выпота в полости перикарда не выявлено.
+
+ЗАКЛЮЧЕНИЕ: КТ-картина соответствует наличию изменений, требующих клинико-лабораторной корреляции.`;
+            document.getElementById('input-text').value = exampleText;
+        }
+
+        async function validateParser() {
+            const inputText = document.getElementById('input-text').value.trim();
+
+            if (!inputText) {
+                showError('Please enter CT report text');
+                return;
+            }
+
+            // Show loading status
+            const outputSection = document.getElementById('output-section');
+            const statusMessage = document.getElementById('status-message');
+            outputSection.classList.add('active');
+            statusMessage.innerHTML = '<div class="status loading"><span class="spinner"></span>Analyzing report...</div>';
+            document.getElementById('error-section').style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/validate-parser`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ input_text: inputText })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayResults(data.parser_validation);
+
+            } catch (error) {
+                showError(`Error: ${error.message}`);
+            }
+        }
+
+        function showError(message) {
+            const errorSection = document.getElementById('error-section');
+            const errorMessage = document.getElementById('error-message');
+            errorMessage.textContent = message;
+            errorSection.style.display = 'block';
+            document.getElementById('output-section').classList.remove('active');
+        }
+
+        function displayResults(validation) {
+            const statusMessage = document.getElementById('status-message');
+            const outputContent = document.getElementById('output-content');
+            const extracted = validation.extracted;
+            const summary = validation.summary;
+
+            statusMessage.innerHTML = '<div class="status success">✓ Parser analysis complete</div>';
+
+            let html = `
+                <div class="summary-stats">
+                    <div class="stats-row">
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_findings}</div>
+                            <div class="stat-label">Findings</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_negated}</div>
+                            <div class="stat-label">Negated</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_locations}</div>
+                            <div class="stat-label">Locations</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_distributions}</div>
+                            <div class="stat-label">Distributions</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_bindings}</div>
+                            <div class="stat-label">Bindings</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-number">${summary.total_clauses}</div>
+                            <div class="stat-label">Clauses</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="results-grid">
+                    <div class="result-card">
+                        <h3>✓ Positive Findings</h3>
+                        <ul class="result-items">
+                            ${extracted.findings.length > 0
+                                ? extracted.findings.map(f => `<li>${f}</li>`).join('')
+                                : '<li style="opacity: 0.5;">None detected</li>'}
+                        </ul>
+                    </div>
+
+                    <div class="result-card">
+                        <h3>✗ Negated Findings</h3>
+                        <ul class="result-items">
+                            ${extracted.negated_findings.length > 0
+                                ? extracted.negated_findings.map(f => `<li>${f}</li>`).join('')
+                                : '<li style="opacity: 0.5;">None detected</li>'}
+                        </ul>
+                    </div>
+
+                    <div class="result-card">
+                        <h3>📍 Locations</h3>
+                        <ul class="result-items">
+                            ${extracted.locations.length > 0
+                                ? extracted.locations.map(l => `<li>${l}</li>`).join('')
+                                : '<li style="opacity: 0.5;">None detected</li>'}
+                        </ul>
+                    </div>
+
+                    <div class="result-card">
+                        <h3>🔄 Distributions</h3>
+                        <ul class="result-items">
+                            ${extracted.distributions.length > 0
+                                ? extracted.distributions.map(d => `<li>${d}</li>`).join('')
+                                : '<li style="opacity: 0.5;">None detected</li>'}
+                        </ul>
+                    </div>
+                </div>
+            `;
+
+            // Add finding bindings section
+            if (validation.finding_bindings.length > 0) {
+                html += `
+                    <div class="bindings-section">
+                        <h3>🔗 Finding Bindings</h3>
+                        ${validation.finding_bindings.map(binding => `
+                            <div class="binding-item">
+                                <div class="binding-finding">${binding.finding}</div>
+                                <div class="binding-detail">
+                                    ${binding.locations.length > 0 ? `📍 Locations: ${binding.locations.join(', ')}` : ''}
+                                    ${binding.distributions.length > 0 ? `<br>🔄 Distributions: ${binding.distributions.join(', ')}` : ''}
+                                    <br>📄 Source: "${binding.sourceClause}"
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            // Add negated bindings section
+            if (validation.negated_bindings.length > 0) {
+                html += `
+                    <div class="bindings-section">
+                        <h3>✗ Negated Bindings</h3>
+                        ${validation.negated_bindings.map(binding => `
+                            <div class="binding-item" style="border-left-color: #f57c00;">
+                                <div class="binding-finding" style="color: #f57c00;">${binding.finding}</div>
+                                <div class="binding-detail">
+                                    📄 Source: "${binding.sourceClause}"
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+
+            outputContent.innerHTML = html;
+        }
+    </script>
+</body>
+</html>

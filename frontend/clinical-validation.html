@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Validation — Parser Error Log</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: #1a1a1a;
+            margin-bottom: 10px;
+            border-bottom: 3px solid #2563eb;
+            padding-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-title::before {
+            content: '📋';
+            font-size: 18px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            resize: vertical;
+            min-height: 100px;
+            background: #fafafa;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .parser-output {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .output-section {
+            margin-bottom: 12px;
+        }
+
+        .output-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .output-content {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            color: #1a1a1a;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border-left: 3px solid #2563eb;
+        }
+
+        .empty-state {
+            color: #999;
+            font-style: italic;
+            padding: 8px;
+        }
+
+        .validation-form {
+            background: #f0f4ff;
+            border: 1px solid #dbeafe;
+            border-radius: 6px;
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-bottom: 8px;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .radio-option input[type="radio"] {
+            cursor: pointer;
+            width: 18px;
+            height: 18px;
+        }
+
+        .radio-option label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .error-section {
+            background: #fef2f2;
+            border: 1px solid #fee2e2;
+            border-radius: 6px;
+            padding: 15px;
+            display: none;
+        }
+
+        .error-section.visible {
+            display: block;
+        }
+
+        .error-type-select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            background: white;
+        }
+
+        .error-type-select:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .error-comment-area {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: sans-serif;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 80px;
+            margin-top: 10px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .save-btn {
+            background: #16a34a;
+            flex: 1;
+        }
+
+        .save-btn:hover {
+            background: #15803d;
+        }
+
+        .reset-btn {
+            background: #6b7280;
+            flex: 1;
+        }
+
+        .reset-btn:hover {
+            background: #4b5563;
+        }
+
+        .status-message {
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            display: none;
+            font-size: 14px;
+        }
+
+        .status-message.success {
+            background: #dcfce7;
+            border: 1px solid #86efac;
+            color: #166534;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #fee2e2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
+            display: block;
+        }
+
+        .validation-history {
+            margin-top: 40px;
+            padding-top: 40px;
+            border-top: 2px solid #e5e7eb;
+        }
+
+        .history-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a1a;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .history-title::before {
+            content: '📊';
+            font-size: 18px;
+        }
+
+        .history-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 15px;
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2563eb;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            margin-top: 5px;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #2563eb;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .timestamp {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Clinical Validation — Parser Error Accumulation</h1>
+        <p class="subtitle">Collect real parser errors from clinical protocols. No AI. No auto-correction. Pure error logging.</p>
+
+        <!-- Input Section -->
+        <div class="section">
+            <div class="section-title">CT Protocol Input</div>
+            <textarea id="ctProtocol" placeholder="Paste CT protocol text here..."></textarea>
+            <button onclick="parseProtocol()" style="margin-top: 10px;">Parse Protocol</button>
+            <div id="statusMessage" class="status-message"></div>
+        </div>
+
+        <!-- Parser Output Section -->
+        <div class="section">
+            <div class="section-title">Parser Output</div>
+            <div class="parser-output" id="parserOutput">
+                <div style="color: #999; font-style: italic;">Parser output will appear here after parsing</div>
+            </div>
+        </div>
+
+        <!-- Validation Section -->
+        <div class="section">
+            <div class="section-title">Clinical Validation</div>
+            <div class="validation-form">
+                <div class="radio-group">
+                    <div class="radio-option">
+                        <input type="radio" id="correctRadio" name="validation" value="correct" onchange="updateValidation()">
+                        <label for="correctRadio">✓ Correct (correct extraction)</label>
+                    </div>
+                    <div class="radio-option">
+                        <input type="radio" id="errorRadio" name="validation" value="error" onchange="updateValidation()">
+                        <label for="errorRadio">✗ Error (incorrect extraction)</label>
+                    </div>
+                </div>
+
+                <!-- Error Details Section -->
+                <div class="error-section" id="errorSection">
+                    <div class="form-group">
+                        <label>Error Type</label>
+                        <select class="error-type-select" id="errorType">
+                            <option value="">-- Select error type --</option>
+                            <option value="finding">Finding (missed or false positive)</option>
+                            <option value="location">Location (wrong lobe/laterality)</option>
+                            <option value="distribution">Distribution (wrong pattern)</option>
+                            <option value="negation">Negation (missed or wrong negation)</option>
+                            <option value="binding">Binding (wrong relationship)</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Doctor's Comment</label>
+                        <textarea class="error-comment-area" id="errorComment" placeholder="Explain what's wrong..."></textarea>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="save-btn" onclick="saveError()">Save Error</button>
+                        <button class="reset-btn" onclick="resetForm()">Reset</button>
+                    </div>
+                </div>
+
+                <!-- Correct Section -->
+                <div id="correctSection" style="text-align: center; color: #16a34a; font-weight: 600; display: none; padding: 20px; background: #dcfce7; border-radius: 6px;">
+                    ✓ Parser output validated as correct
+                    <div class="button-group">
+                        <button class="reset-btn" onclick="resetForm()" style="margin-top: 10px;">Load Another Protocol</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div class="validation-history">
+            <div class="history-title">Validation History & Statistics</div>
+            <button onclick="loadHistory()">Load History</button>
+            <div id="historyStats" style="margin-top: 15px;"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentParseResult = null;
+
+        async function parseProtocol() {
+            const protocol = document.getElementById('ctProtocol').value.trim();
+            if (!protocol) {
+                showStatus('Please enter a CT protocol', 'error');
+                return;
+            }
+
+            showStatus('Parsing...', 'info');
+
+            try {
+                const response = await fetch('http://localhost:8000/validate-parser', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ input_text: protocol })
+                });
+
+                if (!response.ok) throw new Error('Parse failed');
+
+                const data = await response.json();
+                currentParseResult = {
+                    protocol: protocol,
+                    parseResult: data,
+                    timestamp: new Date().toISOString()
+                };
+
+                displayParserOutput(data);
+                resetForm();
+                showStatus('Protocol parsed successfully', 'success');
+            } catch (error) {
+                showStatus('Error parsing protocol: ' + error.message, 'error');
+            }
+        }
+
+        function displayParserOutput(data) {
+            let html = '';
+
+            if (data.findingBindings && data.findingBindings.length > 0) {
+                html += '<div class="output-section">';
+                html += '<div class="output-label">Positive Findings</div>';
+                html += '<div class="output-content">';
+                data.findingBindings.forEach(binding => {
+                    html += `<div>• ${binding.finding}`;
+                    if (binding.locations.length > 0) {
+                        html += ` → ${binding.locations.join(', ')}`;
+                    }
+                    if (binding.distributions.length > 0) {
+                        html += ` [${binding.distributions.join(', ')}]`;
+                    }
+                    html += '</div>';
+                });
+                html += '</div></div>';
+            } else {
+                html += '<div class="output-section"><div class="output-label">Positive Findings</div>';
+                html += '<div class="output-content empty-state">(no findings detected)</div></div>';
+            }
+
+            if (data.negatedBindings && data.negatedBindings.length > 0) {
+                html += '<div class="output-section">';
+                html += '<div class="output-label">Negated Findings</div>';
+                html += '<div class="output-content">';
+                data.negatedBindings.forEach(binding => {
+                    html += `<div>✗ ${binding.finding}</div>`;
+                });
+                html += '</div></div>';
+            }
+
+            if (data.clauseDebug && data.clauseDebug.length > 0) {
+                html += '<div class="output-section">';
+                html += '<div class="output-label">Clause Debug</div>';
+                html += '<div class="output-content" style="font-size: 12px;">';
+                data.clauseDebug.forEach((clause, idx) => {
+                    html += `<div><strong>Clause ${idx + 1}:</strong> "${clause.text}"</div>`;
+                    html += `<div style="margin-left: 16px; color: #666;">`;
+                    if (clause.findings.length > 0) html += `Findings: ${clause.findings.join(', ')}<br>`;
+                    if (clause.negated_findings.length > 0) html += `Negated: ${clause.negated_findings.join(', ')}<br>`;
+                    if (clause.location && Object.keys(clause.location).length > 0) html += `Location: ${JSON.stringify(clause.location)}<br>`;
+                    if (clause.distribution.length > 0) html += `Distribution: ${clause.distribution.join(', ')}<br>`;
+                    html += '</div>';
+                });
+                html += '</div></div>';
+            }
+
+            document.getElementById('parserOutput').innerHTML = html;
+        }
+
+        function updateValidation() {
+            const selected = document.querySelector('input[name="validation"]:checked').value;
+
+            if (selected === 'error') {
+                document.getElementById('errorSection').classList.add('visible');
+                document.getElementById('correctSection').style.display = 'none';
+            } else {
+                document.getElementById('errorSection').classList.remove('visible');
+                document.getElementById('correctSection').style.display = 'block';
+            }
+        }
+
+        async function saveError() {
+            if (!currentParseResult) {
+                showStatus('No protocol parsed', 'error');
+                return;
+            }
+
+            const errorType = document.getElementById('errorType').value;
+            const errorComment = document.getElementById('errorComment').value.trim();
+
+            if (!errorType) {
+                showStatus('Please select error type', 'error');
+                return;
+            }
+
+            if (!errorComment) {
+                showStatus('Please add a comment', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('http://localhost:8000/save-validation-error', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        protocol: currentParseResult.protocol,
+                        parserOutput: currentParseResult.parseResult,
+                        errorType: errorType,
+                        doctorComment: errorComment,
+                        timestamp: currentParseResult.timestamp
+                    })
+                });
+
+                if (!response.ok) throw new Error('Save failed');
+
+                showStatus('✓ Error logged successfully', 'success');
+                document.getElementById('ctProtocol').value = '';
+                resetForm();
+                currentParseResult = null;
+                await loadHistory();
+            } catch (error) {
+                showStatus('Error saving: ' + error.message, 'error');
+            }
+        }
+
+        function resetForm() {
+            document.querySelectorAll('input[name="validation"]').forEach(r => r.checked = false);
+            document.getElementById('errorType').value = '';
+            document.getElementById('errorComment').value = '';
+            document.getElementById('errorSection').classList.remove('visible');
+            document.getElementById('correctSection').style.display = 'none';
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('http://localhost:8000/get-validation-history');
+                if (!response.ok) throw new Error('Failed to load');
+
+                const data = await response.json();
+                displayHistory(data);
+            } catch (error) {
+                document.getElementById('historyStats').innerHTML =
+                    `<div class="status-message error">Error loading history: ${error.message}</div>`;
+            }
+        }
+
+        function displayHistory(data) {
+            if (!data.errors || data.errors.length === 0) {
+                document.getElementById('historyStats').innerHTML =
+                    '<div style="color: #999; text-align: center; padding: 20px;">No validation errors logged yet</div>';
+                return;
+            }
+
+            const errorCounts = {
+                finding: 0,
+                location: 0,
+                distribution: 0,
+                negation: 0,
+                binding: 0,
+                other: 0
+            };
+
+            data.errors.forEach(err => {
+                errorCounts[err.errorType] = (errorCounts[err.errorType] || 0) + 1;
+            });
+
+            let html = '<div class="history-stats">';
+            html += `<div class="stat-card"><div class="stat-number">${data.errors.length}</div><div class="stat-label">Total Errors</div></div>`;
+            html += `<div class="stat-card"><div class="stat-number">${errorCounts.finding}</div><div class="stat-label">Finding Errors</div></div>`;
+            html += `<div class="stat-card"><div class="stat-number">${errorCounts.location}</div><div class="stat-label">Location Errors</div></div>`;
+            html += `<div class="stat-card"><div class="stat-number">${errorCounts.distribution}</div><div class="stat-label">Distribution Errors</div></div>`;
+            html += `<div class="stat-card"><div class="stat-number">${errorCounts.negation}</div><div class="stat-label">Negation Errors</div></div>`;
+            html += `<div class="stat-card"><div class="stat-number">${errorCounts.binding}</div><div class="stat-label">Binding Errors</div></div>`;
+            html += '</div>';
+
+            document.getElementById('historyStats').innerHTML = html;
+        }
+
+        function showStatus(message, type) {
+            const el = document.getElementById('statusMessage');
+            el.textContent = message;
+            el.className = 'status-message ' + type;
+            setTimeout(() => el.className = 'status-message', type === 'success' ? 3000 : 5000);
+        }
+
+        // Load history on page load
+        loadHistory();
+    </script>
+</body>
+</html>

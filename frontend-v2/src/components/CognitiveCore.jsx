@@ -612,21 +612,46 @@ export default function CognitiveCore() {
       colorAttr.needsUpdate = true;
     }
 
-    // STEP 5: Sphere breathing and rotation
-    groupRef.current.rotation.y += 0.0002;
+    // STEP 5: Sphere breathing, rotation, and node pulsation
 
-    breathingRef.current.phase += 0.008;
-    const scale = THREE.MathUtils.lerp(
-      breathingRef.current.minScale,
-      breathingRef.current.maxScale,
-      Math.sin(breathingRef.current.phase) * 0.5 + 0.5
-    );
-    groupRef.current.scale.setScalar(scale);
+    // 1. SLOW ROTATION: Create continuous gentle spin
+    groupRef.current.rotation.y += 0.002; // 0.0015–0.0025 range
+    groupRef.current.rotation.x += 0.0004; // 0.0003–0.0006 range
 
-    const wobbleX = Math.sin(timeRef.current * 0.0005) * 0.01;
-    const wobbleZ = Math.cos(timeRef.current * 0.0003) * 0.01;
-    groupRef.current.rotation.x = wobbleX;
-    groupRef.current.rotation.z = wobbleZ;
+    // 2. SOFT BREATHING: Entire structure expands/contracts smoothly (2.5% amplitude)
+    const breathingTime = timeRef.current * 0.6; // Breathing frequency
+    const breathingScale = 1.0 + Math.sin(breathingTime) * 0.025; // 1 ± 2.5%
+    groupRef.current.scale.setScalar(breathingScale);
+
+    // 3. GENTLE NODE PULSATION: Active nodes pulse in brightness (not position)
+    // This is handled in the node color update above (Step 3), but enhance active nodes
+    if (nodesRef.current && nodesRef.current.geometry) {
+      const colorAttr = nodesRef.current.geometry.getAttribute('color');
+      const sizeAttr = nodesRef.current.geometry.getAttribute('size');
+
+      let needsColorUpdate = false;
+      for (let i = 0; i < colorAttr.count; i++) {
+        const entityId = Object.keys(nodePositionsRef.current)[i];
+        if (!entityId) continue;
+
+        const entity = UNIVERSAL_ENTITY_REGISTRY.byId[entityId];
+        if (!entity) continue;
+
+        const isActivated = activatedEntitiesRef.current.has(entityId);
+
+        // For activated nodes: add soft pulsation to size (no coordinate change)
+        if (isActivated) {
+          const pulseTime = timeRef.current * 1.5; // Pulsation frequency
+          const pulseFactor = 1.0 + Math.sin(pulseTime) * 0.15; // 1 ± 15% size variation
+          sizeAttr.setX(i, 3.0 * 2.0 * pulseFactor); // Base 3.0, 2x for active, then pulse
+          needsColorUpdate = true;
+        }
+      }
+
+      if (needsColorUpdate) {
+        sizeAttr.needsUpdate = true;
+      }
+    }
 
     // STEP 6: Broadcast full state for node labels overlay
     // This must happen every frame so labels follow nodes as they rotate/drift

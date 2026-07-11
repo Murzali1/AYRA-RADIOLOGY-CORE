@@ -33,6 +33,8 @@ from .types import (
     CheckGeneratorConfig,
     ExpectedCheckEffect,
     CheckEffectPreview,
+    ExpectedPatternEffect,
+    PatternCheckEffectPreview,
     PatternStatus,
     PatternFeatureRequirement,
     PatternDefinition,
@@ -109,6 +111,8 @@ __all__ = [
     "CheckGeneratorConfig",
     "ExpectedCheckEffect",
     "CheckEffectPreview",
+    "ExpectedPatternEffect",
+    "PatternCheckEffectPreview",
     # Pattern types (Phase B)
     "PatternStatus",
     "PatternFeatureRequirement",

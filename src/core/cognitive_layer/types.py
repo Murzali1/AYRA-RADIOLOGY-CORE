@@ -84,6 +84,11 @@ class ActivationEventType(str, Enum):
     PATTERN_CONFLICTED = "PATTERN_CONFLICTED"
     PATTERN_INSUFFICIENT_DATA = "PATTERN_INSUFFICIENT_DATA"
     PATTERN_DEACTIVATED = "PATTERN_DEACTIVATED"
+    PATTERN_CHECK_GENERATED = "PATTERN_CHECK_GENERATED"
+    PATTERN_CHECK_DEDUPLICATED = "PATTERN_CHECK_DEDUPLICATED"
+    PATTERN_CHECK_PRIORITIZED = "PATTERN_CHECK_PRIORITIZED"
+    PATTERN_EFFECT_PREVIEWED = "PATTERN_EFFECT_PREVIEWED"
+    PATTERN_CONTRADICTION_DETECTED = "PATTERN_CONTRADICTION_DETECTED"
 
 
 class SessionState(str, Enum):
@@ -175,6 +180,7 @@ class CheckType(str, Enum):
     CONFIRM_ABSENCE = "confirm_absence"
     RESOLVE_CONTRADICTION = "resolve_contradiction"
     DISCRIMINATE_HYPOTHESES = "discriminate_hypotheses"
+    DISCRIMINATE_PATTERNS = "discriminate_patterns"
     REVIEW_REQUIRED_EVIDENCE = "review_required_evidence"
 
 
@@ -604,6 +610,62 @@ class CheckEffectPreview:
         }
 
 
+@dataclass(frozen=True)
+class ExpectedPatternEffect:
+    """Expected effect of an answer on a pattern"""
+    pattern_id: str
+    direction: str  # SUPPORT, INHIBIT, NO_CHANGE, REQUEST_MORE_DATA
+    strength: float  # 0.0–1.0
+    reason: str
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "pattern_id": self.pattern_id,
+            "direction": self.direction,
+            "strength": self.strength,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class PatternCheckEffectPreview:
+    """Preview of what answering a pattern-derived check would do"""
+    check_id: str
+    answer: str
+    answer_confidence: float
+
+    # Effects on patterns
+    affected_pattern_ids: Tuple[str, ...] = ()
+    expected_pattern_effects: Tuple[ExpectedPatternEffect, ...] = ()
+
+    # Pattern status after answer
+    would_resolve_pattern_conflicts: Tuple[str, ...] = ()
+    would_leave_unresolved: Tuple[str, ...] = ()
+    would_trigger_re_evaluation: bool = False
+
+    # Explanation
+    explanation: str = ""
+
+    # Metadata
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "check_id": self.check_id,
+            "answer": self.answer,
+            "confidence": self.answer_confidence,
+            "affected_patterns": self.affected_pattern_ids,
+            "effects": [e.to_dict() for e in self.expected_pattern_effects],
+            "would_resolve": self.would_resolve_pattern_conflicts,
+            "would_leave_unresolved": self.would_leave_unresolved,
+            "would_trigger_re_evaluation": self.would_trigger_re_evaluation,
+            "explanation": self.explanation,
+        }
+
+
 @dataclass
 class CheckGeneratorConfig:
     """Configuration for check generator"""
@@ -620,6 +682,10 @@ class CheckGeneratorConfig:
     weight_severity: float = 0.30
     weight_output_blocking: float = 0.20
     weight_affected_hypotheses: float = 0.15
+    # Pattern weighting
+    weight_critical_missing_pattern: float = 0.40
+    weight_pattern_conflict: float = 0.35
+    weight_discriminating_pattern: float = 0.30
 
 
 # ===== Contradiction Detection Types =====

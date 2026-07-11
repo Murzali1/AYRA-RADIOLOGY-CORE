@@ -2,10 +2,11 @@
 Pattern Engine for diagnostic pattern evaluation (Phase B: PATTERN Layer)
 
 Evaluates morphological patterns from FEATURE activations in observe-only mode.
+Generates checks for missing/conflicting features.
 Does not modify GraphState or CognitiveSession state.
 """
 
-from typing import Dict, List, Mapping, Optional, Sequence
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 from datetime import datetime
 
 from .types import (
@@ -14,8 +15,16 @@ from .types import (
     PatternEvaluation,
     PatternStatus,
     PatternFeatureRequirement,
+    PatternCheckEffectPreview,
+    ExpectedPatternEffect,
     NodeActivationState,
     ContextFact,
+    CheckOption,
+    CognitiveCheck,
+    CheckType,
+    CheckStatus,
+    CheckSource,
+    ContradictionSeverity,
 )
 
 
@@ -139,7 +148,301 @@ class PatternEngine:
         self.last_evaluation = None
         self.evaluation_count = 0
 
+    # ===== Check Generation =====
+
+    def generate_checks_for_pattern(
+        self, evaluation: PatternEvaluation, pattern: PatternDefinition
+    ) -> List[CognitiveCheck]:
+        """Generate checks for a single pattern evaluation"""
+        checks = []
+
+        # Missing critical required features
+        if evaluation.blocked_by_critical_missing:
+            for feature_id in evaluation.blocked_by_critical_missing:
+                check = self._create_check_for_missing_feature(
+                    feature_id, evaluation, pattern
+                )
+                if check:
+                    checks.append(check)
+
+        # Conflicting features
+        if evaluation.matched_conflicting_features:
+            for feature_id in evaluation.matched_conflicting_features:
+                check = self._create_check_for_conflicting_feature(
+                    feature_id, evaluation, pattern
+                )
+                if check:
+                    checks.append(check)
+
+        # Unknown scope/distribution for matching features
+        for feature_id in evaluation.matched_required_features:
+            check = self._create_check_for_unverified_scope(
+                feature_id, evaluation, pattern
+            )
+            if check:
+                checks.append(check)
+
+        return checks
+
+    def generate_checks_for_all_patterns(
+        self, evaluations: List[PatternEvaluation], patterns: Optional[Dict[str, PatternDefinition]] = None
+    ) -> List[CognitiveCheck]:
+        """Generate checks for all pattern evaluations"""
+        if patterns is None:
+            patterns = self.patterns
+
+        all_checks = []
+
+        for evaluation in evaluations:
+            pattern = patterns.get(evaluation.pattern_id)
+            if pattern:
+                checks = self.generate_checks_for_pattern(evaluation, pattern)
+                all_checks.extend(checks)
+
+        # Find competing patterns
+        active_patterns = [e for e in evaluations if e.status in (
+            PatternStatus.ACTIVE, PatternStatus.PROBABLE
+        )]
+        if len(active_patterns) > 1:
+            competing_check = self._create_competing_patterns_check(
+                active_patterns, patterns
+            )
+            if competing_check:
+                all_checks.append(competing_check)
+
+        return all_checks
+
+    def preview_check_effect(
+        self,
+        check_id: str,
+        answer: str,
+        answer_confidence: float,
+        evaluations: List[PatternEvaluation],
+        patterns: Optional[Dict[str, PatternDefinition]] = None,
+    ) -> Optional[PatternCheckEffectPreview]:
+        """Preview effect of answering a check on patterns"""
+        if patterns is None:
+            patterns = self.patterns
+
+        affected_patterns = set()
+        expected_effects = []
+        would_resolve_conflicts = []
+        would_leave_unresolved = []
+
+        # Determine which patterns would be affected by this answer
+        for evaluation in evaluations:
+            affected = False
+
+            # Check if this check relates to pattern
+            if any(check_id.startswith(f"check_{evaluation.pattern_id}") for _ in [1]):
+                affected = True
+                affected_patterns.add(evaluation.pattern_id)
+
+                # Predict effect based on answer and pattern state
+                if "missing" in check_id:
+                    direction = "SUPPORT" if answer == "yes" else "INHIBIT"
+                    strength = 0.7 * answer_confidence
+                    reason = f"Presence confirmed for critical feature"
+                elif "conflict" in check_id:
+                    direction = "INHIBIT" if answer == "yes" else "NO_CHANGE"
+                    strength = 0.8 * answer_confidence
+                    reason = f"Conflict resolved by clarification"
+                else:
+                    direction = "NO_CHANGE"
+                    strength = 0.0
+                    reason = "Effect on pattern unclear"
+
+                effect = ExpectedPatternEffect(
+                    pattern_id=evaluation.pattern_id,
+                    direction=direction,
+                    strength=strength,
+                    reason=reason,
+                )
+                expected_effects.append(effect)
+
+                # Track conflicts
+                if evaluation.status == PatternStatus.CONFLICTED:
+                    if answer == "no":
+                        would_resolve_conflicts.append(evaluation.pattern_id)
+                    else:
+                        would_leave_unresolved.append(evaluation.pattern_id)
+
+        return PatternCheckEffectPreview(
+            check_id=check_id,
+            answer=answer,
+            answer_confidence=answer_confidence,
+            affected_pattern_ids=tuple(sorted(affected_patterns)),
+            expected_pattern_effects=tuple(expected_effects),
+            would_resolve_pattern_conflicts=tuple(sorted(would_resolve_conflicts)),
+            would_leave_unresolved=tuple(sorted(would_leave_unresolved)),
+            would_trigger_re_evaluation=len(affected_patterns) > 0,
+            explanation=f"Answer would affect {len(affected_patterns)} pattern(s)",
+        )
+
     # ===== Private Methods =====
+
+    def _create_check_for_missing_feature(
+        self,
+        feature_id: str,
+        evaluation: PatternEvaluation,
+        pattern: PatternDefinition,
+    ) -> Optional[CognitiveCheck]:
+        """Create a check for a missing required feature"""
+        check_id = f"check_{evaluation.pattern_id}_missing_{feature_id}"
+
+        # Find feature requirement
+        feature_req = None
+        for req in pattern.required_features:
+            if req.feature_id == feature_id:
+                feature_req = req
+                break
+
+        if not feature_req:
+            return None
+
+        check = CognitiveCheck(
+            id=check_id,
+            check_type=CheckType.CONFIRM_PRESENCE,
+            status=CheckStatus.PROPOSED,
+            title=f"Confirm {feature_id}",
+            question=f"Verify presence of {feature_id} for {pattern.label}",
+            reason=f"Critical feature missing: {feature_req.reason}",
+            priority=0.9,
+            severity=ContradictionSeverity.HIGH,
+            source_contradiction_ids=(),
+            affected_hypothesis_ids=(evaluation.pattern_id,),
+            target_node_id=feature_id,
+            answer_options=(
+                CheckOption(value="yes", label="Present", effect="SUPPORT"),
+                CheckOption(value="no", label="Absent", effect="INHIBIT"),
+                CheckOption(value="unclear", label="Unclear", effect="REQUEST_MORE_DATA"),
+            ),
+            recommended_source=CheckSource.IMAGE,
+            expected_information_gain=0.8,
+            would_block_output=True,
+            metadata={"pattern_id": evaluation.pattern_id, "feature_id": feature_id},
+        )
+
+        return check
+
+    def _create_check_for_conflicting_feature(
+        self,
+        feature_id: str,
+        evaluation: PatternEvaluation,
+        pattern: PatternDefinition,
+    ) -> Optional[CognitiveCheck]:
+        """Create a check for a conflicting feature"""
+        check_id = f"check_{evaluation.pattern_id}_conflict_{feature_id}"
+
+        check = CognitiveCheck(
+            id=check_id,
+            check_type=CheckType.RESOLVE_CONTRADICTION,
+            status=CheckStatus.PROPOSED,
+            title=f"Resolve {feature_id} conflict",
+            question=f"Verify {feature_id} finding that conflicts with {pattern.label}",
+            reason="Conflicting feature contradicts pattern",
+            priority=0.8,
+            severity=ContradictionSeverity.MEDIUM,
+            source_contradiction_ids=(),
+            affected_hypothesis_ids=(evaluation.pattern_id,),
+            target_node_id=feature_id,
+            answer_options=(
+                CheckOption(value="yes", label="Confirmed", effect="INHIBIT_PATTERN"),
+                CheckOption(value="no", label="Incorrect", effect="SUPPORT_PATTERN"),
+                CheckOption(value="unclear", label="Unclear", effect="REQUEST_MORE_DATA"),
+            ),
+            recommended_source=CheckSource.IMAGE,
+            expected_information_gain=0.7,
+            would_block_output=False,
+            metadata={"pattern_id": evaluation.pattern_id, "feature_id": feature_id},
+        )
+
+        return check
+
+    def _create_check_for_unverified_scope(
+        self,
+        feature_id: str,
+        evaluation: PatternEvaluation,
+        pattern: PatternDefinition,
+    ) -> Optional[CognitiveCheck]:
+        """Create a check for verifying scope/distribution of a feature"""
+        # Only create if feature has scope/location/distribution requirement
+        has_scope_requirement = False
+        for req in pattern.required_features + pattern.supporting_features:
+            if req.feature_id == feature_id:
+                if (
+                    req.required_scope
+                    or req.required_location
+                    or req.required_distribution
+                ):
+                    has_scope_requirement = True
+                break
+
+        if not has_scope_requirement:
+            return None
+
+        check_id = f"check_{evaluation.pattern_id}_scope_{feature_id}"
+
+        check = CognitiveCheck(
+            id=check_id,
+            check_type=CheckType.VERIFY_SCOPE,
+            status=CheckStatus.PROPOSED,
+            title=f"Verify scope of {feature_id}",
+            question=f"Confirm scope/distribution of {feature_id}",
+            reason="Scope/distribution must match pattern requirements",
+            priority=0.6,
+            severity=ContradictionSeverity.LOW,
+            source_contradiction_ids=(),
+            affected_hypothesis_ids=(evaluation.pattern_id,),
+            target_node_id=feature_id,
+            answer_options=(
+                CheckOption(value="matches", label="Matches requirement", effect="SUPPORT"),
+                CheckOption(value="mismatch", label="Does not match", effect="INHIBIT"),
+                CheckOption(value="unclear", label="Unclear", effect="REQUEST_MORE_DATA"),
+            ),
+            recommended_source=CheckSource.IMAGE,
+            expected_information_gain=0.5,
+            would_block_output=False,
+            metadata={"pattern_id": evaluation.pattern_id, "feature_id": feature_id},
+        )
+
+        return check
+
+    def _create_competing_patterns_check(
+        self,
+        active_patterns: List[PatternEvaluation],
+        patterns: Dict[str, PatternDefinition],
+    ) -> Optional[CognitiveCheck]:
+        """Create a discriminating check for competing patterns"""
+        if len(active_patterns) < 2:
+            return None
+
+        pattern_ids = [e.pattern_id for e in active_patterns]
+        check_id = f"check_discriminate_{'_'.join(sorted(pattern_ids))}"
+
+        check = CognitiveCheck(
+            id=check_id,
+            check_type=CheckType.DISCRIMINATE_PATTERNS,
+            status=CheckStatus.PROPOSED,
+            title="Discriminate between patterns",
+            question="What key features distinguish these patterns?",
+            reason="Multiple patterns are active; clarification needed",
+            priority=0.85,
+            severity=ContradictionSeverity.MEDIUM,
+            source_contradiction_ids=(),
+            affected_hypothesis_ids=tuple(pattern_ids),
+            answer_options=(
+                CheckOption(value="pattern_1", label=patterns[pattern_ids[0]].label, effect="SUPPORT_PATTERN_1"),
+                CheckOption(value="pattern_2", label=patterns[pattern_ids[1]].label if len(pattern_ids) > 1 else "Other", effect="SUPPORT_PATTERN_2"),
+                CheckOption(value="both", label="Both present", effect="SUPPORT_BOTH"),
+            ),
+            recommended_source=CheckSource.IMAGE,
+            expected_information_gain=0.8,
+            would_block_output=False,
+            metadata={"competing_patterns": pattern_ids},
+        )
+
+        return check
 
     def _evaluate(
         self,

@@ -71,6 +71,123 @@ class CheckGenerator:
         self.created_at = datetime.now()
         self.lifecycle_history: Dict[str, List[Tuple[CheckStatus, int]]] = {}
 
+    def generate_discriminating_checks(
+        self,
+        competing_hypotheses: Sequence[str],
+        nodes: Mapping[str, KnowledgeNode],
+        node_states: Mapping[str, NodeActivationState],
+        iteration: int,
+    ) -> List[CognitiveCheck]:
+        """
+        Generate discriminating checks for competing hypotheses.
+
+        Finds evidence that would differentiate between competing diagnoses.
+        """
+        if len(competing_hypotheses) < 2:
+            return []
+
+        checks = []
+
+        # Collect required/forbidden evidence for each hypothesis
+        hyp_evidence: Dict[str, Dict[str, Set[str]]] = {}
+        for hyp_id in competing_hypotheses:
+            hyp_node = nodes.get(hyp_id)
+            if not hyp_node:
+                continue
+
+            hyp_evidence[hyp_id] = {
+                "required": set(hyp_node.required_evidence or []),
+                "forbidden": set(hyp_node.forbidden_evidence or []),
+            }
+
+        # Find discriminating evidence
+        for hyp_a in competing_hypotheses:
+            if hyp_a not in hyp_evidence:
+                continue
+
+            for hyp_b in competing_hypotheses:
+                if hyp_b <= hyp_a or hyp_b not in hyp_evidence:
+                    continue
+
+                # Find evidence that supports one but not the other
+                a_required = hyp_evidence[hyp_a]["required"]
+                b_required = hyp_evidence[hyp_b]["required"]
+                a_forbidden = hyp_evidence[hyp_a]["forbidden"]
+                b_forbidden = hyp_evidence[hyp_b]["forbidden"]
+
+                # Evidence supporting A but not B (or vice versa)
+                discriminating_for_a = (a_required - b_required) | (b_forbidden - a_forbidden)
+                discriminating_for_b = (b_required - a_required) | (a_forbidden - b_forbidden)
+
+                discriminating = discriminating_for_a | discriminating_for_b
+                if not discriminating:
+                    continue
+
+                # Create discriminating check
+                node_a = nodes.get(hyp_a)
+                node_b = nodes.get(hyp_b)
+                if not node_a or not node_b:
+                    continue
+
+                # Pick top discriminating feature
+                best_feature = None
+                for feat_id in discriminating:
+                    feat_node = nodes.get(feat_id)
+                    if feat_node:
+                        best_feature = feat_id
+                        break
+
+                if not best_feature:
+                    continue
+
+                feat_node = nodes[best_feature]
+
+                check = CognitiveCheck(
+                    id=str(uuid.uuid4()),
+                    check_type=CheckType.DISCRIMINATE_HYPOTHESES,
+                    status=CheckStatus.PROPOSED,
+                    title=f"Discriminate: {node_a.label} vs {node_b.label}",
+                    question=f"Is {feat_node.label} present? This helps distinguish between {node_a.label} and {node_b.label}.",
+                    reason=f"This finding distinguishes {node_a.label} from {node_b.label}",
+                    priority=self._calculate_priority(
+                        information_gain=0.8,
+                        severity=ContradictionSeverity.HIGH,
+                        would_block=False,
+                        num_affected=2,
+                    ),
+                    severity=ContradictionSeverity.HIGH,
+                    affected_hypothesis_ids=(hyp_a, hyp_b),
+                    target_node_id=best_feature,
+                    answer_options=(
+                        CheckOption(
+                            value="YES",
+                            label="Yes, present",
+                            effect=f"Supports {node_a.label}",
+                            expected_direction="SUPPORT",
+                        ),
+                        CheckOption(
+                            value="NO",
+                            label="No, absent",
+                            effect=f"Supports {node_b.label}",
+                            expected_direction="SUPPORT",
+                        ),
+                        CheckOption(
+                            value="UNCERTAIN",
+                            label="Uncertain",
+                            effect="Requires further review",
+                            expected_direction="NO_CHANGE",
+                        ),
+                    ),
+                    recommended_source=CheckSource.IMAGE,
+                    expected_information_gain=0.8,
+                    would_block_output=False,
+                    created_iteration=iteration,
+                )
+
+                checks.append(check)
+
+        return checks
+
     def generate_all(
         self,
         *,

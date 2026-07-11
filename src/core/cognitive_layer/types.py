@@ -77,6 +77,13 @@ class ActivationEventType(str, Enum):
     CHECK_SKIPPED = "CHECK_SKIPPED"
     CHECK_INVALIDATED = "CHECK_INVALIDATED"
     CHECK_EFFECT_PREVIEWED = "CHECK_EFFECT_PREVIEWED"
+    PATTERN_EVALUATED = "PATTERN_EVALUATED"
+    PATTERN_ACTIVATED = "PATTERN_ACTIVATED"
+    PATTERN_PROBABLE = "PATTERN_PROBABLE"
+    PATTERN_PARTIAL = "PATTERN_PARTIAL"
+    PATTERN_CONFLICTED = "PATTERN_CONFLICTED"
+    PATTERN_INSUFFICIENT_DATA = "PATTERN_INSUFFICIENT_DATA"
+    PATTERN_DEACTIVATED = "PATTERN_DEACTIVATED"
 
 
 class SessionState(str, Enum):
@@ -852,3 +859,144 @@ class CognitiveResult:
             "stop_reason": self.stop_reason,
             "error": self.error,
         }
+
+
+# ===== Pattern Engine Types (Phase B: PATTERN Layer) =====
+
+class PatternStatus(str, Enum):
+    """Status of pattern evaluation"""
+    INACTIVE = "inactive"
+    PARTIAL = "partial"
+    PROBABLE = "probable"
+    ACTIVE = "active"
+    CONFLICTED = "conflicted"
+    INSUFFICIENT_DATA = "insufficient_data"
+
+
+@dataclass(frozen=True)
+class PatternFeatureRequirement:
+    """Requirement for a pattern to match"""
+    feature_id: str
+    weight: float
+    minimum_activation: float
+
+    critical: bool = False
+    required_scope: Optional[str] = None
+    required_location: Optional[str] = None
+    required_distribution: Optional[str] = None
+    reason: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "feature_id": self.feature_id,
+            "weight": self.weight,
+            "minimum_activation": self.minimum_activation,
+            "critical": self.critical,
+            "required_scope": self.required_scope,
+            "required_location": self.required_location,
+            "required_distribution": self.required_distribution,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class PatternDefinition:
+    """Definition of a diagnostic pattern"""
+    id: str
+    label: str
+    description: str
+
+    required_features: Tuple[PatternFeatureRequirement, ...]
+    supporting_features: Tuple[PatternFeatureRequirement, ...] = ()
+    conflicting_features: Tuple[PatternFeatureRequirement, ...] = ()
+    optional_features: Tuple[PatternFeatureRequirement, ...] = ()
+
+    mutually_exclusive_patterns: Tuple[str, ...] = ()
+
+    minimum_active_score: float = 0.75
+    minimum_probable_score: float = 0.55
+    minimum_required_ratio: float = 0.70
+
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "label": self.label,
+            "description": self.description,
+            "required_features": [f.to_dict() for f in self.required_features],
+            "supporting_features": [f.to_dict() for f in self.supporting_features],
+            "conflicting_features": [f.to_dict() for f in self.conflicting_features],
+            "optional_features": [f.to_dict() for f in self.optional_features],
+            "minimum_active_score": self.minimum_active_score,
+            "minimum_probable_score": self.minimum_probable_score,
+            "minimum_required_ratio": self.minimum_required_ratio,
+        }
+
+
+@dataclass(frozen=True)
+class PatternEvaluation:
+    """Result of pattern evaluation"""
+    pattern_id: str
+    status: PatternStatus
+
+    activation: float
+    confidence: float
+
+    required_score: float
+    supporting_score: float
+    context_score: float
+    conflict_penalty: float
+    required_ratio: float
+
+    matched_required_features: Tuple[str, ...]
+    missing_required_features: Tuple[str, ...]
+    matched_supporting_features: Tuple[str, ...]
+    matched_conflicting_features: Tuple[str, ...]
+
+    blocked_by_critical_missing: Tuple[str, ...] = ()
+    blocked_by_critical_conflict: Tuple[str, ...] = ()
+
+    explanation: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "pattern_id": self.pattern_id,
+            "status": self.status.value,
+            "activation": self.activation,
+            "confidence": self.confidence,
+            "required_score": self.required_score,
+            "supporting_score": self.supporting_score,
+            "context_score": self.context_score,
+            "conflict_penalty": self.conflict_penalty,
+            "required_ratio": self.required_ratio,
+            "matched_required": self.matched_required_features,
+            "missing_required": self.missing_required_features,
+            "matched_supporting": self.matched_supporting_features,
+            "matched_conflicting": self.matched_conflicting_features,
+            "blocked_by_critical_missing": self.blocked_by_critical_missing,
+            "blocked_by_critical_conflict": self.blocked_by_critical_conflict,
+            "explanation": self.explanation,
+        }
+
+
+@dataclass
+class PatternEngineConfig:
+    """Configuration for PatternEngine"""
+    required_weight: float = 0.55
+    supporting_weight: float = 0.30
+    context_weight: float = 0.15
+
+    default_conflict_penalty: float = 0.25
+    critical_conflict_penalty: float = 1.0
+
+    minimum_feature_activation: float = 0.25
+    minimum_context_confidence: float = 0.5
+
+    clamp_min: float = 0.0
+    clamp_max: float = 1.0
+
+    deterministic_sorting: bool = True

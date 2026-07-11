@@ -33,6 +33,11 @@ from .types import (
     CheckGeneratorConfig,
     ExpectedCheckEffect,
     CheckEffectPreview,
+    PatternStatus,
+    PatternFeatureRequirement,
+    PatternDefinition,
+    PatternEvaluation,
+    PatternEngineConfig,
     KnowledgeNode,
     KnowledgeEdge,
     NodeActivationState,
@@ -57,6 +62,7 @@ from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
 from .check_generator import CheckGenerator
+from .pattern_engine import PatternEngine
 
 __all__ = [
     # Types - Basic
@@ -103,10 +109,17 @@ __all__ = [
     "CheckGeneratorConfig",
     "ExpectedCheckEffect",
     "CheckEffectPreview",
+    # Pattern types (Phase B)
+    "PatternStatus",
+    "PatternFeatureRequirement",
+    "PatternDefinition",
+    "PatternEvaluation",
+    "PatternEngineConfig",
     # Classes
     "CognitiveSession",
     "ActivationHistory",
     "ContextEngine",
     "ContradictionDetector",
     "CheckGenerator",
+    "PatternEngine",
 ]

@@ -33,11 +33,15 @@ from .types import (
     ContradictionReport,
     CheckGeneratorConfig,
     CheckEffectPreview,
+    PatternDefinition,
+    PatternEngineConfig,
+    PatternEvaluation,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
 from .check_generator import CheckGenerator
+from .pattern_engine import PatternEngine
 
 
 class CognitiveSession:
@@ -99,6 +103,11 @@ class CognitiveSession:
         # Check generator (Phase 2C)
         check_config = CheckGeneratorConfig()
         self.check_generator = CheckGenerator(check_config)
+
+        # Pattern engine (Phase B: PATTERN Layer)
+        pattern_config = PatternEngineConfig()
+        self.pattern_engine = PatternEngine(pattern_config)
+        self.pattern_evaluations: Dict[str, PatternEvaluation] = {}
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -528,6 +537,85 @@ class CognitiveSession:
 
         return check is not None
 
+    # ===== Pattern Engine (Phase B: PATTERN Layer) =====
+
+    def register_pattern(self, pattern: PatternDefinition) -> bool:
+        """Register a pattern definition"""
+        return self.pattern_engine.add_pattern(pattern)
+
+    def remove_pattern(self, pattern_id: str) -> bool:
+        """Unregister a pattern"""
+        return self.pattern_engine.remove_pattern(pattern_id)
+
+    def evaluate_patterns(self) -> List[PatternEvaluation]:
+        """Evaluate all patterns against current state"""
+        evaluations = self.pattern_engine.evaluate_all(
+            node_states=self.activations,
+            context_facts=self.context_engine.get_active_context(),
+        )
+
+        # Store evaluations session-local
+        self.pattern_evaluations.clear()
+        for eval in evaluations:
+            self.pattern_evaluations[eval.pattern_id] = eval
+
+            # Record events in ActivationHistory
+            event_type = self._pattern_status_to_event(eval.status)
+            evidence = ActivationEvidence(
+                edge_id=eval.pattern_id,
+                reason=f"Pattern evaluation: {eval.status.value}",
+                iteration=self.iteration,
+                event_type=event_type,
+                contribution=eval.activation,
+            )
+            self.history.record_activation_event(f"_pattern_{eval.pattern_id}", evidence)
+
+        return evaluations
+
+    def get_pattern_evaluation(self, pattern_id: str) -> Optional[Dict]:
+        """Get latest evaluation for a pattern"""
+        eval = self.pattern_evaluations.get(pattern_id)
+        return eval.to_dict() if eval else None
+
+    def get_active_patterns(self) -> List[Dict]:
+        """Get ACTIVE/PROBABLE patterns"""
+        return [
+            e.to_dict()
+            for e in self.pattern_evaluations.values()
+            if e.status.value in ("active", "probable")
+        ]
+
+    def explain_pattern(self, pattern_id: str) -> Optional[Dict]:
+        """Get explanation for pattern evaluation"""
+        eval = self.pattern_evaluations.get(pattern_id)
+        if not eval:
+            return None
+
+        return {
+            "pattern_id": eval.pattern_id,
+            "status": eval.status.value,
+            "activation": eval.activation,
+            "confidence": eval.confidence,
+            "required_ratio": eval.required_ratio,
+            "explanation": eval.explanation,
+            "matched_required": eval.matched_required_features,
+            "missing_required": eval.missing_required_features,
+            "matched_supporting": eval.matched_supporting_features,
+            "matched_conflicting": eval.matched_conflicting_features,
+        }
+
+    def _pattern_status_to_event(self, status) -> ActivationEventType:
+        """Convert PatternStatus to ActivationEventType"""
+        status_map = {
+            "active": ActivationEventType.PATTERN_ACTIVATED,
+            "probable": ActivationEventType.PATTERN_PROBABLE,
+            "partial": ActivationEventType.PATTERN_PARTIAL,
+            "conflicted": ActivationEventType.PATTERN_CONFLICTED,
+            "insufficient_data": ActivationEventType.PATTERN_INSUFFICIENT_DATA,
+            "inactive": ActivationEventType.PATTERN_DEACTIVATED,
+        }
+        return status_map.get(status.value, ActivationEventType.PATTERN_EVALUATED)
+
     def get_reasoning_trace(self) -> List[ReasoningStep]:
         """Get complete reasoning trace"""
         return self.history.steps
@@ -594,6 +682,8 @@ class CognitiveSession:
         self.context_engine.clear()
         self.contradiction_detector.clear()
         self.check_generator.clear()
+        self.pattern_engine.clear_session_state()
+        self.pattern_evaluations.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

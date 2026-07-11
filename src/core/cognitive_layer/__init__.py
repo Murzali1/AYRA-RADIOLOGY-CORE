@@ -24,6 +24,13 @@ from .types import (
     ContradictionSeverity,
     ContradictionStatus,
     EvidenceSource,
+    CheckType,
+    CheckStatus,
+    CheckSource,
+    CheckOption,
+    CognitiveCheck,
+    CheckGenerationReport,
+    CheckGeneratorConfig,
     KnowledgeNode,
     KnowledgeEdge,
     NodeActivationState,
@@ -47,6 +54,7 @@ from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
+from .check_generator import CheckGenerator
 
 __all__ = [
     # Types - Basic
@@ -83,9 +91,14 @@ __all__ = [
     "DetectedContradiction",
     "ContradictionReport",
     "ContradictionDetectorConfig",
+    # Check types (Phase 2C)
+    "CheckType",
+    "CheckStatus",
+    "CheckSource",
     # Classes
     "CognitiveSession",
     "ActivationHistory",
     "ContextEngine",
     "ContradictionDetector",
+    "CheckGenerator",
 ]

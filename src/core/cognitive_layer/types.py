@@ -143,6 +143,47 @@ class EvidenceSource(str, Enum):
     MANUAL_CONFIRMATION = "manual_confirmation"
 
 
+class CheckType(str, Enum):
+    """Types of checks/actions to resolve uncertainty"""
+    ASK_USER = "ask_user"
+    VERIFY_INPUT = "verify_input"
+    INSPECT_IMAGE = "inspect_image"
+    INSPECT_SERIES = "inspect_series"
+    MEASURE = "measure"
+    CHECK_METADATA = "check_metadata"
+    COMPARE_PRIOR = "compare_prior"
+    VERIFY_SCOPE = "verify_scope"
+    VERIFY_SOURCE = "verify_source"
+    CONFIRM_PRESENCE = "confirm_presence"
+    CONFIRM_ABSENCE = "confirm_absence"
+    RESOLVE_CONTRADICTION = "resolve_contradiction"
+    DISCRIMINATE_HYPOTHESES = "discriminate_hypotheses"
+    REVIEW_REQUIRED_EVIDENCE = "review_required_evidence"
+
+
+class CheckStatus(str, Enum):
+    """Status of a check"""
+    PROPOSED = "proposed"
+    PENDING = "pending"
+    ANSWERED = "answered"
+    RESOLVED = "resolved"
+    UNRESOLVED = "unresolved"
+    SKIPPED = "skipped"
+    INVALIDATED = "invalidated"
+
+
+class CheckSource(str, Enum):
+    """Recommended source for getting check answer"""
+    USER = "user"
+    IMAGE = "image"
+    SERIES = "series"
+    DICOM_METADATA = "dicom_metadata"
+    PRIOR_STUDY = "prior_study"
+    MEASUREMENT = "measurement"
+    GRAPH = "graph"
+    MANUAL_REVIEW = "manual_review"
+
+
 # ===== Knowledge Graph Structures =====
 
 @dataclass
@@ -395,6 +436,117 @@ class HypothesisResult:
             "supporting_evidence": self.supporting_evidence,
             "contradicting_evidence": self.contradicting_evidence,
         }
+
+
+# ===== Check Generation Types (Phase 2C) =====
+
+@dataclass(frozen=True)
+class CheckOption:
+    """One possible answer to a check"""
+    value: str
+    label: str
+    effect: str
+    target_hypothesis_ids: Tuple[str, ...] = ()
+    expected_direction: Optional[str] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "value": self.value,
+            "label": self.label,
+            "effect": self.effect,
+            "target_hypotheses": self.target_hypothesis_ids,
+        }
+
+
+@dataclass
+class CognitiveCheck:
+    """A structured check to resolve uncertainty"""
+    id: str
+    check_type: CheckType
+    status: CheckStatus
+
+    title: str
+    question: str
+    reason: str
+
+    priority: float
+    severity: ContradictionSeverity
+
+    source_contradiction_ids: Tuple[str, ...] = ()
+    affected_hypothesis_ids: Tuple[str, ...] = ()
+    required_evidence_ids: Tuple[str, ...] = ()
+
+    target_scope: Optional[str] = None
+    target_series_id: Optional[str] = None
+    target_node_id: Optional[str] = None
+
+    answer_options: Tuple[CheckOption, ...] = ()
+    recommended_source: CheckSource = CheckSource.USER
+
+    expected_information_gain: float = 0.5
+    would_block_output: bool = False
+
+    created_iteration: int = 0
+    answered_iteration: Optional[int] = None
+
+    answer: Optional[str] = None
+    answer_confidence: Optional[float] = None
+
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "type": self.check_type.value,
+            "status": self.status.value,
+            "title": self.title,
+            "question": self.question,
+            "priority": self.priority,
+            "information_gain": self.expected_information_gain,
+            "affected_hypotheses": self.affected_hypothesis_ids,
+            "options": [opt.to_dict() for opt in self.answer_options],
+        }
+
+
+@dataclass(frozen=True)
+class CheckGenerationReport:
+    """Report of generated checks"""
+    checks: Tuple[CognitiveCheck, ...] = ()
+    blocking_checks: Tuple[str, ...] = ()
+    highest_priority_check_id: Optional[str] = None
+    unresolved_contradiction_ids: Tuple[str, ...] = ()
+    summary: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "count": len(self.checks),
+            "blocking_checks": self.blocking_checks,
+            "highest_priority": self.highest_priority_check_id,
+            "unresolved_contradictions": self.unresolved_contradiction_ids,
+            "summary": self.summary,
+        }
+
+
+@dataclass
+class CheckGeneratorConfig:
+    """Configuration for check generator"""
+    max_checks: int = 10
+    min_priority: float = 0.1
+    deduplicate: bool = True
+    include_non_blocking_checks: bool = True
+    max_checks_per_contradiction: int = 3
+    prefer_direct_checks: bool = True
+    auto_generate_on_contradiction: bool = False
+    debug_mode: bool = False
+    # Priority weighting
+    weight_information_gain: float = 0.35
+    weight_severity: float = 0.30
+    weight_output_blocking: float = 0.20
+    weight_affected_hypotheses: float = 0.15
 
 
 # ===== Contradiction Detection Types =====

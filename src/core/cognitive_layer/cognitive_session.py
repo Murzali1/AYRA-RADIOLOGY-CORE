@@ -31,10 +31,12 @@ from .types import (
     ContradictionRule,
     ContradictionDetectorConfig,
     ContradictionReport,
+    CheckGeneratorConfig,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
+from .check_generator import CheckGenerator
 
 
 class CognitiveSession:
@@ -92,6 +94,10 @@ class CognitiveSession:
         # Contradiction detector (Phase 2B)
         contradiction_config = ContradictionDetectorConfig()
         self.contradiction_detector = ContradictionDetector(contradiction_config)
+
+        # Check generator (Phase 2C)
+        check_config = CheckGeneratorConfig()
+        self.check_generator = CheckGenerator(check_config)
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -433,6 +439,44 @@ class CognitiveSession:
 
         return success
 
+    # ===== Check Generation (Phase 2C) =====
+
+    def generate_checks(self) -> "CheckGenerationReport":
+        """
+        Generate checks from current contradictions.
+
+        Returns:
+            CheckGenerationReport with all generated checks
+        """
+        report = self.detect_contradictions()
+
+        if not self.knowledge_nodes:
+            from .types import CheckGenerationReport
+            return CheckGenerationReport()
+
+        return self.check_generator.generate_all(
+            contradiction_report=report,
+            nodes=self.knowledge_nodes,
+            node_states=self.activations,
+            context_facts=self.context_engine.get_active_context(),
+            iteration=self.iteration,
+        )
+
+    def get_checks(self) -> List[Dict]:
+        """Get all checks"""
+        return [c.to_dict() for c in self.check_generator.get_checks()]
+
+    def get_pending_checks(self) -> List[Dict]:
+        """Get checks awaiting answer"""
+        return [c.to_dict() for c in self.check_generator.get_pending_checks()]
+
+    def answer_check(self, check_id: str, answer: str, confidence: float) -> bool:
+        """Answer a check"""
+        check = self.check_generator.answer_check(
+            check_id, answer, confidence, self.iteration
+        )
+        return check is not None
+
     def get_reasoning_trace(self) -> List[ReasoningStep]:
         """Get complete reasoning trace"""
         return self.history.steps
@@ -450,6 +494,7 @@ class CognitiveSession:
             "history": self.history.get_stats(),
             "context": self.context_engine.get_stats(),
             "contradictions": self.contradiction_detector.get_stats(),
+            "checks": self.check_generator.get_stats(),
         }
 
     def finalize(self) -> Dict:
@@ -497,6 +542,7 @@ class CognitiveSession:
         self.history.clear()
         self.context_engine.clear()
         self.contradiction_detector.clear()
+        self.check_generator.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

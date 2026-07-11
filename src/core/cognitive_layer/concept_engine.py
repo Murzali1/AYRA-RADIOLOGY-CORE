@@ -1,7 +1,8 @@
 """
-Concept Engine for semantic concept evaluation (Phase 3: CONCEPT Layer)
+Concept Engine for semantic concept evaluation (Phase 3A-B Core)
 
 Evaluates diagnostic concepts from pattern evaluations, feature activations, and context.
+Supports evidence groups (ANY/ALL/AT_LEAST) for logical grouping of requirements.
 Does not modify GraphState or CognitiveSession state (observe-only).
 """
 
@@ -14,11 +15,15 @@ from .types import (
     ConceptEvaluation,
     ConceptStatus,
     ConceptEvidenceRequirement,
+    ConceptEvidenceGroup,
+    ConceptEvidenceGroupEvaluation,
     EvidencePolarity,
+    EvidenceGroupMode,
     PatternEvaluation,
     NodeActivationState,
     ContextFact,
 )
+from .concept_group_evaluator import ConceptGroupEvaluator
 
 
 class ConceptEngine:
@@ -30,12 +35,19 @@ class ConceptEngine:
     - Computes: ConceptEvaluation[]
     - Mutates: nothing (observe-only)
     - Stores: concept registry only
+
+    Supports:
+    - Evidence groups with ANY/ALL/AT_LEAST modes
+    - Backward compatibility with flat evidence lists
+    - Pattern status multipliers (ACTIVE/PROBABLE/PARTIAL)
+    - Activation vs confidence separation
     """
 
     def __init__(self, config: Optional[ConceptEngineConfig] = None):
         """Initialize concept engine"""
         self.config = config or ConceptEngineConfig()
         self.concepts: Dict[str, ConceptDefinition] = {}
+        self.group_evaluator = ConceptGroupEvaluator(self.config.pattern_status_multipliers)
         self.created_at = datetime.now()
         self.last_evaluation: Optional[List[ConceptEvaluation]] = None
         self.evaluation_count = 0
@@ -154,6 +166,229 @@ class ConceptEngine:
     ) -> ConceptEvaluation:
         """Evaluate a concept against current state"""
 
+        # Convert context_facts to dict for group evaluator
+        context_dict = {f.id: f for f in context_facts}
+
+        # Determine whether to use groups or legacy evidence
+        use_groups = bool(
+            concept.required_groups or concept.supporting_groups or concept.conflicting_groups
+        )
+
+        if use_groups:
+            # Phase 3A-B Core: Use group-based evaluation
+            evaluation = self._evaluate_with_groups(
+                concept, pattern_evaluations, node_states, context_dict
+            )
+        else:
+            # Backward compatibility: Use legacy flat evidence
+            evaluation = self._evaluate_legacy(
+                concept, pattern_evaluations, node_states, context_dict
+            )
+
+        return evaluation
+
+    def _evaluate_with_groups(
+        self,
+        concept: ConceptDefinition,
+        pattern_evaluations: Mapping[str, PatternEvaluation],
+        node_states: Mapping[str, NodeActivationState],
+        context_facts: Mapping[str, ContextFact],
+    ) -> ConceptEvaluation:
+        """Evaluate concept using evidence groups (Phase 3A-B)"""
+
+        # Evaluate required groups
+        required_group_evals: List[ConceptEvidenceGroupEvaluation] = []
+        required_score = 0.0
+        required_ratio = 1.0
+        critical_missing_reqs = set()
+
+        if concept.required_groups:
+            for group in concept.required_groups:
+                group_eval = self.group_evaluator.evaluate_group(
+                    group,
+                    pattern_evaluations=pattern_evaluations,
+                    node_states=node_states,
+                    context_facts=context_facts,
+                )
+                required_group_evals.append(group_eval)
+
+                if group_eval.blocked_by_critical_missing:
+                    critical_missing_reqs.add(group.id)
+
+            # Calculate required_score from groups
+            total_group_weight = sum(g.weight for g in concept.required_groups)
+            matched_group_weight = sum(
+                g.weight for g in concept.required_groups
+                if any(ge.satisfied for ge in required_group_evals if ge.group_id == g.id)
+            )
+            required_score = (
+                matched_group_weight / total_group_weight
+                if total_group_weight > 0
+                else 0.0
+            )
+
+            # Calculate required_ratio: how many groups are satisfied
+            satisfied_count = sum(1 for ge in required_group_evals if ge.satisfied)
+            total_count = len(required_group_evals)
+            required_ratio = satisfied_count / total_count if total_count > 0 else 1.0
+
+        elif concept.required_evidence:
+            # Fallback: auto-convert legacy evidence to ALL group
+            required_score, _, _, critical_missing_reqs = (
+                self._evaluate_evidence_group(
+                    concept.required_evidence,
+                    pattern_evaluations,
+                    node_states,
+                    context_facts,
+                )
+            )
+            if concept.required_evidence:
+                total_weight = sum(e.weight for e in concept.required_evidence)
+                required_ratio = required_score
+            else:
+                required_ratio = 1.0
+
+        # Evaluate supporting groups
+        supporting_score = 0.0
+        if concept.supporting_groups:
+            supporting_group_evals = [
+                self.group_evaluator.evaluate_group(
+                    g,
+                    pattern_evaluations=pattern_evaluations,
+                    node_states=node_states,
+                    context_facts=context_facts,
+                )
+                for g in concept.supporting_groups
+            ]
+            total_group_weight = sum(g.weight for g in concept.supporting_groups)
+            matched_group_weight = sum(
+                g.weight for g in concept.supporting_groups
+                if any(ge.satisfied for ge in supporting_group_evals if ge.group_id == g.id)
+            )
+            supporting_score = (
+                matched_group_weight / total_group_weight
+                if total_group_weight > 0
+                else 0.0
+            )
+        elif concept.supporting_evidence:
+            supporting_score, _, _, _ = self._evaluate_evidence_group(
+                concept.supporting_evidence,
+                pattern_evaluations,
+                node_states,
+                context_facts,
+            )
+
+        # Evaluate conflicting groups
+        conflict_score = 0.0
+        critical_conflict = set()
+        if concept.conflicting_groups:
+            conflicting_group_evals = [
+                self.group_evaluator.evaluate_group(
+                    g,
+                    pattern_evaluations=pattern_evaluations,
+                    node_states=node_states,
+                    context_facts=context_facts,
+                )
+                for g in concept.conflicting_groups
+            ]
+            total_group_weight = sum(g.weight for g in concept.conflicting_groups)
+            matched_group_weight = sum(
+                g.weight for g in concept.conflicting_groups
+                if any(ge.satisfied for ge in conflicting_group_evals if ge.group_id == g.id)
+            )
+            conflict_score = (
+                matched_group_weight / total_group_weight
+                if total_group_weight > 0
+                else 0.0
+            )
+            critical_conflict = {
+                g.id for g in concept.conflicting_groups if g.critical
+                for ge in conflicting_group_evals if ge.group_id == g.id and ge.satisfied
+            }
+        elif concept.conflicting_evidence:
+            conflict_score, _, _, critical_conflict = self._evaluate_evidence_group(
+                concept.conflicting_evidence,
+                pattern_evaluations,
+                node_states,
+                context_facts,
+            )
+
+        # Context score
+        context_score = self._evaluate_context(list(context_facts.values()))
+
+        # Apply conflict penalty
+        conflict_penalty = (
+            self.config.critical_conflict_penalty
+            if critical_conflict
+            else self.config.default_conflict_penalty * conflict_score
+        )
+
+        # Calculate activation
+        activation = (
+            self.config.required_weight * required_score
+            + self.config.supporting_weight * supporting_score
+            + self.config.context_weight * context_score
+            - conflict_penalty
+        )
+        activation = max(self.config.clamp_min, min(self.config.clamp_max, activation))
+
+        # Determine status
+        status = self._determine_status(
+            concept,
+            activation,
+            required_ratio,
+            critical_missing_reqs,
+            critical_conflict,
+            len(required_group_evals) if required_group_evals else 0,
+        )
+
+        # Build explanation
+        explanation = self._build_explanation_groups(
+            concept, status, activation, required_ratio, required_group_evals
+        )
+
+        # Confidence: completeness of evidence
+        # High confidence: all groups satisfied + good activation
+        confidence = self._calculate_confidence_groups(
+            required_group_evals, supporting_group_evals if concept.supporting_groups else []
+        )
+
+        # Extract source IDs
+        all_matched = self._extract_matched_sources(required_group_evals)
+        source_patterns = self._extract_source_patterns(all_matched, pattern_evaluations)
+        source_features = self._extract_source_features(all_matched, node_states)
+
+        return ConceptEvaluation(
+            concept_id=concept.id,
+            status=status,
+            activation=activation,
+            confidence=confidence,
+            required_score=required_score,
+            supporting_score=supporting_score,
+            context_score=context_score,
+            conflict_penalty=conflict_penalty,
+            required_ratio=required_ratio,
+            matched_required_evidence=tuple(all_matched),
+            missing_required_evidence=tuple(),  # Tracked in groups now
+            matched_supporting_evidence=tuple(),
+            matched_conflicting_evidence=tuple(),
+            source_pattern_ids=source_patterns,
+            source_feature_ids=source_features,
+            source_context_ids=tuple(context_facts.keys()),
+            blocked_by_critical_missing=tuple(sorted(critical_missing_reqs)),
+            blocked_by_critical_conflict=tuple(sorted(critical_conflict)),
+            explanation=explanation,
+        )
+
+    def _evaluate_legacy(
+        self,
+        concept: ConceptDefinition,
+        pattern_evaluations: Mapping[str, PatternEvaluation],
+        node_states: Mapping[str, NodeActivationState],
+        context_facts: Mapping[str, ContextFact],
+    ) -> ConceptEvaluation:
+        """Evaluate concept using legacy flat evidence (backward compatibility)"""
+
         # Evaluate required evidence
         required_score, matched_required, missing_required, critical_missing = (
             self._evaluate_evidence_group(
@@ -183,7 +418,7 @@ class ConceptEngine:
         )
 
         # Context score
-        context_score = self._evaluate_context(context_facts)
+        context_score = self._evaluate_context(list(context_facts.values()))
 
         # Calculate required ratio
         if concept.required_evidence:
@@ -222,7 +457,7 @@ class ConceptEngine:
             required_ratio,
             critical_missing,
             critical_conflict,
-            matched_required,
+            len(concept.required_evidence) if concept.required_evidence else 0,
         )
 
         # Build explanation
@@ -237,7 +472,7 @@ class ConceptEngine:
             matched_conflicting,
         )
 
-        # Confidence: how well does evidence match requirements
+        # Confidence
         total_evidence = (
             len(concept.required_evidence)
             + len(concept.supporting_evidence)
@@ -251,7 +486,6 @@ class ConceptEngine:
         # Extract source IDs
         source_patterns = self._extract_source_patterns(matched_required, pattern_evaluations)
         source_features = self._extract_source_features(matched_required, node_states)
-        source_contexts = self._extract_source_contexts(context_facts)
 
         return ConceptEvaluation(
             concept_id=concept.id,
@@ -269,7 +503,7 @@ class ConceptEngine:
             matched_conflicting_evidence=tuple(sorted(matched_conflicting)),
             source_pattern_ids=source_patterns,
             source_feature_ids=source_features,
-            source_context_ids=source_contexts,
+            source_context_ids=tuple(context_facts.keys()),
             blocked_by_critical_missing=tuple(sorted(critical_missing)),
             blocked_by_critical_conflict=tuple(sorted(critical_conflict)),
             explanation=explanation,
@@ -280,10 +514,10 @@ class ConceptEngine:
         evidence_reqs: Tuple[ConceptEvidenceRequirement, ...],
         pattern_evaluations: Mapping[str, PatternEvaluation],
         node_states: Mapping[str, NodeActivationState],
-        context_facts: Sequence[ContextFact],
+        context_facts: Mapping[str, ContextFact],
     ) -> Tuple[float, Set[str], Set[str], Set[str]]:
         """
-        Evaluate a group of evidence requirements.
+        Evaluate a flat group of evidence requirements (legacy).
 
         Returns: (score, matched_set, missing_set, critical_missing_set)
         """
@@ -304,33 +538,26 @@ class ConceptEngine:
             )
 
             if activation is None:
-                # Evidence not found
                 missing.add(evidence_req.source_id)
                 if evidence_req.critical:
                     critical_missing.add(evidence_req.source_id)
                 continue
 
-            # Check if evidence matches polarity requirement
-            if not self._check_polarity_match(
-                evidence_req, activation
-            ):
+            if not self._check_polarity_match(evidence_req, activation):
                 missing.add(evidence_req.source_id)
                 if evidence_req.critical:
                     critical_missing.add(evidence_req.source_id)
                 continue
 
-            # Check minimum activation
             if activation < evidence_req.minimum_activation:
                 missing.add(evidence_req.source_id)
                 if evidence_req.critical:
                     critical_missing.add(evidence_req.source_id)
                 continue
 
-            # Evidence matches
             matched.add(evidence_req.source_id)
             matched_weight += evidence_req.weight
 
-        # Calculate group score
         score = matched_weight / total_weight if total_weight > 0 else 0
 
         return score, matched, missing, critical_missing
@@ -340,7 +567,7 @@ class ConceptEngine:
         evidence_req: ConceptEvidenceRequirement,
         pattern_evaluations: Mapping[str, PatternEvaluation],
         node_states: Mapping[str, NodeActivationState],
-        context_facts: Sequence[ContextFact],
+        context_facts: Mapping[str, ContextFact],
     ) -> Optional[float]:
         """Get activation of evidence from source"""
         if evidence_req.source_type == "PATTERN":
@@ -348,7 +575,6 @@ class ConceptEngine:
             if not eval:
                 return None
 
-            # Apply pattern status multiplier
             status_value = eval.status.value
             multiplier = self.config.pattern_status_multipliers.get(status_value, 0.0)
             return eval.activation * multiplier
@@ -356,14 +582,12 @@ class ConceptEngine:
         elif evidence_req.source_type == "FEATURE":
             state = node_states.get(evidence_req.source_id)
             return state.activation if state else None
+
         elif evidence_req.source_type == "CONTEXT":
-            # Context facts don't have direct activation; check confidence
-            for fact in context_facts:
-                if fact.id == evidence_req.source_id:
-                    return fact.confidence
-            return None
-        else:
-            return None
+            fact = context_facts.get(evidence_req.source_id)
+            return fact.confidence if fact else None
+
+        return None
 
     def _check_polarity_match(
         self,
@@ -371,13 +595,10 @@ class ConceptEngine:
         activation: float,
     ) -> bool:
         """Check if evidence polarity matches requirement"""
-        # Simplified: PRESENT requires activation > 0
-        # ABSENT requires activation == 0 (or very low)
-        # UNKNOWN accepts any state
         if evidence_req.polarity == EvidencePolarity.PRESENT:
             return activation > 0.0
         elif evidence_req.polarity == EvidencePolarity.ABSENT:
-            return activation < 0.1  # Treat < 0.1 as absent
+            return activation < 0.1
         else:  # UNKNOWN
             return True
 
@@ -396,7 +617,7 @@ class ConceptEngine:
         required_ratio: float,
         critical_missing: Set[str],
         critical_conflict: Set[str],
-        matched_required: Set[str],
+        total_required_items: int,
     ) -> ConceptStatus:
         """Determine concept status from evaluation"""
 
@@ -405,7 +626,7 @@ class ConceptEngine:
             status = ConceptStatus.ACTIVE
         elif activation >= concept.minimum_probable_score:
             status = ConceptStatus.PROBABLE
-        elif matched_required or (activation > 0):
+        elif activation > 0:
             status = ConceptStatus.PARTIAL
         else:
             status = ConceptStatus.INACTIVE
@@ -452,6 +673,53 @@ class ConceptEngine:
 
         return " | ".join(parts)
 
+    def _build_explanation_groups(
+        self,
+        concept: ConceptDefinition,
+        status: ConceptStatus,
+        activation: float,
+        required_ratio: float,
+        group_evals: List[ConceptEvidenceGroupEvaluation],
+    ) -> str:
+        """Build explanation for group-based evaluation"""
+        parts = [
+            f"Concept: {concept.label}",
+            f"Status: {status.value}",
+            f"Activation: {activation:.2f}",
+            f"Required ratio: {required_ratio:.2f}",
+        ]
+
+        if group_evals:
+            satisfied = sum(1 for g in group_evals if g.satisfied)
+            parts.append(f"Required groups: {satisfied}/{len(group_evals)} satisfied")
+
+        return " | ".join(parts)
+
+    def _calculate_confidence_groups(
+        self,
+        required_group_evals: List[ConceptEvidenceGroupEvaluation],
+        supporting_group_evals: List[ConceptEvidenceGroupEvaluation],
+    ) -> float:
+        """Calculate confidence for group-based evaluation"""
+        if not required_group_evals and not supporting_group_evals:
+            return 0.0
+
+        total_groups = len(required_group_evals) + len(supporting_group_evals)
+        satisfied_groups = sum(
+            1 for g in required_group_evals if g.satisfied
+        ) + sum(1 for g in supporting_group_evals if g.satisfied)
+
+        return satisfied_groups / total_groups if total_groups > 0 else 0.0
+
+    def _extract_matched_sources(
+        self, group_evals: List[ConceptEvidenceGroupEvaluation]
+    ) -> Set[str]:
+        """Extract all matched evidence IDs from group evaluations"""
+        matched = set()
+        for group_eval in group_evals:
+            matched.update(group_eval.matched_evidence_ids)
+        return matched
+
     def _status_priority(self, status: ConceptStatus) -> int:
         """Priority for sorting (higher = more important)"""
         priorities = {
@@ -487,13 +755,6 @@ class ConceptEngine:
             if feature_id in matched_evidence:
                 features.add(feature_id)
         return tuple(sorted(features))
-
-    def _extract_source_contexts(
-        self,
-        context_facts: Sequence[ContextFact],
-    ) -> Tuple[str, ...]:
-        """Extract context fact IDs"""
-        return tuple(f.id for f in context_facts)
 
     def get_stats(self) -> Dict:
         """Get statistics"""

@@ -45,6 +45,7 @@ from .types import (
     PatternEngineConfig,
     ConceptEvidenceRequirement,
     ConceptEvidenceGroup,
+    ConceptEvidenceGroupEvaluation,
     ConceptDefinition,
     ConceptStatus,
     ConceptEvaluation,
@@ -138,6 +139,7 @@ __all__ = [
     # Concept types (Phase 3)
     "ConceptEvidenceRequirement",
     "ConceptEvidenceGroup",
+    "ConceptEvidenceGroupEvaluation",
     "ConceptDefinition",
     "ConceptStatus",
     "ConceptEvaluation",

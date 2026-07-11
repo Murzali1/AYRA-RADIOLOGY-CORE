@@ -8,50 +8,62 @@ All definitions are declarative (no if/elif logic).
 from .types import (
     ConceptDefinition,
     ConceptEvidenceRequirement,
+    ConceptEvidenceGroup,
     ConceptCategory,
     EvidencePolarity,
+    EvidenceGroupMode,
 )
 
 
-# AIRWAY_CENTERED_PROCESS
-# NOTE: Using tree_in_bud as primary required, centrilobular_nodules as supporting
-# (Future: implement EvidenceGroupMode.ANY to make this explicit)
+# AIRWAY_CENTERED_PROCESS (Phase 3A-B: Group-based with ANY semantics)
+# Required: tree_in_bud OR centrilobular_nodules (ANY group)
 AIRWAY_CENTERED_PROCESS = ConceptDefinition(
     id="airway_centered_process",
     label="Airway-Centered Process",
     description="Small airway disease with centrilobular/airway distribution",
     category=ConceptCategory.AIRWAY_PROCESS,
-    required_evidence=(
-        ConceptEvidenceRequirement(
-            source_id="tree_in_bud",
-            source_type="PATTERN",
-            weight=1.0,
-            minimum_activation=0.5,
+    required_evidence=(),  # Using groups now
+    required_groups=(
+        ConceptEvidenceGroup(
+            id="airway_markers",
+            mode=EvidenceGroupMode.ANY,
+            minimum_matches=1,
             critical=True,
-            reason="Tree-in-bud pattern is hallmark of airway disease",
+            weight=1.0,
+            reason="Either tree-in-bud OR centrilobular nodules required for airway disease diagnosis",
+            evidence=(
+                ConceptEvidenceRequirement(
+                    source_id="tree_in_bud",
+                    source_type="PATTERN",
+                    weight=1.0,
+                    minimum_activation=0.5,
+                    critical=True,
+                    reason="Tree-in-bud is hallmark of small airway disease",
+                ),
+                ConceptEvidenceRequirement(
+                    source_id="centrilobular_nodules",
+                    source_type="PATTERN",
+                    weight=0.9,
+                    minimum_activation=0.5,
+                    reason="Centrilobular nodules indicate airway-centered distribution",
+                ),
+            ),
         ),
     ),
     supporting_evidence=(
-        ConceptEvidenceRequirement(
-            source_id="centrilobular_nodules",
-            source_type="PATTERN",
-            weight=0.9,
-            minimum_activation=0.5,
-            reason="Centrilobular distribution alternative indicator of airway disease",
-        ),
         ConceptEvidenceRequirement(
             source_id="airway_centered_distribution",
             source_type="FEATURE",
             weight=0.7,
             minimum_activation=0.3,
-            reason="Airway-centered location supports diagnosis",
+            reason="Airway-centered location pattern supports diagnosis",
         ),
         ConceptEvidenceRequirement(
             source_id="bronchial_wall_thickening",
             source_type="FEATURE",
             weight=0.5,
             minimum_activation=0.3,
-            reason="Airways inflammation indicated",
+            reason="Airway wall inflammation indicated",
         ),
         ConceptEvidenceRequirement(
             source_id="mucus_impaction",
@@ -67,44 +79,79 @@ AIRWAY_CENTERED_PROCESS = ConceptDefinition(
             source_type="PATTERN",
             weight=0.7,
             minimum_activation=0.5,
-            reason="Random distribution contradicts airway-centric disease",
+            reason="Random distribution contradicts airway-centric pathology",
         ),
         ConceptEvidenceRequirement(
             source_id="perilymphatic_nodules",
             source_type="PATTERN",
             weight=0.7,
             minimum_activation=0.5,
-            reason="Perilymphatic distribution excludes airway-centric",
+            reason="Perilymphatic pattern excludes airway-centric disease",
         ),
     ),
     minimum_active_score=0.75,
     minimum_probable_score=0.55,
-    minimum_required_ratio=0.70,  # Reduced from 0.80: only require tree_in_bud
+    minimum_required_ratio=1.0,  # ANY group satisfied = full ratio
 )
 
 
-# FIBROSING_INTERSTITIAL_PROCESS
+# FIBROSING_INTERSTITIAL_PROCESS (Phase 3A-B: Composite group approach)
+# LIMITATION NOTE: Currently uses two required groups (ANY semantics):
+#   - Group A: UIP_PATTERN alone
+#   - Group B: reticulation AND architectural_distortion (ALL)
+# Future: Nested groups would allow direct "UIP_PATTERN OR (reticulation AND architectural_distortion)"
+# See TASK_PHASE3B_COMPOSITE_GROUPS for nested group implementation plan
 FIBROSING_INTERSTITIAL_PROCESS = ConceptDefinition(
     id="fibrosing_interstitial_process",
     label="Fibrosing Interstitial Process",
     description="Progressive fibrosis with reticulation and architectural remodeling",
     category=ConceptCategory.INTERSTITIAL_PROCESS,
-    required_evidence=(
-        ConceptEvidenceRequirement(
-            source_id="uip_pattern",
-            source_type="PATTERN",
+    required_evidence=(),  # Using groups now
+    required_groups=(
+        # Option A: UIP pattern (classical fibrosis)
+        ConceptEvidenceGroup(
+            id="fibrosis_uip_pattern",
+            mode=EvidenceGroupMode.ALL,
+            minimum_matches=1,
+            critical=False,
             weight=0.7,
-            minimum_activation=0.5,
-            critical=True,
-            reason="UIP pattern indicates fibrosis",
+            reason="UIP pattern is classical presentation of idiopathic pulmonary fibrosis",
+            evidence=(
+                ConceptEvidenceRequirement(
+                    source_id="uip_pattern",
+                    source_type="PATTERN",
+                    weight=1.0,
+                    minimum_activation=0.5,
+                    critical=True,
+                    reason="UIP pattern is hallmark of progressive fibrosis",
+                ),
+            ),
         ),
-        ConceptEvidenceRequirement(
-            source_id="reticulation",
-            source_type="FEATURE",
-            weight=0.6,
-            minimum_activation=0.5,
-            critical=True,
-            reason="Reticular opacities are essential for fibrosis",
+        # Option B: Reticulation + architectural distortion (alternative pathways)
+        ConceptEvidenceGroup(
+            id="fibrosis_reticulation_distortion",
+            mode=EvidenceGroupMode.ALL,
+            minimum_matches=2,
+            critical=False,
+            weight=0.9,
+            reason="Reticulation WITH architectural distortion indicates fibrotic remodeling",
+            evidence=(
+                ConceptEvidenceRequirement(
+                    source_id="reticulation",
+                    source_type="FEATURE",
+                    weight=0.6,
+                    minimum_activation=0.5,
+                    critical=True,
+                    reason="Reticular pattern essential for fibrosis diagnosis",
+                ),
+                ConceptEvidenceRequirement(
+                    source_id="architectural_distortion",
+                    source_type="FEATURE",
+                    weight=0.7,
+                    minimum_activation=0.3,
+                    reason="Architectural remodeling indicates advanced fibrosis",
+                ),
+            ),
         ),
     ),
     supporting_evidence=(
@@ -113,7 +160,7 @@ FIBROSING_INTERSTITIAL_PROCESS = ConceptDefinition(
             source_type="FEATURE",
             weight=0.8,
             minimum_activation=0.3,
-            reason="TBE indicates significant fibrosis",
+            reason="TBE indicates significant fibrotic traction",
         ),
         ConceptEvidenceRequirement(
             source_id="honeycombing",
@@ -123,18 +170,11 @@ FIBROSING_INTERSTITIAL_PROCESS = ConceptDefinition(
             reason="Honeycombing is hallmark of end-stage fibrosis",
         ),
         ConceptEvidenceRequirement(
-            source_id="architectural_distortion",
-            source_type="FEATURE",
-            weight=0.7,
-            minimum_activation=0.3,
-            reason="Architectural distortion indicates remodeling",
-        ),
-        ConceptEvidenceRequirement(
             source_id="subpleural_distribution",
             source_type="FEATURE",
             weight=0.6,
             minimum_activation=0.3,
-            reason="Subpleural predominance typical of fibrosis",
+            reason="Subpleural predominance typical of progressive fibrosis",
         ),
     ),
     conflicting_evidence=(
@@ -157,30 +197,42 @@ FIBROSING_INTERSTITIAL_PROCESS = ConceptDefinition(
     ),
     minimum_active_score=0.75,
     minimum_probable_score=0.55,
-    minimum_required_ratio=0.80,
+    minimum_required_ratio=0.50,  # At least one of the two required groups must satisfy
 )
 
 
-# ALVEOLAR_FILLING_PROCESS
+# ALVEOLAR_FILLING_PROCESS (Phase 3A-B: Group-based with ANY semantics)
+# Required: ground_glass OR consolidation (ANY group)
 ALVEOLAR_FILLING_PROCESS = ConceptDefinition(
     id="alveolar_filling_process",
     label="Alveolar Filling Process",
     description="Acute or subacute alveolar airspace disease",
     category=ConceptCategory.ALVEOLAR_PROCESS,
-    required_evidence=(
-        ConceptEvidenceRequirement(
-            source_id="ground_glass",
-            source_type="PATTERN",
-            weight=0.6,
-            minimum_activation=0.5,
-            reason="Ground glass represents alveolar filling",
-        ),
-        ConceptEvidenceRequirement(
-            source_id="consolidation",
-            source_type="PATTERN",
-            weight=0.6,
-            minimum_activation=0.5,
-            reason="Consolidation represents frank alveolar filling",
+    required_evidence=(),  # Using groups now
+    required_groups=(
+        ConceptEvidenceGroup(
+            id="alveolar_opacities",
+            mode=EvidenceGroupMode.ANY,
+            minimum_matches=1,
+            critical=True,
+            weight=1.0,
+            reason="Either ground glass OR consolidation required for alveolar filling diagnosis",
+            evidence=(
+                ConceptEvidenceRequirement(
+                    source_id="ground_glass",
+                    source_type="PATTERN",
+                    weight=0.6,
+                    minimum_activation=0.5,
+                    reason="Ground glass represents partial alveolar filling",
+                ),
+                ConceptEvidenceRequirement(
+                    source_id="consolidation",
+                    source_type="PATTERN",
+                    weight=0.6,
+                    minimum_activation=0.5,
+                    reason="Consolidation represents frank alveolar filling",
+                ),
+            ),
         ),
     ),
     supporting_evidence=(
@@ -196,14 +248,14 @@ ALVEOLAR_FILLING_PROCESS = ConceptDefinition(
             source_type="FEATURE",
             weight=0.6,
             minimum_activation=0.3,
-            reason="Bilateral involvement common in acute disease",
+            reason="Bilateral involvement typical in acute disease",
         ),
         ConceptEvidenceRequirement(
             source_id="diffuse_distribution",
             source_type="FEATURE",
             weight=0.5,
             minimum_activation=0.3,
-            reason="Diffuse pattern suggests systemic process",
+            reason="Diffuse pattern indicates systemic/infectious process",
         ),
     ),
     conflicting_evidence=(
@@ -212,12 +264,12 @@ ALVEOLAR_FILLING_PROCESS = ConceptDefinition(
             source_type="PATTERN",
             weight=0.7,
             minimum_activation=0.5,
-            reason="Tree-in-bud suggests small airway disease, not alveolar",
+            reason="Tree-in-bud pattern suggests small airway disease, not alveolar",
         ),
     ),
     minimum_active_score=0.75,
     minimum_probable_score=0.55,
-    minimum_required_ratio=0.80,
+    minimum_required_ratio=1.0,  # ANY group satisfied = full ratio
 )
 
 

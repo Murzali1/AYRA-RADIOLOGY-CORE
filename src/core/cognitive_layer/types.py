@@ -1146,6 +1146,7 @@ class ConceptEvidenceGroup:
     evidence: Tuple[ConceptEvidenceRequirement, ...]
     minimum_matches: int = 1
     critical: bool = False
+    weight: float = 1.0
     reason: str = ""
 
     def to_dict(self) -> Dict:
@@ -1156,7 +1157,43 @@ class ConceptEvidenceGroup:
             "evidence": [e.to_dict() for e in self.evidence],
             "minimum_matches": self.minimum_matches,
             "critical": self.critical,
+            "weight": self.weight,
             "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ConceptEvidenceGroupEvaluation:
+    """Result of evaluating an evidence group"""
+    group_id: str
+    mode: EvidenceGroupMode
+
+    satisfied: bool
+    ratio: float  # 0.0-1.0
+    score: float  # 0.0-1.0
+    confidence: float  # 0.0-1.0
+
+    matched_evidence_ids: Tuple[str, ...]
+    missing_evidence_ids: Tuple[str, ...]
+    unknown_evidence_ids: Tuple[str, ...]
+
+    blocked_by_critical_missing: bool
+    explanation: str
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "group_id": self.group_id,
+            "mode": self.mode.value,
+            "satisfied": self.satisfied,
+            "ratio": self.ratio,
+            "score": self.score,
+            "confidence": self.confidence,
+            "matched": self.matched_evidence_ids,
+            "missing": self.missing_evidence_ids,
+            "unknown": self.unknown_evidence_ids,
+            "blocked_by_critical": self.blocked_by_critical_missing,
+            "explanation": self.explanation,
         }
 
 
@@ -1172,6 +1209,11 @@ class ConceptDefinition:
     supporting_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
     conflicting_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
     optional_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
+
+    # Group-based requirements (Phase 3A-B Core)
+    required_groups: Tuple[ConceptEvidenceGroup, ...] = ()
+    supporting_groups: Tuple[ConceptEvidenceGroup, ...] = ()
+    conflicting_groups: Tuple[ConceptEvidenceGroup, ...] = ()
 
     mutually_exclusive_concepts: Tuple[str, ...] = ()
 
@@ -1192,6 +1234,9 @@ class ConceptDefinition:
             "supporting_evidence": [e.to_dict() for e in self.supporting_evidence],
             "conflicting_evidence": [e.to_dict() for e in self.conflicting_evidence],
             "optional_evidence": [e.to_dict() for e in self.optional_evidence],
+            "required_groups": [g.to_dict() for g in self.required_groups],
+            "supporting_groups": [g.to_dict() for g in self.supporting_groups],
+            "conflicting_groups": [g.to_dict() for g in self.conflicting_groups],
             "minimum_active_score": self.minimum_active_score,
             "minimum_probable_score": self.minimum_probable_score,
             "minimum_required_ratio": self.minimum_required_ratio,

@@ -14,6 +14,8 @@ from .types import (
 
 
 # AIRWAY_CENTERED_PROCESS
+# NOTE: Using tree_in_bud as primary required, centrilobular_nodules as supporting
+# (Future: implement EvidenceGroupMode.ANY to make this explicit)
 AIRWAY_CENTERED_PROCESS = ConceptDefinition(
     id="airway_centered_process",
     label="Airway-Centered Process",
@@ -23,21 +25,20 @@ AIRWAY_CENTERED_PROCESS = ConceptDefinition(
         ConceptEvidenceRequirement(
             source_id="tree_in_bud",
             source_type="PATTERN",
-            weight=0.6,
+            weight=1.0,
             minimum_activation=0.5,
             critical=True,
             reason="Tree-in-bud pattern is hallmark of airway disease",
         ),
+    ),
+    supporting_evidence=(
         ConceptEvidenceRequirement(
             source_id="centrilobular_nodules",
             source_type="PATTERN",
-            weight=0.6,
+            weight=0.9,
             minimum_activation=0.5,
-            critical=True,
-            reason="Centrilobular distribution defines airway-centric process",
+            reason="Centrilobular distribution alternative indicator of airway disease",
         ),
-    ),
-    supporting_evidence=(
         ConceptEvidenceRequirement(
             source_id="airway_centered_distribution",
             source_type="FEATURE",
@@ -78,7 +79,7 @@ AIRWAY_CENTERED_PROCESS = ConceptDefinition(
     ),
     minimum_active_score=0.75,
     minimum_probable_score=0.55,
-    minimum_required_ratio=0.80,
+    minimum_required_ratio=0.70,  # Reduced from 0.80: only require tree_in_bud
 )
 
 

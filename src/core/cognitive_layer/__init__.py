@@ -22,6 +22,7 @@ from .types import (
     EvidenceScope,
     ConceptCategory,
     EvidencePolarity,
+    EvidenceGroupMode,
     ContradictionType,
     ContradictionSeverity,
     ContradictionStatus,
@@ -43,6 +44,7 @@ from .types import (
     PatternEvaluation,
     PatternEngineConfig,
     ConceptEvidenceRequirement,
+    ConceptEvidenceGroup,
     ConceptDefinition,
     ConceptStatus,
     ConceptEvaluation,
@@ -88,6 +90,7 @@ __all__ = [
     # Types - Concept (Phase 3)
     "ConceptCategory",
     "EvidencePolarity",
+    "EvidenceGroupMode",
     # Types - Contradiction (Phase 2B)
     "ContradictionType",
     "ContradictionSeverity",
@@ -134,6 +137,7 @@ __all__ = [
     "PatternEngineConfig",
     # Concept types (Phase 3)
     "ConceptEvidenceRequirement",
+    "ConceptEvidenceGroup",
     "ConceptDefinition",
     "ConceptStatus",
     "ConceptEvaluation",

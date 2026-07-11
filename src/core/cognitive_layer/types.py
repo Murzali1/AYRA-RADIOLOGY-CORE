@@ -1102,6 +1102,13 @@ class EvidencePolarity(str, Enum):
     UNKNOWN = "unknown"
 
 
+class EvidenceGroupMode(str, Enum):
+    """Logical mode for grouping evidence requirements"""
+    ALL = "all"  # All evidence in group must be satisfied
+    ANY = "any"  # At least one evidence in group must be satisfied
+    AT_LEAST = "at_least"  # At least N evidence must be satisfied
+
+
 @dataclass(frozen=True)
 class ConceptEvidenceRequirement:
     """Requirement for evidence in concept evaluation"""
@@ -1127,6 +1134,28 @@ class ConceptEvidenceRequirement:
             "critical": self.critical,
             "required_scope": self.required_scope,
             "polarity": self.polarity.value,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ConceptEvidenceGroup:
+    """Group of evidence requirements with logical operation"""
+    id: str
+    mode: EvidenceGroupMode
+    evidence: Tuple[ConceptEvidenceRequirement, ...]
+    minimum_matches: int = 1
+    critical: bool = False
+    reason: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "mode": self.mode.value,
+            "evidence": [e.to_dict() for e in self.evidence],
+            "minimum_matches": self.minimum_matches,
+            "critical": self.critical,
             "reason": self.reason,
         }
 
@@ -1306,3 +1335,13 @@ class ConceptEngineConfig:
     clamp_max: float = 1.0
 
     deterministic_sorting: bool = True
+
+    # Pattern status contribution multipliers
+    pattern_status_multipliers: Dict[str, float] = field(default_factory=lambda: {
+        "active": 1.0,
+        "probable": 0.8,
+        "partial": 0.4,
+        "conflicted": 0.0,
+        "insufficient_data": 0.0,
+        "inactive": 0.0,
+    })

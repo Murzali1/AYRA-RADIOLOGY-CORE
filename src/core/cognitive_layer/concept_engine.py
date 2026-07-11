@@ -345,7 +345,14 @@ class ConceptEngine:
         """Get activation of evidence from source"""
         if evidence_req.source_type == "PATTERN":
             eval = pattern_evaluations.get(evidence_req.source_id)
-            return eval.activation if eval else None
+            if not eval:
+                return None
+
+            # Apply pattern status multiplier
+            status_value = eval.status.value
+            multiplier = self.config.pattern_status_multipliers.get(status_value, 0.0)
+            return eval.activation * multiplier
+
         elif evidence_req.source_type == "FEATURE":
             state = node_states.get(evidence_req.source_id)
             return state.activation if state else None

@@ -17,6 +17,7 @@ class NodeType(str, Enum):
     FEATURE = "FEATURE"
     FINDING = "FINDING"
     PATTERN = "PATTERN"
+    CONCEPT = "CONCEPT"
     HYPOTHESIS = "HYPOTHESIS"
     DIAGNOSIS = "DIAGNOSIS"
     DISCRIMINATOR = "DISCRIMINATOR"
@@ -89,6 +90,14 @@ class ActivationEventType(str, Enum):
     PATTERN_CHECK_PRIORITIZED = "PATTERN_CHECK_PRIORITIZED"
     PATTERN_EFFECT_PREVIEWED = "PATTERN_EFFECT_PREVIEWED"
     PATTERN_CONTRADICTION_DETECTED = "PATTERN_CONTRADICTION_DETECTED"
+    CONCEPT_EVALUATED = "CONCEPT_EVALUATED"
+    CONCEPT_ACTIVATED = "CONCEPT_ACTIVATED"
+    CONCEPT_PROBABLE = "CONCEPT_PROBABLE"
+    CONCEPT_PARTIAL = "CONCEPT_PARTIAL"
+    CONCEPT_CONFLICTED = "CONCEPT_CONFLICTED"
+    CONCEPT_INSUFFICIENT_DATA = "CONCEPT_INSUFFICIENT_DATA"
+    CONCEPT_DEACTIVATED = "CONCEPT_DEACTIVATED"
+    CONCEPT_CHECK_GENERATED = "CONCEPT_CHECK_GENERATED"
 
 
 class SessionState(str, Enum):
@@ -181,6 +190,7 @@ class CheckType(str, Enum):
     RESOLVE_CONTRADICTION = "resolve_contradiction"
     DISCRIMINATE_HYPOTHESES = "discriminate_hypotheses"
     DISCRIMINATE_PATTERNS = "discriminate_patterns"
+    DISCRIMINATE_CONCEPTS = "discriminate_concepts"
     REVIEW_REQUIRED_EVIDENCE = "review_required_evidence"
 
 
@@ -1060,6 +1070,236 @@ class PatternEngineConfig:
     critical_conflict_penalty: float = 1.0
 
     minimum_feature_activation: float = 0.25
+    minimum_context_confidence: float = 0.5
+
+    clamp_min: float = 0.0
+    clamp_max: float = 1.0
+
+    deterministic_sorting: bool = True
+
+
+# ===== Concept Layer Types (Phase 3) =====
+
+class ConceptCategory(str, Enum):
+    """Categories of diagnostic concepts"""
+    MORPHOLOGIC_PROCESS = "morphologic_process"
+    DISTRIBUTION_PROCESS = "distribution_process"
+    PATHOPHYSIOLOGIC_PROCESS = "pathophysiologic_process"
+    TEMPORAL_PROCESS = "temporal_process"
+    AIRWAY_PROCESS = "airway_process"
+    INTERSTITIAL_PROCESS = "interstitial_process"
+    ALVEOLAR_PROCESS = "alveolar_process"
+    VASCULAR_PROCESS = "vascular_process"
+    PLEURAL_PROCESS = "pleural_process"
+    DISSEMINATION_PROCESS = "dissemination_process"
+    CHRONIC_DISEASE_PROCESS = "chronic_disease_process"
+
+
+class EvidencePolarity(str, Enum):
+    """Polarity of evidence for concept evaluation"""
+    PRESENT = "present"
+    ABSENT = "absent"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class ConceptEvidenceRequirement:
+    """Requirement for evidence in concept evaluation"""
+    source_id: str
+    source_type: str  # FEATURE, PATTERN, CONTEXT, CONCEPT
+
+    weight: float
+    minimum_activation: float
+
+    critical: bool = False
+    required_scope: Optional[str] = None
+    polarity: EvidencePolarity = EvidencePolarity.PRESENT
+
+    reason: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "source_id": self.source_id,
+            "source_type": self.source_type,
+            "weight": self.weight,
+            "minimum_activation": self.minimum_activation,
+            "critical": self.critical,
+            "required_scope": self.required_scope,
+            "polarity": self.polarity.value,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ConceptDefinition:
+    """Definition of a diagnostic concept"""
+    id: str
+    label: str
+    description: str
+    category: ConceptCategory
+
+    required_evidence: Tuple[ConceptEvidenceRequirement, ...]
+    supporting_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
+    conflicting_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
+    optional_evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
+
+    mutually_exclusive_concepts: Tuple[str, ...] = ()
+
+    minimum_active_score: float = 0.75
+    minimum_probable_score: float = 0.55
+    minimum_required_ratio: float = 0.70
+
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "id": self.id,
+            "label": self.label,
+            "description": self.description,
+            "category": self.category.value,
+            "required_evidence": [e.to_dict() for e in self.required_evidence],
+            "supporting_evidence": [e.to_dict() for e in self.supporting_evidence],
+            "conflicting_evidence": [e.to_dict() for e in self.conflicting_evidence],
+            "optional_evidence": [e.to_dict() for e in self.optional_evidence],
+            "minimum_active_score": self.minimum_active_score,
+            "minimum_probable_score": self.minimum_probable_score,
+            "minimum_required_ratio": self.minimum_required_ratio,
+        }
+
+
+class ConceptStatus(str, Enum):
+    """Status of concept evaluation"""
+    INACTIVE = "inactive"
+    PARTIAL = "partial"
+    PROBABLE = "probable"
+    ACTIVE = "active"
+    CONFLICTED = "conflicted"
+    INSUFFICIENT_DATA = "insufficient_data"
+
+
+@dataclass(frozen=True)
+class ConceptEvaluation:
+    """Result of concept evaluation"""
+    concept_id: str
+    status: ConceptStatus
+
+    activation: float
+    confidence: float
+
+    required_score: float
+    supporting_score: float
+    context_score: float
+    conflict_penalty: float
+    required_ratio: float
+
+    matched_required_evidence: Tuple[str, ...]
+    missing_required_evidence: Tuple[str, ...]
+    matched_supporting_evidence: Tuple[str, ...]
+    matched_conflicting_evidence: Tuple[str, ...]
+
+    source_pattern_ids: Tuple[str, ...] = ()
+    source_feature_ids: Tuple[str, ...] = ()
+    source_context_ids: Tuple[str, ...] = ()
+
+    blocked_by_critical_missing: Tuple[str, ...] = ()
+    blocked_by_critical_conflict: Tuple[str, ...] = ()
+
+    explanation: str = ""
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "concept_id": self.concept_id,
+            "status": self.status.value,
+            "activation": self.activation,
+            "confidence": self.confidence,
+            "required_score": self.required_score,
+            "supporting_score": self.supporting_score,
+            "context_score": self.context_score,
+            "conflict_penalty": self.conflict_penalty,
+            "required_ratio": self.required_ratio,
+            "matched_required": self.matched_required_evidence,
+            "missing_required": self.missing_required_evidence,
+            "matched_supporting": self.matched_supporting_evidence,
+            "matched_conflicting": self.matched_conflicting_evidence,
+            "source_patterns": self.source_pattern_ids,
+            "source_features": self.source_feature_ids,
+            "source_contexts": self.source_context_ids,
+            "blocked_by_critical_missing": self.blocked_by_critical_missing,
+            "blocked_by_critical_conflict": self.blocked_by_critical_conflict,
+            "explanation": self.explanation,
+        }
+
+
+@dataclass(frozen=True)
+class ExpectedConceptEffect:
+    """Expected effect of an answer on a concept"""
+    concept_id: str
+    direction: str  # SUPPORT, INHIBIT, NO_CHANGE, REQUEST_MORE_DATA
+    strength: float  # 0.0–1.0
+    reason: str
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "concept_id": self.concept_id,
+            "direction": self.direction,
+            "strength": self.strength,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class ConceptCheckEffectPreview:
+    """Preview of what answering a concept-derived check would do"""
+    check_id: str
+    answer: str
+    answer_confidence: float
+
+    # Effects on concepts
+    affected_concept_ids: Tuple[str, ...] = ()
+    expected_concept_effects: Tuple[ExpectedConceptEffect, ...] = ()
+
+    # Concept status after answer
+    would_resolve_concept_conflicts: Tuple[str, ...] = ()
+    would_leave_unresolved: Tuple[str, ...] = ()
+    would_trigger_re_evaluation: bool = False
+
+    # Explanation
+    explanation: str = ""
+
+    # Metadata
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "check_id": self.check_id,
+            "answer": self.answer,
+            "confidence": self.answer_confidence,
+            "affected_concepts": self.affected_concept_ids,
+            "effects": [e.to_dict() for e in self.expected_concept_effects],
+            "would_resolve": self.would_resolve_concept_conflicts,
+            "would_leave_unresolved": self.would_leave_unresolved,
+            "would_trigger_re_evaluation": self.would_trigger_re_evaluation,
+            "explanation": self.explanation,
+        }
+
+
+@dataclass
+class ConceptEngineConfig:
+    """Configuration for ConceptEngine"""
+    required_weight: float = 0.50
+    supporting_weight: float = 0.30
+    context_weight: float = 0.20
+
+    default_conflict_penalty: float = 0.25
+    critical_conflict_penalty: float = 1.0
+
+    minimum_source_activation: float = 0.25
     minimum_context_confidence: float = 0.5
 
     clamp_min: float = 0.0

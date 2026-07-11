@@ -36,12 +36,16 @@ from .types import (
     PatternDefinition,
     PatternEngineConfig,
     PatternEvaluation,
+    ConceptDefinition,
+    ConceptEngineConfig,
+    ConceptEvaluation,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
 from .check_generator import CheckGenerator
 from .pattern_engine import PatternEngine
+from .concept_engine import ConceptEngine
 
 
 class CognitiveSession:
@@ -108,6 +112,11 @@ class CognitiveSession:
         pattern_config = PatternEngineConfig()
         self.pattern_engine = PatternEngine(pattern_config)
         self.pattern_evaluations: Dict[str, PatternEvaluation] = {}
+
+        # Concept engine (Phase 3: CONCEPT Layer)
+        concept_config = ConceptEngineConfig()
+        self.concept_engine = ConceptEngine(concept_config)
+        self.concept_evaluations: Dict[str, ConceptEvaluation] = {}
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -616,6 +625,88 @@ class CognitiveSession:
         }
         return status_map.get(status.value, ActivationEventType.PATTERN_EVALUATED)
 
+    # ===== Concept Management (Phase 3) =====
+
+    def register_concept(self, concept: ConceptDefinition) -> bool:
+        """Register a concept definition"""
+        return self.concept_engine.add_concept(concept)
+
+    def remove_concept(self, concept_id: str) -> bool:
+        """Unregister a concept"""
+        return self.concept_engine.remove_concept(concept_id)
+
+    def evaluate_concepts(self) -> List[ConceptEvaluation]:
+        """Evaluate all concepts against current state"""
+        evaluations = self.concept_engine.evaluate_all(
+            pattern_evaluations=self.pattern_evaluations,
+            node_states=self.activations,
+            context_facts=self.context_engine.get_active_context(),
+        )
+
+        # Store evaluations session-local
+        self.concept_evaluations.clear()
+        for eval in evaluations:
+            self.concept_evaluations[eval.concept_id] = eval
+
+            # Record events in ActivationHistory
+            event_type = self._concept_status_to_event(eval.status)
+            evidence = ActivationEvidence(
+                edge_id=eval.concept_id,
+                reason=f"Concept evaluation: {eval.status.value}",
+                iteration=self.iteration,
+                event_type=event_type,
+                contribution=eval.activation,
+            )
+            self.history.record_activation_event(f"_concept_{eval.concept_id}", evidence)
+
+        return evaluations
+
+    def get_concept_evaluation(self, concept_id: str) -> Optional[Dict]:
+        """Get latest evaluation for a concept"""
+        eval = self.concept_evaluations.get(concept_id)
+        return eval.to_dict() if eval else None
+
+    def get_active_concepts(self) -> List[Dict]:
+        """Get ACTIVE/PROBABLE concepts"""
+        return [
+            e.to_dict()
+            for e in self.concept_evaluations.values()
+            if e.status.value in ("active", "probable")
+        ]
+
+    def explain_concept(self, concept_id: str) -> Optional[Dict]:
+        """Get explanation for concept evaluation"""
+        eval = self.concept_evaluations.get(concept_id)
+        if not eval:
+            return None
+
+        return {
+            "concept_id": eval.concept_id,
+            "status": eval.status.value,
+            "activation": eval.activation,
+            "confidence": eval.confidence,
+            "required_ratio": eval.required_ratio,
+            "explanation": eval.explanation,
+            "matched_required": eval.matched_required_evidence,
+            "missing_required": eval.missing_required_evidence,
+            "matched_supporting": eval.matched_supporting_evidence,
+            "matched_conflicting": eval.matched_conflicting_evidence,
+            "source_patterns": eval.source_pattern_ids,
+            "source_features": eval.source_feature_ids,
+        }
+
+    def _concept_status_to_event(self, status) -> ActivationEventType:
+        """Convert ConceptStatus to ActivationEventType"""
+        status_map = {
+            "active": ActivationEventType.CONCEPT_ACTIVATED,
+            "probable": ActivationEventType.CONCEPT_PROBABLE,
+            "partial": ActivationEventType.CONCEPT_PARTIAL,
+            "conflicted": ActivationEventType.CONCEPT_CONFLICTED,
+            "insufficient_data": ActivationEventType.CONCEPT_INSUFFICIENT_DATA,
+            "inactive": ActivationEventType.CONCEPT_DEACTIVATED,
+        }
+        return status_map.get(status.value, ActivationEventType.CONCEPT_EVALUATED)
+
     def get_reasoning_trace(self) -> List[ReasoningStep]:
         """Get complete reasoning trace"""
         return self.history.steps
@@ -684,6 +775,8 @@ class CognitiveSession:
         self.check_generator.clear()
         self.pattern_engine.clear_session_state()
         self.pattern_evaluations.clear()
+        self.concept_engine.clear_session_state()
+        self.concept_evaluations.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

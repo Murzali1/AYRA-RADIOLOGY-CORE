@@ -20,6 +20,8 @@ from .types import (
     SessionState,
     ContextType,
     EvidenceScope,
+    ConceptCategory,
+    EvidencePolarity,
     ContradictionType,
     ContradictionSeverity,
     ContradictionStatus,
@@ -40,6 +42,13 @@ from .types import (
     PatternDefinition,
     PatternEvaluation,
     PatternEngineConfig,
+    ConceptEvidenceRequirement,
+    ConceptDefinition,
+    ConceptStatus,
+    ConceptEvaluation,
+    ExpectedConceptEffect,
+    ConceptCheckEffectPreview,
+    ConceptEngineConfig,
     KnowledgeNode,
     KnowledgeEdge,
     NodeActivationState,
@@ -65,6 +74,7 @@ from .context_engine import ContextEngine
 from .contradiction_detector import ContradictionDetector
 from .check_generator import CheckGenerator
 from .pattern_engine import PatternEngine
+from .concept_engine import ConceptEngine
 
 __all__ = [
     # Types - Basic
@@ -75,6 +85,9 @@ __all__ = [
     # Types - Context (Phase 2A)
     "ContextType",
     "EvidenceScope",
+    # Types - Concept (Phase 3)
+    "ConceptCategory",
+    "EvidencePolarity",
     # Types - Contradiction (Phase 2B)
     "ContradictionType",
     "ContradictionSeverity",
@@ -119,6 +132,14 @@ __all__ = [
     "PatternDefinition",
     "PatternEvaluation",
     "PatternEngineConfig",
+    # Concept types (Phase 3)
+    "ConceptEvidenceRequirement",
+    "ConceptDefinition",
+    "ConceptStatus",
+    "ConceptEvaluation",
+    "ExpectedConceptEffect",
+    "ConceptCheckEffectPreview",
+    "ConceptEngineConfig",
     # Classes
     "CognitiveSession",
     "ActivationHistory",
@@ -126,4 +147,5 @@ __all__ = [
     "ContradictionDetector",
     "CheckGenerator",
     "PatternEngine",
+    "ConceptEngine",
 ]

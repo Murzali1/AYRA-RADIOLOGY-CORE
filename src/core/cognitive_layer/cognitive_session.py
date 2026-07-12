@@ -1667,6 +1667,112 @@ class CognitiveSession:
 
         return resolved_contradictions
 
+    def finalize_answered_concept_check(
+        self,
+        check_id: Optional[str] = None,
+    ) -> Optional[CognitiveCheck]:
+        """
+        Finalize an answered check after contradiction resolution.
+
+        Transitions ANSWERED → RESOLVED if all related contradictions are RESOLVED.
+        UNRESOLVED checks remain UNRESOLVED (UNCERTAIN never finalizes).
+
+        Args:
+            check_id: Optional check ID (if None, uses selected check)
+
+        Returns:
+            Updated CognitiveCheck or None if no check found
+
+        Raises:
+            ValueError: If check in invalid state (PROPOSED, PENDING, etc)
+        """
+        # Get check
+        if check_id is None:
+            check = self.get_selected_concept_check()
+        else:
+            check = self.concept_checks.get(check_id)
+
+        if check is None:
+            return None
+
+        # Cannot finalize if not ANSWERED or UNRESOLVED
+        if check.status not in (CheckStatus.ANSWERED, CheckStatus.UNRESOLVED):
+            if check.status in (CheckStatus.PROPOSED, CheckStatus.PENDING):
+                raise ValueError(
+                    f"Cannot finalize check '{check.id}' in state {check.status.value}. "
+                    f"Check must be ANSWERED or UNRESOLVED."
+                )
+            # For RESOLVED, INVALIDATED, SKIPPED: return as-is (idempotent)
+            return check
+
+        # UNRESOLVED (UNCERTAIN) stays UNRESOLVED
+        if check.status == CheckStatus.UNRESOLVED:
+            return check
+
+        # For ANSWERED: try to finalize to RESOLVED
+        if check.status == CheckStatus.ANSWERED:
+            # Get source contradictions
+            source_contradiction_ids = check.metadata.get("source_contradiction_ids", ())
+
+            # Check if all contradictions exist and are RESOLVED
+            can_finalize = True
+            if len(source_contradiction_ids) == 0:
+                # No source contradictions: don't auto-finalize
+                can_finalize = False
+            else:
+                for contradiction_id in source_contradiction_ids:
+                    contradiction = self.concept_contradictions.get(contradiction_id)
+                    if contradiction is None or contradiction.status != ContradictionStatus.RESOLVED:
+                        can_finalize = False
+                        break
+
+            # Finalize if all conditions met
+            if can_finalize:
+                from dataclasses import replace as dataclass_replace
+
+                finalized_check = dataclass_replace(
+                    check,
+                    status=CheckStatus.RESOLVED,
+                    metadata={
+                        **check.metadata,
+                        "finalized": True,
+                        "finalized_iteration": self.iteration,
+                        "resolution_evaluation_key": f"{check.id}:{check.answer}:{check.answer_confidence}",
+                        "resolved_contradiction_ids": source_contradiction_ids,
+                        "finalization_reason": f"All {len(source_contradiction_ids)} related contradictions RESOLVED",
+                        "reasoning_level": "concept",
+                    }
+                )
+
+                # Update in storage
+                self.concept_checks[check.id] = finalized_check
+
+                # Record event
+                evidence = ActivationEvidence(
+                    edge_id=f"{check.id}:finalized",
+                    reason=f"Concept check finalized: {check.id} → RESOLVED",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CHECK_RESOLVED,
+                    contribution=check.answer_confidence or 0.0,
+                    metadata={
+                        "check_id": check.id,
+                        "answer": check.answer,
+                        "previous_status": check.status.value,
+                        "new_status": CheckStatus.RESOLVED.value,
+                        "resolved_contradiction_ids": source_contradiction_ids,
+                        "resolution_confidence": check.answer_confidence or 0.0,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_check_finalized_{check.id}", evidence
+                )
+
+                return finalized_check
+
+        # Return check unchanged if conditions not met
+        return check
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()

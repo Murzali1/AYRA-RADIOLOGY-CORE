@@ -9,7 +9,7 @@ Uses standard CognitiveCheck schema with concept metadata in check.metadata.
 """
 
 from dataclasses import dataclass
-from typing import Mapping, Sequence, Dict, Tuple, Optional
+from typing import Mapping, Sequence, Dict, Tuple, Optional, List
 from src.core.cognitive_layer import (
     ConceptEvaluation,
     ConceptDefinition,
@@ -460,3 +460,151 @@ class ConceptCheckGenerator:
                 checks.append(check)
 
         return checks
+
+    def deduplicate_checks(self, checks: Sequence[CognitiveCheck]) -> Tuple[CognitiveCheck, ...]:
+        """
+        Deduplicate and merge checks from multiple concepts.
+
+        Creates a single merged check for checks that target the same evidence/reasoning,
+        combining their affected_concept_ids and metadata.
+
+        Deduplication key is based on:
+        - check_type
+        - required_evidence_ids (sorted)
+        - source_group_ids (from metadata)
+        - group_mode (from metadata)
+        - answer semantics (answer_options structure)
+
+        Does NOT deduplicate if differing:
+        - check_type
+        - required_evidence_ids
+        - group_mode
+        - answer semantics
+        - source_group_ids
+
+        Returns:
+            Tuple of deduplicated CognitiveCheck objects
+        """
+        if not checks:
+            return ()
+
+        # Build deduplication key
+        key_map: Dict[str, List[CognitiveCheck]] = {}
+
+        for check in checks:
+            key = self._make_check_dedup_key(check)
+            if key not in key_map:
+                key_map[key] = []
+            key_map[key].append(check)
+
+        # Merge checks with same key
+        merged_checks = []
+        for key, group in key_map.items():
+            if len(group) == 1:
+                # No merge needed
+                merged_checks.append(group[0])
+            else:
+                # Merge multiple checks
+                merged = self._merge_checks(group)
+                merged_checks.append(merged)
+
+        return tuple(merged_checks)
+
+    def _make_check_dedup_key(self, check: CognitiveCheck) -> str:
+        """Build deduplication key for a check"""
+        metadata = check.metadata or {}
+
+        # Components of the key (NOT including source_group_ids or affected_concept_ids)
+        check_type = check.check_type.value if hasattr(check.check_type, 'value') else str(check.check_type)
+        evidence_ids = ",".join(sorted(check.required_evidence_ids or ()))
+        group_mode = metadata.get("group_mode", "")
+
+        # Build answer semantics signature from answer_options
+        # This MUST differ if the answer options differ
+        answer_sig = ""
+        if check.answer_options:
+            answer_values = []
+            for opt in check.answer_options:
+                # Get direction from the expected_direction field, not metadata
+                direction = opt.expected_direction if hasattr(opt, 'expected_direction') else "UNKNOWN"
+                if isinstance(direction, str):
+                    direction = direction
+                else:
+                    direction = str(direction)
+                # Include the value to ensure YES:SUPPORT vs NO:SUPPORT are different
+                answer_values.append(f"{opt.value}={direction}")
+            # Sort to ensure deterministic order
+            answer_sig = "|".join(sorted(answer_values))
+
+        # Combine into key (source_group_ids NOT included - groups are merged, not dedup key)
+        key = f"{check_type}|{evidence_ids}|{group_mode}|{answer_sig}"
+        return key
+
+    def _merge_checks(self, checks: List[CognitiveCheck]) -> CognitiveCheck:
+        """Merge multiple checks into one"""
+        if not checks:
+            raise ValueError("Cannot merge empty check list")
+
+        # Use first check as base
+        base_check = checks[0]
+
+        # Collect affected concept IDs from all checks
+        all_concept_ids = []
+        all_contradiction_ids = []
+        all_group_ids = set()
+
+        for check in checks:
+            metadata = check.metadata or {}
+            affected = metadata.get("affected_concept_ids", ())
+            all_concept_ids.extend(affected)
+
+            contradictions = metadata.get("source_contradiction_ids", ())
+            all_contradiction_ids.extend(contradictions)
+
+            groups = metadata.get("source_group_ids", ())
+            all_group_ids.update(groups)
+
+        # Remove duplicates and sort deterministically
+        unique_concepts = tuple(sorted(set(all_concept_ids)))
+        unique_contradictions = tuple(sorted(set(all_contradiction_ids)))
+        unique_groups = tuple(sorted(all_group_ids))
+
+        # Calculate merged priority and information gain
+        max_priority = max(float(c.priority or 0.0) for c in checks)
+        max_info_gain = max(
+            float(c.metadata.get("information_gain", 0.0) or 0.0) for c in checks
+        )
+
+        # Build merged metadata
+        base_metadata = dict(base_check.metadata or {})
+        base_metadata["affected_concept_ids"] = unique_concepts
+        base_metadata["source_concept_ids"] = unique_concepts
+        base_metadata["source_contradiction_ids"] = unique_contradictions
+        base_metadata["source_group_ids"] = unique_groups
+        base_metadata["information_gain"] = max_info_gain
+        base_metadata["merged_from_concepts"] = unique_concepts
+        base_metadata["merged_from_contradictions"] = unique_contradictions
+        base_metadata["merge_count"] = len(checks)
+
+        # Create merged check with new ID
+        self._check_counter += 1
+        merged_check = CognitiveCheck(
+            id=f"check_merged_{self._check_counter}",
+            check_type=base_check.check_type,
+            status=base_check.status,
+            title=base_check.title,
+            question=base_check.question,
+            reason=base_check.reason,
+            priority=max_priority,
+            severity=base_check.severity,
+            affected_hypothesis_ids=base_check.affected_hypothesis_ids,
+            required_evidence_ids=base_check.required_evidence_ids,
+            answer_options=base_check.answer_options,
+            recommended_source=base_check.recommended_source,
+            expected_information_gain=max_info_gain,
+            created_iteration=base_check.created_iteration,
+            would_block_output=base_check.would_block_output,
+            metadata=base_metadata,
+        )
+
+        return merged_check

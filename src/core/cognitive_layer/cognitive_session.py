@@ -935,9 +935,12 @@ class CognitiveSession:
             )
             all_checks.extend(discriminating_checks)
 
+        # Deduplicate checks from multiple concepts
+        deduplicated_checks = self.concept_check_generator.deduplicate_checks(all_checks)
+
         # Update storage, replacing old checks with new ones
         self.concept_checks.clear()
-        for check in all_checks:
+        for check in deduplicated_checks:
             self.concept_checks[check.id] = check
 
             # Record event in history (only if not already recorded)

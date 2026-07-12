@@ -62,6 +62,10 @@ from .types import (
     DifferentialRankingConfig,
     DifferentialCandidate,
     DifferentialEvaluation,
+    DiagnosticSummaryStatus,
+    DiagnosticRecommendedAction,
+    DiagnosticSummaryConfig,
+    DiagnosticReasoningSummary,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -208,6 +212,10 @@ class CognitiveSession:
 
         # Differential evaluation (Phase 5A Part 2)
         self.differential_evaluation: Optional[DifferentialEvaluation] = None
+
+        # Diagnostic reasoning summary (Phase 5A Part 3)
+        self.diagnostic_summary_config = DiagnosticSummaryConfig()
+        self.diagnostic_reasoning_summary: Optional[DiagnosticReasoningSummary] = None
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2434,6 +2442,10 @@ class CognitiveSession:
         """Get differential evaluation (Phase 5A Part 2)."""
         return self.differential_evaluation
 
+    def get_diagnostic_reasoning_summary(self) -> Optional[DiagnosticReasoningSummary]:
+        """Get diagnostic reasoning summary (Phase 5A Part 3)."""
+        return self.diagnostic_reasoning_summary
+
     def run_one_reactive_reasoning_step(
         self,
         check_id: Optional[str] = None,
@@ -2932,6 +2944,138 @@ class CognitiveSession:
             self.history.record_activation_event("_differential_not_ready", evidence)
 
         return differential
+
+    def build_diagnostic_reasoning_summary(self) -> DiagnosticReasoningSummary:
+        """Build structured diagnostic reasoning summary (Phase 5A Part 3)
+
+        Transforms DifferentialEvaluation into structured readiness summary.
+        Does NOT create final diagnosis or generate reports.
+
+        Precondition: differential_evaluation must already be populated.
+
+        Returns:
+            DiagnosticReasoningSummary with readiness state
+
+        Raises:
+            ValueError: If differential_evaluation is empty
+        """
+        if not self.differential_evaluation:
+            raise ValueError(
+                "Cannot build diagnostic summary: differential_evaluation not available. "
+                "Run build_differential() first."
+            )
+
+        # Use DiagnosticSummaryEngine
+        from .diagnostic_summary_engine import DiagnosticSummaryEngine
+
+        engine = DiagnosticSummaryEngine(self.diagnostic_summary_config)
+
+        # Get active contradictions
+        active_contradictions = {
+            c_id: {
+                "related_ids": (),
+                "severity": c.severity.value if hasattr(c, 'severity') else "medium",
+            }
+            for c_id, c in self.concept_contradictions.items()
+            if c.status == ContradictionStatus.ACTIVE
+        }
+
+        # Get current focus check ID
+        current_focus = self.get_current_focus()
+        current_focus_check_id = None
+        if current_focus:
+            current_focus_check_id = current_focus.focus_id
+
+        # Build summary
+        summary = engine.build_summary(
+            differential_evaluation=self.differential_evaluation,
+            reasoning_decision=self.reasoning_decision,
+            active_contradictions=active_contradictions,
+            current_focus_check_id=current_focus_check_id,
+            current_iteration=self.iteration,
+        )
+
+        # Store result
+        self.diagnostic_reasoning_summary = summary
+
+        # Record event
+        evidence = ActivationEvidence(
+            edge_id="diagnostic:summary:built",
+            reason=f"Diagnostic summary built: {summary.summary_status.value}",
+            iteration=self.iteration,
+            event_type=ActivationEventType.DIAGNOSTIC_SUMMARY_BUILT,
+            contribution=summary.ranking_confidence,
+            metadata={
+                "summary_status": summary.summary_status.value,
+                "recommended_action": summary.recommended_action.value,
+                "leading_hypothesis_id": summary.leading_hypothesis_id,
+                "competing_count": len(summary.competing_hypothesis_ids),
+                "candidate_count": len(self.differential_evaluation.candidates),
+                "unresolved_contradictions": len(summary.unresolved_contradiction_ids),
+                "reasoning_level": "diagnostic_summary",
+            },
+        )
+        self.history.record_activation_event("_diagnostic_summary_built", evidence)
+
+        # Record status-specific events
+        if summary.summary_status == DiagnosticSummaryStatus.LEADING_HYPOTHESIS_AVAILABLE:
+            evidence = ActivationEvidence(
+                edge_id=f"diagnostic:leading:{summary.leading_hypothesis_id}",
+                reason=f"Leading available: {summary.leading_hypothesis_id}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIAGNOSTIC_LEADING_AVAILABLE,
+                contribution=summary.leading_confidence,
+                metadata={
+                    "leading_hypothesis_id": summary.leading_hypothesis_id,
+                    "reasoning_level": "diagnostic_summary",
+                },
+            )
+            self.history.record_activation_event("_diagnostic_leading_available", evidence)
+
+        elif summary.summary_status == DiagnosticSummaryStatus.DIFFERENTIAL_ONLY:
+            evidence = ActivationEvidence(
+                edge_id="diagnostic:differential",
+                reason=f"Differential available: {len(self.differential_evaluation.candidates)} candidates",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIAGNOSTIC_DIFFERENTIAL_AVAILABLE,
+                contribution=summary.ranking_confidence,
+                metadata={
+                    "candidate_count": len(self.differential_evaluation.candidates),
+                    "reasoning_level": "diagnostic_summary",
+                },
+            )
+            self.history.record_activation_event("_diagnostic_differential_available", evidence)
+
+        elif summary.summary_status == DiagnosticSummaryStatus.BLOCKED_BY_CONTRADICTION:
+            evidence = ActivationEvidence(
+                edge_id="diagnostic:blocked",
+                reason="Diagnostic summary blocked by contradiction",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIAGNOSTIC_SUMMARY_BLOCKED,
+                contribution=0.0,
+                metadata={
+                    "unresolved_contradictions": len(summary.unresolved_contradiction_ids),
+                    "reasoning_level": "diagnostic_summary",
+                },
+            )
+            self.history.record_activation_event("_diagnostic_blocked", evidence)
+
+        elif summary.summary_status == DiagnosticSummaryStatus.INSUFFICIENT_DATA:
+            evidence = ActivationEvidence(
+                edge_id="diagnostic:insufficient",
+                reason="Insufficient data for diagnostic summary",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIAGNOSTIC_DATA_INSUFFICIENT,
+                contribution=0.0,
+                metadata={
+                    "ranking_confidence": summary.ranking_confidence,
+                    "unresolved_contradictions": len(summary.unresolved_contradiction_ids),
+                    "reasoning_level": "diagnostic_summary",
+                },
+            )
+            self.history.record_activation_event("_diagnostic_insufficient_data", evidence)
+
+        return summary
 
     def refresh_concept_contradictions_after_reevaluation(
         self,
@@ -3700,6 +3844,8 @@ class CognitiveSession:
         self.hypothesis_evaluations.clear()
         # Clear differential evaluation (Phase 5A Part 2)
         self.differential_evaluation = None
+        # Clear diagnostic reasoning summary (Phase 5A Part 3)
+        self.diagnostic_reasoning_summary = None
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

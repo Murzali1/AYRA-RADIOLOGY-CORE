@@ -88,6 +88,10 @@ from .types import (
     DifferentialRankingConfig,
     DifferentialCandidate,
     DifferentialEvaluation,
+    DiagnosticSummaryStatus,
+    DiagnosticRecommendedAction,
+    DiagnosticSummaryConfig,
+    DiagnosticReasoningSummary,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -189,6 +193,11 @@ __all__ = [
     "DifferentialRankingConfig",
     "DifferentialCandidate",
     "DifferentialEvaluation",
+    # Diagnostic reasoning summary (Phase 5A Part 3)
+    "DiagnosticSummaryStatus",
+    "DiagnosticRecommendedAction",
+    "DiagnosticSummaryConfig",
+    "DiagnosticReasoningSummary",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

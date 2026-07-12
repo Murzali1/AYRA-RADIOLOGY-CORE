@@ -141,6 +141,11 @@ class ActivationEventType(str, Enum):
     DIFFERENTIAL_LEADING_IDENTIFIED = "DIFFERENTIAL_LEADING_IDENTIFIED"
     DIFFERENTIAL_COMPETITION_DETECTED = "DIFFERENTIAL_COMPETITION_DETECTED"
     DIFFERENTIAL_NOT_READY = "DIFFERENTIAL_NOT_READY"
+    DIAGNOSTIC_SUMMARY_BUILT = "DIAGNOSTIC_SUMMARY_BUILT"
+    DIAGNOSTIC_LEADING_AVAILABLE = "DIAGNOSTIC_LEADING_AVAILABLE"
+    DIAGNOSTIC_DIFFERENTIAL_AVAILABLE = "DIAGNOSTIC_DIFFERENTIAL_AVAILABLE"
+    DIAGNOSTIC_SUMMARY_BLOCKED = "DIAGNOSTIC_SUMMARY_BLOCKED"
+    DIAGNOSTIC_DATA_INSUFFICIENT = "DIAGNOSTIC_DATA_INSUFFICIENT"
 
 
 class SessionState(str, Enum):
@@ -1909,6 +1914,90 @@ class DifferentialEvaluation:
 
     ready_for_summary: bool = False
 
+    evaluated_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class DiagnosticSummaryStatus(str, Enum):
+    """Status of diagnostic reasoning readiness (Phase 5A Part 3)
+
+    Not a diagnosis - indicates readiness state of diagnostic result.
+    """
+    LEADING_HYPOTHESIS_AVAILABLE = "leading_hypothesis_available"
+    DIFFERENTIAL_ONLY = "differential_only"
+    COMPETING_HYPOTHESES = "competing_hypotheses"
+    INSUFFICIENT_DATA = "insufficient_data"
+    BLOCKED_BY_CONTRADICTION = "blocked_by_contradiction"
+
+
+class DiagnosticRecommendedAction(str, Enum):
+    """Recommended action based on diagnostic readiness (Phase 5A Part 3)
+
+    Not an automatic trigger - only a recommendation for UI/API caller.
+    """
+    PRESENT_LEADING_HYPOTHESIS = "present_leading_hypothesis"
+    PRESENT_DIFFERENTIAL = "present_differential"
+    ASK_NEXT_QUESTION = "ask_next_question"
+    REQUEST_ADDITIONAL_DATA = "request_additional_data"
+    REVIEW_CONTRADICTION = "review_contradiction"
+
+
+@dataclass
+class DiagnosticSummaryConfig:
+    """Configuration for diagnostic reasoning summary (Phase 5A Part 3)
+
+    Thresholds and limits for summary generation.
+    """
+    # Evidence thresholds
+    maximum_alternatives: int = 5
+    minimum_candidate_score: float = 0.15
+
+    # Contradiction gating
+    blocking_contradiction_severities: Tuple[str, ...] = ("critical", "high")
+
+    # Ranking requirements
+    minimum_ranking_confidence: float = 0.5
+    require_stable_ranking_for_leading: bool = True
+
+    # Summary readiness
+    maximum_unresolved_contradictions: int = 2
+
+
+@dataclass(frozen=True)
+class DiagnosticReasoningSummary:
+    """Structured diagnostic reasoning summary (Phase 5A Part 3)
+
+    Immutable representation of diagnostic readiness state.
+    Does NOT create final diagnosis - only summarizes current evidence state.
+    """
+    # Status and decision
+    summary_status: DiagnosticSummaryStatus
+    recommended_action: DiagnosticRecommendedAction
+
+    # Hypothesis identification
+    leading_hypothesis_id: Optional[str]
+    alternative_hypothesis_ids: Tuple[str, ...]
+    competing_hypothesis_ids: Tuple[str, ...]
+
+    # Confidence metrics
+    leading_confidence: float
+    ranking_confidence: float
+    ranking_is_stable: bool
+
+    # Evidence aggregation
+    key_supporting_evidence: Tuple[str, ...]
+    key_conflicting_evidence: Tuple[str, ...]
+    missing_critical_evidence: Tuple[str, ...]
+
+    # Contradiction and uncertainty
+    unresolved_contradiction_ids: Tuple[str, ...]
+    residual_uncertainty: Tuple[str, ...]
+
+    # Next step guidance
+    recommended_next_check_id: Optional[str]
+
+    # Metadata
     evaluated_iteration: int = 0
     explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)

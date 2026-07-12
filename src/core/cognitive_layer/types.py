@@ -1140,10 +1140,16 @@ class ConceptEvidenceRequirement:
 
 @dataclass(frozen=True)
 class ConceptEvidenceGroup:
-    """Group of evidence requirements with logical operation"""
+    """Group of evidence requirements with logical operation (Phase 3A-B Extended)
+
+    Supports nested groups for composite logic like:
+        ANY: UIP_PATTERN OR (reticulation AND architectural_distortion)
+    """
     id: str
     mode: EvidenceGroupMode
-    evidence: Tuple[ConceptEvidenceRequirement, ...]
+    evidence: Tuple[ConceptEvidenceRequirement, ...] = ()
+    child_groups: Tuple["ConceptEvidenceGroup", ...] = ()
+
     minimum_matches: int = 1
     critical: bool = False
     weight: float = 1.0
@@ -1155,11 +1161,35 @@ class ConceptEvidenceGroup:
             "id": self.id,
             "mode": self.mode.value,
             "evidence": [e.to_dict() for e in self.evidence],
+            "child_groups": [g.to_dict() for g in self.child_groups],
             "minimum_matches": self.minimum_matches,
             "critical": self.critical,
             "weight": self.weight,
             "reason": self.reason,
         }
+
+    def validate(self, max_depth: int = 5) -> bool:
+        """Validate group structure: no cycles, reasonable depth, not empty"""
+        # Check not empty
+        if not self.evidence and not self.child_groups:
+            raise ValueError(f"Group {self.id} is empty (no evidence, no child_groups)")
+
+        # Check minimum_matches is reasonable
+        total_items = len(self.evidence) + len(self.child_groups)
+        if self.minimum_matches < 1 or self.minimum_matches > total_items:
+            raise ValueError(
+                f"Group {self.id}: minimum_matches {self.minimum_matches} out of range [1, {total_items}]"
+            )
+
+        # Check max_depth
+        if max_depth <= 0:
+            raise ValueError(f"Group {self.id}: exceeded maximum nesting depth")
+
+        # Recursively validate child groups
+        for child in self.child_groups:
+            child.validate(max_depth - 1)
+
+        return True
 
 
 @dataclass(frozen=True)

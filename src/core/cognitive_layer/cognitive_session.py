@@ -57,7 +57,7 @@ from .concept_check_generator import (
     ConceptCheckGeneratorConfig,
 )
 from .concept_effect_preview import ConceptEffectPreviewer
-from .working_memory import WorkingMemory
+from .working_memory import WorkingMemory, CurrentFocus, FocusType
 
 
 class CognitiveSession:
@@ -1206,6 +1206,37 @@ class CognitiveSession:
         """
         self.working_memory.clear()
 
+    def set_current_focus(
+        self,
+        focus_type: FocusType,
+        focus_id: str,
+        reason: str = "",
+        confidence: float = 0.0,
+    ) -> None:
+        """
+        Set current focus explicitly.
+
+        Does NOT automatically select focus based on rules.
+        Only stores what is explicitly set.
+
+        Args:
+            focus_type: FocusType (PATTERN, CONCEPT, CONTRADICTION, CHECK)
+            focus_id: ID of focused object
+            reason: Why this object is focused
+            confidence: Confidence in focus (0.0 to 1.0)
+        """
+        self.working_memory.set_current_focus(
+            focus_type, focus_id, reason, confidence, self.iteration
+        )
+
+    def get_current_focus(self) -> CurrentFocus:
+        """Get safe copy of current focus"""
+        return self.working_memory.get_current_focus()
+
+    def clear_current_focus(self) -> None:
+        """Clear focus only (keep working memory)"""
+        self.working_memory.clear_current_focus()
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -1224,8 +1255,8 @@ class CognitiveSession:
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
-        # Clear working memory (Phase 3C)
-        self.working_memory.clear()
+        # Clear working memory including focus (Phase 3C)
+        self.working_memory.clear_all()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

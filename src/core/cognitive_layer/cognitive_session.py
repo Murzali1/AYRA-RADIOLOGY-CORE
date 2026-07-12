@@ -51,6 +51,7 @@ from .types import (
     ConceptCheckRefreshResult,
     EffectiveEvidenceState,
     EffectiveEvidenceSource,
+    PatternReevaluationResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -177,6 +178,10 @@ class CognitiveSession:
         # Effective evidence layer (Phase 4B Part 1: unified evidence from multiple sources)
         self.effective_evidence: Dict[str, EffectiveEvidenceState] = {}
         self._recorded_effective_evidence_keys: set = set()
+
+        # Pattern re-evaluation results (Phase 4B Part 2)
+        self.pattern_reevaluation_results: Dict[str, PatternReevaluationResult] = {}
+        self._recorded_pattern_reevaluation_keys: set = set()
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2698,6 +2703,170 @@ class CognitiveSession:
 
         return result
 
+    def get_pattern_reevaluation_results(self) -> Dict[str, PatternReevaluationResult]:
+        """Get safe copy of all pattern re-evaluation results (Phase 4B Part 2)."""
+        return dict(self.pattern_reevaluation_results)
+
+    def reevaluate_patterns_from_effective_evidence(
+        self,
+        pattern_ids: Optional[List[str]] = None,
+    ) -> Dict[str, PatternReevaluationResult]:
+        """Re-evaluate patterns from effective evidence inputs (Phase 4B Part 2)
+
+        Uses effective evidence as input to PatternEngine to obtain session-local
+        pattern evaluations. Compares before/after states and stores results.
+
+        Args:
+            pattern_ids: Specific patterns to re-evaluate, or None for all
+                        (Currently evaluates all registered patterns)
+
+        Returns:
+            Dict[pattern_id → PatternReevaluationResult] with changes tracked
+        """
+        # Get effective evidence inputs for pattern engine
+        effective_inputs = self.get_effective_feature_inputs(include_base_states=True)
+
+        # Store before-state
+        previous_evaluations = dict(self.pattern_evaluations)
+
+        # Re-evaluate patterns with effective evidence
+        # Temporarily provide effective evidence as input to pattern_engine
+        # The pattern_engine.evaluate_pattern() method expects NodeActivationState-compatible dict
+        new_evaluations = {}
+
+        # Get all registered patterns from pattern_engine
+        all_patterns = self.pattern_engine.patterns.copy() if hasattr(self.pattern_engine, 'patterns') else {}
+
+        # If pattern_ids specified, filter to those
+        patterns_to_evaluate = all_patterns
+        if pattern_ids:
+            patterns_to_evaluate = {pid: all_patterns[pid] for pid in pattern_ids if pid in all_patterns}
+
+        # Re-evaluate each pattern
+        for pattern_id, pattern_def in patterns_to_evaluate.items():
+            # Call existing pattern engine with effective evidence
+            new_eval = self.pattern_engine.evaluate_pattern(
+                pattern_def,
+                effective_inputs,
+                self.context_facts,
+            )
+            new_evaluations[pattern_id] = new_eval
+
+        # Compare and store results
+        results = {}
+        for pattern_id, new_eval in new_evaluations.items():
+            prev_eval = previous_evaluations.get(pattern_id)
+
+            # Calculate deltas
+            new_score = new_eval.score if new_eval else 0.0
+            prev_score = prev_eval.score if prev_eval else 0.0
+            score_delta = new_score - prev_score
+
+            new_confidence = new_eval.confidence if new_eval else 0.0
+            prev_confidence = prev_eval.confidence if prev_eval else 0.0
+            confidence_delta = new_confidence - prev_confidence
+
+            new_status = new_eval.status.value if new_eval and new_eval.status else "unknown"
+            prev_status = prev_eval.status.value if prev_eval and prev_eval.status else "unknown"
+
+            # Identify changed features
+            changed_features = set()
+            if new_eval and prev_eval:
+                new_feature_ids = {f.source_id for f in new_eval.satisfied_features}
+                prev_feature_ids = {f.source_id for f in prev_eval.satisfied_features}
+                changed_features = new_feature_ids.symmetric_difference(prev_feature_ids)
+
+            # Create result
+            result = PatternReevaluationResult(
+                pattern_id=pattern_id,
+                previous_evaluation=prev_eval,
+                new_evaluation=new_eval,
+                score_delta=score_delta,
+                confidence_delta=confidence_delta,
+                previous_status=prev_status,
+                new_status=new_status,
+                changed_feature_ids=tuple(changed_features),
+                reevaluated_iteration=self.iteration,
+            )
+
+            results[pattern_id] = result
+
+            # Store in session
+            self.pattern_reevaluation_results[pattern_id] = result
+
+            # Update session pattern_evaluations with new result
+            if new_eval:
+                self.pattern_evaluations[pattern_id] = new_eval
+
+            # Record history events
+            event_key = f"{pattern_id}:PATTERN_REEVALUATED:{self.iteration}"
+            if event_key not in self._recorded_pattern_reevaluation_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"pattern:{pattern_id}",
+                    reason=f"Re-evaluated from effective evidence",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.PATTERN_REEVALUATED,
+                    contribution=score_delta,
+                    metadata={
+                        "pattern_id": pattern_id,
+                        "changed_feature_ids": list(changed_features),
+                        "previous_score": prev_score,
+                        "new_score": new_score,
+                        "score_delta": score_delta,
+                        "previous_confidence": prev_confidence,
+                        "new_confidence": new_confidence,
+                        "confidence_delta": confidence_delta,
+                        "previous_status": prev_status,
+                        "new_status": new_status,
+                        "reasoning_level": "pattern",
+                    },
+                )
+                self.history.record_activation_event(f"_pattern_{pattern_id}", evidence)
+                self._recorded_pattern_reevaluation_keys.add(event_key)
+
+            # Record score change event
+            if abs(score_delta) > 0.0001:  # Account for floating point precision
+                change_key = f"{pattern_id}:PATTERN_SCORE_CHANGED:{self.iteration}"
+                if change_key not in self._recorded_pattern_reevaluation_keys:
+                    evidence = ActivationEvidence(
+                        edge_id=f"pattern:{pattern_id}:score",
+                        reason=f"Score changed from {prev_score:.2f} to {new_score:.2f}",
+                        iteration=self.iteration,
+                        event_type=ActivationEventType.PATTERN_SCORE_CHANGED,
+                        contribution=score_delta,
+                        metadata={
+                            "pattern_id": pattern_id,
+                            "previous_score": prev_score,
+                            "new_score": new_score,
+                            "score_delta": score_delta,
+                            "reasoning_level": "pattern",
+                        },
+                    )
+                    self.history.record_activation_event(f"_pattern_{pattern_id}", evidence)
+                    self._recorded_pattern_reevaluation_keys.add(change_key)
+
+            # Record status change event
+            if prev_status != new_status:
+                status_key = f"{pattern_id}:PATTERN_STATUS_CHANGED:{self.iteration}"
+                if status_key not in self._recorded_pattern_reevaluation_keys:
+                    evidence = ActivationEvidence(
+                        edge_id=f"pattern:{pattern_id}:status",
+                        reason=f"Status changed from {prev_status} to {new_status}",
+                        iteration=self.iteration,
+                        event_type=ActivationEventType.PATTERN_STATUS_CHANGED,
+                        contribution=0.0,
+                        metadata={
+                            "pattern_id": pattern_id,
+                            "previous_status": prev_status,
+                            "new_status": new_status,
+                            "reasoning_level": "pattern",
+                        },
+                    )
+                    self.history.record_activation_event(f"_pattern_{pattern_id}", evidence)
+                    self._recorded_pattern_reevaluation_keys.add(status_key)
+
+        return results
+
     def refresh_current_focus_after_check_refresh(self) -> None:
         """
         Validate and refresh CurrentFocus after check refresh.
@@ -2824,6 +2993,9 @@ class CognitiveSession:
         # Clear effective evidence (Phase 4B Part 1)
         self.effective_evidence.clear()
         self._recorded_effective_evidence_keys.clear()
+        # Clear pattern re-evaluation results (Phase 4B Part 2)
+        self.pattern_reevaluation_results.clear()
+        self._recorded_pattern_reevaluation_keys.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

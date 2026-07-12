@@ -77,6 +77,7 @@ from .types import (
     EffectiveEvidenceSource,
     EffectiveEvidenceContribution,
     EffectiveEvidenceState,
+    PatternReevaluationResult,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -162,6 +163,8 @@ __all__ = [
     "EffectiveEvidenceSource",
     "EffectiveEvidenceContribution",
     "EffectiveEvidenceState",
+    # Pattern re-evaluation (Phase 4B Part 2)
+    "PatternReevaluationResult",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

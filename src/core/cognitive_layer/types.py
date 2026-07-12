@@ -122,6 +122,9 @@ class ActivationEventType(str, Enum):
     EFFECTIVE_EVIDENCE_BUILT = "EFFECTIVE_EVIDENCE_BUILT"
     EFFECTIVE_EVIDENCE_UPDATED = "EFFECTIVE_EVIDENCE_UPDATED"
     EFFECTIVE_EVIDENCE_CONFLICT = "EFFECTIVE_EVIDENCE_CONFLICT"
+    PATTERN_REEVALUATED = "PATTERN_REEVALUATED"
+    PATTERN_SCORE_CHANGED = "PATTERN_SCORE_CHANGED"
+    PATTERN_STATUS_CHANGED = "PATTERN_STATUS_CHANGED"
 
 
 class SessionState(str, Enum):
@@ -1275,6 +1278,25 @@ class EffectiveEvidenceState:
 
     # Iteration and metadata
     built_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PatternReevaluationResult:
+    """Result of re-evaluating a pattern from effective evidence (Phase 4B Part 2)
+
+    Compares pattern state before and after applying effective evidence.
+    """
+    pattern_id: str
+    previous_evaluation: Optional["PatternEvaluation"]
+    new_evaluation: "PatternEvaluation"
+    score_delta: float
+    confidence_delta: float
+    previous_status: Optional[str]
+    new_status: str
+    changed_feature_ids: Tuple[str, ...] = ()
+    reevaluated_iteration: int = 0
     explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 

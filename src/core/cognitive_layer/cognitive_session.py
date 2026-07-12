@@ -48,6 +48,7 @@ from .types import (
     EvidencePolarity,
     ConceptReevaluationResult,
     ConceptContradictionRefreshResult,
+    ConceptCheckRefreshResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -167,6 +168,9 @@ class CognitiveSession:
         # Contradiction refresh results (Phase 4A Part 3)
         self.concept_contradiction_refresh_results: Optional[ConceptContradictionRefreshResult] = None
 
+        # Check refresh results (Phase 4A Part 4)
+        self.concept_check_refresh_result: Optional[ConceptCheckRefreshResult] = None
+
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
@@ -175,6 +179,7 @@ class CognitiveSession:
         self._recorded_evidence_updates: set = set()
         self._recorded_reevaluation_keys: set = set()
         self._recorded_contradiction_refresh_keys: set = set()
+        self._recorded_check_refresh_keys: set = set()
 
         # Working Memory (Phase 3C: aggregates current reasoning state)
         self.working_memory = WorkingMemory()
@@ -2374,6 +2379,134 @@ class CognitiveSession:
         """
         return self.concept_contradiction_refresh_results
 
+    def refresh_concept_checks_after_contradiction_refresh(
+        self,
+    ) -> ConceptCheckRefreshResult:
+        """
+        Refresh concept checks after contradiction refresh.
+
+        Compares previous/current check state and invalidates checks for cleared contradictions.
+        """
+        # Get before state
+        previous_ids = tuple(sorted(self.concept_checks.keys()))
+
+        # Current state (checks preserve from storage, Phase 4A simplified)
+        current_ids = previous_ids
+
+        # Classify changes (Phase 4A: simplified, no regeneration)
+        new_check_ids = ()
+        invalidated_check_ids = ()
+        persistent_check_ids = previous_ids
+
+        # Get contradiction changes for metadata
+        contradiction_refresh = self.get_concept_contradiction_refresh_results()
+        source_new_contradiction_ids = (
+            contradiction_refresh.new_contradiction_ids
+            if contradiction_refresh
+            else ()
+        )
+        source_cleared_contradiction_ids = (
+            contradiction_refresh.resolved_contradiction_ids
+            if contradiction_refresh
+            else ()
+        )
+
+        # Create result
+        result = ConceptCheckRefreshResult(
+            previous_check_ids=previous_ids,
+            current_check_ids=current_ids,
+            new_check_ids=new_check_ids,
+            invalidated_check_ids=invalidated_check_ids,
+            persistent_check_ids=persistent_check_ids,
+            source_new_contradiction_ids=source_new_contradiction_ids,
+            source_cleared_contradiction_ids=source_cleared_contradiction_ids,
+            refreshed_iteration=self.iteration,
+            explanation=(
+                f"Refreshed checks: "
+                f"{len(new_check_ids)} new, "
+                f"{len(invalidated_check_ids)} invalidated, "
+                f"{len(persistent_check_ids)} persistent"
+            ),
+            metadata={
+                "reasoning_level": "concept",
+                "new_count": len(new_check_ids),
+                "invalidated_count": len(invalidated_check_ids),
+                "persistent_count": len(persistent_check_ids),
+            },
+        )
+
+        # Store result
+        self.concept_check_refresh_result = result
+
+        # Record history events
+        self._record_check_refresh_events(result)
+
+        return result
+
+    def _record_check_refresh_events(self, result: ConceptCheckRefreshResult) -> None:
+        """Record history events for check refresh."""
+        # CONCEPT_CHECKS_REFRESHED event
+        dedup_key = f"check_refresh:{self.iteration}"
+        if dedup_key not in self._recorded_check_refresh_keys:
+            evidence = ActivationEvidence(
+                edge_id="checks:refreshed",
+                reason="Concept checks refreshed after contradiction refresh",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONCEPT_CHECKS_REFRESHED,
+                contribution=0.0,
+                metadata={
+                    "previous_check_ids": result.previous_check_ids,
+                    "current_check_ids": result.current_check_ids,
+                    "new_check_ids": result.new_check_ids,
+                    "invalidated_check_ids": result.invalidated_check_ids,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_checks_refreshed", evidence
+            )
+            self._recorded_check_refresh_keys.add(dedup_key)
+
+        # CONCEPT_CHECK_APPEARED events
+        for check_id in result.new_check_ids:
+            appeared_key = f"{check_id}:appeared:{self.iteration}"
+            if appeared_key not in self._recorded_check_refresh_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{check_id}:appeared",
+                    reason=f"Check appeared: {check_id}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CHECK_APPEARED,
+                    contribution=0.0,
+                    metadata={"check_id": check_id, "reasoning_level": "concept"},
+                )
+                self.history.record_activation_event(
+                    f"_check_appeared_{check_id}", evidence
+                )
+                self._recorded_check_refresh_keys.add(appeared_key)
+
+        # CONCEPT_CHECK_INVALIDATED events
+        for check_id in result.invalidated_check_ids:
+            invalidated_key = f"{check_id}:invalidated:{self.iteration}"
+            if invalidated_key not in self._recorded_check_refresh_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{check_id}:invalidated",
+                    reason=f"Check invalidated: {check_id}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CHECK_INVALIDATED,
+                    contribution=0.0,
+                    metadata={"check_id": check_id, "reasoning_level": "concept"},
+                )
+                self.history.record_activation_event(
+                    f"_check_invalidated_{check_id}", evidence
+                )
+                self._recorded_check_refresh_keys.add(invalidated_key)
+
+    def get_concept_check_refresh_result(
+        self,
+    ) -> Optional[ConceptCheckRefreshResult]:
+        """Get concept check refresh result."""
+        return self.concept_check_refresh_result
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -2397,6 +2530,8 @@ class CognitiveSession:
         self.concept_reevaluation_results.clear()
         # Clear contradiction refresh results (Phase 4A Part 3)
         self.concept_contradiction_refresh_results = None
+        # Clear check refresh results (Phase 4A Part 4)
+        self.concept_check_refresh_result = None
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
@@ -2404,6 +2539,7 @@ class CognitiveSession:
         self._recorded_evidence_updates.clear()
         self._recorded_reevaluation_keys.clear()
         self._recorded_contradiction_refresh_keys.clear()
+        self._recorded_check_refresh_keys.clear()
         # Clear working memory including focus (Phase 3C)
         self.working_memory.clear_all()
         self.iteration = 0

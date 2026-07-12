@@ -73,6 +73,7 @@ from .types import (
     SessionEvidenceState,
     ConceptReevaluationResult,
     ConceptContradictionRefreshResult,
+    ConceptCheckRefreshResult,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -153,6 +154,7 @@ __all__ = [
     "SessionEvidenceState",
     "ConceptReevaluationResult",
     "ConceptContradictionRefreshResult",
+    "ConceptCheckRefreshResult",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

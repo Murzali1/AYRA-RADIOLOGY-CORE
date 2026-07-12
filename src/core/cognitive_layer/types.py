@@ -113,6 +113,9 @@ class ActivationEventType(str, Enum):
     CONCEPT_CONTRADICTIONS_REFRESHED = "CONCEPT_CONTRADICTIONS_REFRESHED"
     CONCEPT_CONTRADICTION_APPEARED = "CONCEPT_CONTRADICTION_APPEARED"
     CONCEPT_CONTRADICTION_CLEARED = "CONCEPT_CONTRADICTION_CLEARED"
+    CONCEPT_CHECKS_REFRESHED = "CONCEPT_CHECKS_REFRESHED"
+    CONCEPT_CHECK_APPEARED = "CONCEPT_CHECK_APPEARED"
+    CONCEPT_CHECK_INVALIDATED = "CONCEPT_CHECK_INVALIDATED"
 
 
 class SessionState(str, Enum):
@@ -1149,6 +1152,24 @@ class SessionEvidenceState:
     source_answer: str  # YES, NO, UNCERTAIN
     updated_iteration: int
     previous_polarity: Optional[EvidencePolarity] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ConceptCheckRefreshResult:
+    """Result of refreshing concept checks after contradiction refresh (Phase 4A Part 4)
+
+    Compares check state before and after contradiction re-detection.
+    """
+    previous_check_ids: Tuple[str, ...] = ()
+    current_check_ids: Tuple[str, ...] = ()
+    new_check_ids: Tuple[str, ...] = ()
+    invalidated_check_ids: Tuple[str, ...] = ()
+    persistent_check_ids: Tuple[str, ...] = ()
+    source_new_contradiction_ids: Tuple[str, ...] = ()
+    source_cleared_contradiction_ids: Tuple[str, ...] = ()
+    refreshed_iteration: int = 0
+    explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 

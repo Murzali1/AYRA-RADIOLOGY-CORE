@@ -31,6 +31,7 @@ from .types import (
     ContradictionRule,
     ContradictionDetectorConfig,
     ContradictionReport,
+    ContradictionStatus,
     CheckGeneratorConfig,
     CheckEffectPreview,
     DetectedContradiction,
@@ -100,6 +101,9 @@ class CognitiveSession:
 
         # Configuration
         self.config = config or CognitiveSessionConfig()
+
+        # Phase 3D: Concept resolution configuration
+        self.concept_resolution_apply_threshold: float = 0.7
 
         # Temporary activation state
         self.activations: Dict[str, NodeActivationState] = {}
@@ -1561,6 +1565,107 @@ class CognitiveSession:
     def get_concept_resolution_evaluations(self) -> Dict[str, ConceptResolutionEvaluation]:
         """Get safe copy of resolution evaluations"""
         return dict(self.concept_resolution_evaluations)
+
+    def apply_concept_resolution(
+        self,
+        resolution_key: Optional[str] = None,
+    ) -> Dict[str, DetectedContradiction]:
+        """
+        Apply contradiction resolution based on an evaluated resolution.
+
+        Changes status from ACTIVE to RESOLVED for contradictions identified
+        as resolvable, only if resolution_confidence meets threshold.
+
+        Args:
+            resolution_key: Optional key to specific evaluation
+                           (check_id:answer:answer_confidence)
+                           If None, uses latest evaluation for selected check
+
+        Returns:
+            Dict of resolved contradictions (empty if none resolved)
+
+        Raises:
+            ValueError: If resolution evaluation not found
+        """
+        # Determine which evaluation to apply
+        evaluation = None
+
+        if resolution_key is not None:
+            # Use specific evaluation
+            evaluation = self.concept_resolution_evaluations.get(resolution_key)
+        else:
+            # Use latest evaluation for selected check
+            selected = self.get_selected_concept_check()
+            if selected is None:
+                return {}
+
+            # Find latest evaluation for this check (by iteration order or key order)
+            for key, eval_obj in self.concept_resolution_evaluations.items():
+                if eval_obj.check_id == selected.id:
+                    evaluation = eval_obj
+                    break
+
+        if evaluation is None:
+            return {}
+
+        # Apply resolution based on threshold
+        resolved_contradictions = {}
+
+        # Only resolve contradictions above threshold
+        if evaluation.resolution_confidence >= self.concept_resolution_apply_threshold:
+            for contradiction_id in evaluation.resolvable_contradiction_ids:
+                # Get the contradiction
+                contradiction = self.concept_contradictions.get(contradiction_id)
+                if contradiction is None:
+                    continue
+
+                # Only update if currently ACTIVE
+                if contradiction.status != ContradictionStatus.ACTIVE:
+                    continue
+
+                # Create updated contradiction with RESOLVED status
+                # DetectedContradiction is frozen, use dataclasses.replace to create new instance
+                from dataclasses import replace as dataclass_replace
+                updated = dataclass_replace(
+                    contradiction,
+                    status=ContradictionStatus.RESOLVED,
+                    last_seen_iteration=self.iteration,
+                    metadata={
+                        **contradiction.metadata,
+                        "resolved_iteration": self.iteration,
+                        "resolution_reason": f"Resolved by check '{evaluation.check_id}' with answer '{evaluation.answer}'",
+                        "source_check_id": evaluation.check_id,
+                        "answer": evaluation.answer,
+                        "resolution_confidence": evaluation.resolution_confidence,
+                    }
+                )
+
+                # Update in storage
+                self.concept_contradictions[contradiction_id] = updated
+                resolved_contradictions[contradiction_id] = updated
+
+                # Record history event
+                evidence = ActivationEvidence(
+                    edge_id=f"{contradiction_id}:resolved",
+                    reason=f"Contradiction resolved by check '{evaluation.check_id}'",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CONTRADICTION_RESOLVED,
+                    contribution=evaluation.resolution_confidence,
+                    metadata={
+                        "contradiction_id": contradiction_id,
+                        "previous_status": contradiction.status.value,
+                        "new_status": ContradictionStatus.RESOLVED.value,
+                        "source_check_id": evaluation.check_id,
+                        "answer": evaluation.answer,
+                        "resolution_confidence": evaluation.resolution_confidence,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_contradiction_resolved_{contradiction_id}", evidence
+                )
+
+        return resolved_contradictions
 
     def reset(self):
         """Clear all session state"""

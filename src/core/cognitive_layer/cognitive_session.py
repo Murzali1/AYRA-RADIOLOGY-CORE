@@ -52,6 +52,7 @@ from .types import (
     EffectiveEvidenceState,
     EffectiveEvidenceSource,
     PatternReevaluationResult,
+    ReactiveReasoningStepResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -182,6 +183,9 @@ class CognitiveSession:
         # Pattern re-evaluation results (Phase 4B Part 2)
         self.pattern_reevaluation_results: Dict[str, PatternReevaluationResult] = {}
         self._recorded_pattern_reevaluation_keys: set = set()
+
+        # Reactive reasoning step results (Phase 4C Part 1)
+        self.reactive_reasoning_step_results: Dict[str, ReactiveReasoningStepResult] = {}
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2392,6 +2396,29 @@ class CognitiveSession:
 
         return results
 
+    def get_reactive_reasoning_step_results(self) -> Dict[str, ReactiveReasoningStepResult]:
+        """Get safe copy of reactive reasoning step results (Phase 4C Part 1)."""
+        return dict(self.reactive_reasoning_step_results)
+
+    def run_one_reactive_reasoning_step(
+        self,
+        check_id: Optional[str] = None,
+    ) -> Optional[ReactiveReasoningStepResult]:
+        """Execute one controlled reactive reasoning step (Phase 4C Part 1)
+
+        Orchestrates the complete evidence→pattern→concept→contradiction→check→focus
+        cycle after a doctor answers a check.
+
+        Args:
+            check_id: Specific check to process, or None (uses CurrentFocus selected check)
+
+        Returns:
+            ReactiveReasoningStepResult with complete step outcome, or None if no check selected
+        """
+        from .reactive_step import run_one_reactive_reasoning_step as _run_step
+
+        return _run_step(self, check_id)
+
     def refresh_concept_contradictions_after_reevaluation(
         self,
         concept_ids: Optional[List[str]] = None,
@@ -3151,6 +3178,8 @@ class CognitiveSession:
         # Clear pattern re-evaluation results (Phase 4B Part 2)
         self.pattern_reevaluation_results.clear()
         self._recorded_pattern_reevaluation_keys.clear()
+        # Clear reactive reasoning step results (Phase 4C Part 1)
+        self.reactive_reasoning_step_results.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

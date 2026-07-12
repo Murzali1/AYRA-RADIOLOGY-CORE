@@ -101,10 +101,22 @@ def resolve_effective_evidence(
     # Case 2: Session only
     elif parser_activation is None and session_evidence is not None:
         effective_polarity = session_evidence.polarity
-        effective_activation = session_evidence.activation
+        # Handle both SessionEvidenceState (has .confidence) and EffectiveEvidenceContribution (has .activation)
+        session_activation = getattr(session_evidence, 'activation', None) or session_evidence.confidence
+        effective_activation = session_activation
         effective_confidence = session_evidence.confidence
 
-        sources.append(session_evidence)
+        # Wrap in EffectiveEvidenceContribution if needed
+        if isinstance(session_evidence, EffectiveEvidenceContribution):
+            sources.append(session_evidence)
+        else:
+            sources.append(EffectiveEvidenceContribution(
+                source=EffectiveEvidenceSource.SESSION,
+                activation=session_activation,
+                confidence=session_evidence.confidence,
+                polarity=session_evidence.polarity,
+                updated_iteration=session_evidence.updated_iteration,
+            ))
         dominant_source = EffectiveEvidenceSource.SESSION
 
     # Case 3: Both parser and session
@@ -121,7 +133,19 @@ def resolve_effective_evidence(
             updated_iteration=current_iteration,
         )
         sources.append(parser_contrib)
-        sources.append(session_evidence)
+
+        # Wrap session in EffectiveEvidenceContribution if needed
+        if isinstance(session_evidence, EffectiveEvidenceContribution):
+            sources.append(session_evidence)
+        else:
+            session_activation = getattr(session_evidence, 'activation', None) or session_evidence.confidence
+            sources.append(EffectiveEvidenceContribution(
+                source=EffectiveEvidenceSource.SESSION,
+                activation=session_activation,
+                confidence=session_evidence.confidence,
+                polarity=session_evidence.polarity,
+                updated_iteration=session_evidence.updated_iteration,
+            ))
 
         # Determine merged state based on agreement
         if session_polarity == EvidencePolarity.UNKNOWN:
@@ -155,8 +179,9 @@ def resolve_effective_evidence(
                 config.disagreement_polarity_strategy,
             )
             # Reduce activation and confidence due to conflict
+            session_activation = getattr(session_evidence, 'activation', None) or session_evidence.confidence
             effective_activation = max(
-                max(parser_activation, session_evidence.activation)
+                max(parser_activation, session_activation)
                 - config.disagreement_activation_penalty,
                 config.min_activation
             )

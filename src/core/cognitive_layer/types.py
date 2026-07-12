@@ -125,6 +125,9 @@ class ActivationEventType(str, Enum):
     PATTERN_REEVALUATED = "PATTERN_REEVALUATED"
     PATTERN_SCORE_CHANGED = "PATTERN_SCORE_CHANGED"
     PATTERN_STATUS_CHANGED = "PATTERN_STATUS_CHANGED"
+    REACTIVE_REASONING_STEP_STARTED = "REACTIVE_REASONING_STEP_STARTED"
+    REACTIVE_REASONING_STEP_COMPLETED = "REACTIVE_REASONING_STEP_COMPLETED"
+    REACTIVE_REASONING_STEP_FAILED = "REACTIVE_REASONING_STEP_FAILED"
 
 
 class SessionState(str, Enum):
@@ -1297,6 +1300,36 @@ class PatternReevaluationResult:
     new_status: str
     changed_feature_ids: Tuple[str, ...] = ()
     reevaluated_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ReactiveReasoningStepResult:
+    """Result of one controlled reactive reasoning step (Phase 4C Part 1)
+
+    Records complete outcome of a single evidence→pattern→concept→contradiction→check→focus cycle
+    after a doctor answers a check.
+    """
+    step_id: str
+    source_check_id: str
+    source_answer: str  # YES, NO, UNCERTAIN
+    session_evidence_node_ids: Tuple[str, ...]
+    effective_evidence_node_ids: Tuple[str, ...]
+    reevaluated_pattern_ids: Tuple[str, ...]
+    changed_pattern_ids: Tuple[str, ...]
+    reevaluated_concept_ids: Tuple[str, ...]
+    changed_concept_ids: Tuple[str, ...]
+    new_contradiction_ids: Tuple[str, ...]
+    cleared_contradiction_ids: Tuple[str, ...]
+    persistent_contradiction_ids: Tuple[str, ...]
+    new_check_ids: Tuple[str, ...]
+    invalidated_check_ids: Tuple[str, ...]
+    persistent_check_ids: Tuple[str, ...]
+    previous_focus_id: Optional[str]
+    current_focus_id: Optional[str]
+    iteration: int
+    completed: bool
     explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 

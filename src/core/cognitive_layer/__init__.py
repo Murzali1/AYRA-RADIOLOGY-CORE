@@ -78,6 +78,7 @@ from .types import (
     EffectiveEvidenceContribution,
     EffectiveEvidenceState,
     PatternReevaluationResult,
+    ReactiveReasoningStepResult,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -165,6 +166,8 @@ __all__ = [
     "EffectiveEvidenceState",
     # Pattern re-evaluation (Phase 4B Part 2)
     "PatternReevaluationResult",
+    # Reactive reasoning step (Phase 4C Part 1)
+    "ReactiveReasoningStepResult",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

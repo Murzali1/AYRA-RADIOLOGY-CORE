@@ -310,6 +310,7 @@ class ActivationEvidence:
     iteration: int = 0
     event_type: ActivationEventType = ActivationEventType.PROPAGATION
     timestamp_ms: int = 0
+    metadata: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict:
         """Serialize to dictionary"""
@@ -322,6 +323,7 @@ class ActivationEvidence:
             "iteration": self.iteration,
             "event_type": self.event_type.value,
             "timestamp_ms": self.timestamp_ms,
+            "metadata": self.metadata,
         }
 
 

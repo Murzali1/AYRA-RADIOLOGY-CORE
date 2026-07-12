@@ -145,6 +145,11 @@ class CognitiveSession:
         self.concept_checks: Dict[str, CognitiveCheck] = {}
         self.concept_effect_previews: Dict[str, CheckEffectPreview] = {}
 
+        # Track recorded events to avoid duplicates
+        self._recorded_contradiction_ids: set = set()
+        self._recorded_check_ids: set = set()
+        self._recorded_preview_keys: set = set()
+
         # Lifecycle state
         self.state = SessionState.CREATED
         self.iteration = 0
@@ -826,6 +831,7 @@ class CognitiveSession:
 
         Uses current concept_evaluations, pattern_evaluations, node_states, and context_facts.
         Updates concept_contradictions storage.
+        Records events in ActivationHistory.
 
         Returns:
             Dictionary mapping contradiction IDs to DetectedContradiction objects (read-only copy)
@@ -856,6 +862,33 @@ class CognitiveSession:
         self.concept_contradictions.clear()
         for contradiction in contradictions:
             self.concept_contradictions[contradiction.id] = contradiction
+
+            # Record event in history (only if not already recorded)
+            if contradiction.id not in self._recorded_contradiction_ids:
+                affected_concept_ids = tuple(
+                    self.concept_evaluations.keys()
+                ) if self.concept_evaluations else ()
+                evidence = ActivationEvidence(
+                    edge_id=contradiction.id,
+                    reason=f"Concept contradiction: {contradiction.reason}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CONTRADICTION_DETECTED,
+                    contribution=contradiction.confidence,
+                    metadata={
+                        "contradiction_id": contradiction.id,
+                        "contradiction_type": contradiction.contradiction_type.value if hasattr(contradiction.contradiction_type, 'value') else str(contradiction.contradiction_type),
+                        "severity": contradiction.severity.value if hasattr(contradiction.severity, 'value') else str(contradiction.severity),
+                        "left_entity_id": contradiction.left_entity_id,
+                        "right_entity_id": contradiction.right_entity_id,
+                        "affected_concept_ids": affected_concept_ids,
+                        "confidence": contradiction.confidence,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_concept_contradiction_{contradiction.id}", evidence
+                )
+                self._recorded_contradiction_ids.add(contradiction.id)
 
         return dict(self.concept_contradictions)
 
@@ -906,6 +939,39 @@ class CognitiveSession:
         self.concept_checks.clear()
         for check in all_checks:
             self.concept_checks[check.id] = check
+
+            # Record event in history (only if not already recorded)
+            if check.id not in self._recorded_check_ids:
+                affected_concept_ids = check.metadata.get("affected_concept_ids", ())
+                source_contradiction_ids = ()
+                # Try to infer source contradictions from check metadata
+                for contradiction in self.concept_contradictions.values():
+                    if check.id in str(self.concept_checks):  # Simple heuristic
+                        source_contradiction_ids = (contradiction.id,)
+                        break
+
+                evidence = ActivationEvidence(
+                    edge_id=check.id,
+                    reason=f"Concept check: {check.question}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CHECK_GENERATED,
+                    contribution=check.priority,
+                    metadata={
+                        "check_id": check.id,
+                        "check_type": check.check_type.value if hasattr(check.check_type, 'value') else str(check.check_type),
+                        "title": check.title,
+                        "question": check.question,
+                        "affected_concept_ids": affected_concept_ids,
+                        "source_contradiction_ids": source_contradiction_ids,
+                        "priority": check.priority,
+                        "information_gain": getattr(check, 'expected_information_gain', 0.0),
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_concept_check_{check.id}", evidence
+                )
+                self._recorded_check_ids.add(check.id)
 
         return dict(self.concept_checks)
 
@@ -969,7 +1035,103 @@ class CognitiveSession:
         preview_key = f"{check_id}:{answer.upper()}:{confidence}"
         self.concept_effect_previews[preview_key] = preview
 
+        # Record event in history (only if not already recorded)
+        if preview_key not in self._recorded_preview_keys:
+            affected_concept_ids = check.metadata.get("affected_concept_ids", ())
+            would_resolve_contradictions = ()
+            would_leave_unresolved = preview.would_leave_unresolved_ids or ()
+
+            evidence = ActivationEvidence(
+                edge_id=preview_key,
+                reason=f"Concept check preview: {check_id} → {answer.upper()}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONCEPT_EFFECT_PREVIEWED,
+                contribution=confidence,
+                metadata={
+                    "check_id": check_id,
+                    "answer": answer.upper(),
+                    "answer_confidence": confidence,
+                    "affected_concept_ids": affected_concept_ids,
+                    "expected_effects": tuple(
+                        {
+                            "direction": e.direction,
+                            "strength": e.strength,
+                            "reason": e.reason,
+                        }
+                        for e in preview.expected_effects
+                    ) if preview.expected_effects else (),
+                    "would_resolve_contradictions": would_resolve_contradictions,
+                    "would_leave_unresolved": would_leave_unresolved,
+                    "would_trigger_re_evaluation": preview.would_create_new_checks,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_concept_preview_{preview_key}", evidence
+            )
+            self._recorded_preview_keys.add(preview_key)
+
         return preview
+
+    def get_concept_reasoning_trace(
+        self,
+        concept_id: Optional[str] = None,
+        check_id: Optional[str] = None,
+    ) -> List[Dict]:
+        """
+        Get concept reasoning trace from activation history.
+
+        Reconstructs the chain: ConceptEvaluation → DetectedContradiction → CognitiveCheck → CheckEffectPreview
+
+        Args:
+            concept_id: Filter by concept ID (optional)
+            check_id: Filter by check ID (optional)
+
+        Returns:
+            List of events in chronological order, with full metadata
+        """
+        trace_events = []
+
+        # Get all concept-related events from history
+        # History stores events in node_traces dict
+        for node_id, evidence_list in self.history.node_traces.items():
+            for evidence in evidence_list:
+                if evidence.event_type is None:
+                    continue
+
+                event_type_value = (
+                    evidence.event_type.value
+                    if hasattr(evidence.event_type, "value")
+                    else str(evidence.event_type)
+                )
+
+                # Filter for concept reasoning events
+                if not event_type_value.startswith("CONCEPT_"):
+                    continue
+
+                # Apply filters
+                metadata = evidence.metadata or {}
+                if concept_id:
+                    affected_concepts = metadata.get("affected_concept_ids", ())
+                    if concept_id not in affected_concepts:
+                        continue
+
+                if check_id:
+                    if metadata.get("check_id") != check_id:
+                        continue
+
+                # Build event record
+                event_record = {
+                    "event_type": event_type_value,
+                    "iteration": evidence.iteration,
+                    "timestamp_ms": evidence.timestamp_ms,
+                    "reason": evidence.reason,
+                    "metadata": metadata,
+                }
+
+                trace_events.append(event_record)
+
+        return trace_events
 
     def reset(self):
         """Clear all session state"""
@@ -986,6 +1148,9 @@ class CognitiveSession:
         self.concept_contradictions.clear()
         self.concept_checks.clear()
         self.concept_effect_previews.clear()
+        self._recorded_contradiction_ids.clear()
+        self._recorded_check_ids.clear()
+        self._recorded_preview_keys.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

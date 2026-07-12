@@ -2507,6 +2507,104 @@ class CognitiveSession:
         """Get concept check refresh result."""
         return self.concept_check_refresh_result
 
+    def refresh_current_focus_after_check_refresh(self) -> None:
+        """
+        Validate and refresh CurrentFocus after check refresh.
+
+        Ensures focus still points to valid active check. Switches focus
+        to next best check if current is invalidated or missing.
+        """
+        current_focus = self.get_current_focus()
+
+        # No focus: select first ranked check
+        if current_focus is None:
+            next_check = self.select_next_concept_check()
+            if next_check:
+                self.set_current_focus(
+                    FocusType.CHECK,
+                    next_check.id,
+                    f"Auto-selected after check refresh",
+                    next_check.priority,
+                )
+                self._record_focus_event(
+                    "SWITCHED",
+                    None,
+                    next_check.id,
+                    "No prior focus, selected first check",
+                )
+            return
+
+        # Non-CHECK focus types: leave unchanged
+        if current_focus.focus_type != FocusType.CHECK:
+            return
+
+        # CHECK focus: validate it still exists and is not invalidated
+        focused_check = self.concept_checks.get(current_focus.focus_id)
+
+        if (
+            focused_check is None
+            or focused_check.status == CheckStatus.INVALIDATED
+        ):
+            # Invalid: clear and select next
+            self._record_focus_event(
+                "CLEARED",
+                current_focus.focus_id,
+                None,
+                f"Check {'invalidated' if focused_check and focused_check.status == CheckStatus.INVALIDATED else 'missing'}",
+            )
+            self.clear_current_focus()
+
+            # Try to select next check
+            next_check = self.select_next_concept_check()
+            if next_check:
+                self.set_current_focus(
+                    FocusType.CHECK,
+                    next_check.id,
+                    f"Auto-switched from invalid check",
+                    next_check.priority,
+                )
+                self._record_focus_event(
+                    "SWITCHED",
+                    current_focus.focus_id,
+                    next_check.id,
+                    "Prior check invalidated, selected next",
+                )
+        # else: focus still valid, leave unchanged
+
+    def _record_focus_event(
+        self,
+        event_type: str,
+        previous_id: Optional[str],
+        new_id: Optional[str],
+        reason: str,
+    ) -> None:
+        """Record CurrentFocus change event."""
+        if event_type == "REFRESHED":
+            event_type_enum = ActivationEventType.CURRENT_FOCUS_REFRESHED
+        elif event_type == "SWITCHED":
+            event_type_enum = ActivationEventType.CURRENT_FOCUS_SWITCHED
+        elif event_type == "CLEARED":
+            event_type_enum = ActivationEventType.CURRENT_FOCUS_CLEARED
+        else:
+            return
+
+        evidence = ActivationEvidence(
+            edge_id=f"focus:{event_type.lower()}",
+            reason=reason,
+            iteration=self.iteration,
+            event_type=event_type_enum,
+            contribution=0.0,
+            metadata={
+                "previous_focus_id": previous_id,
+                "new_focus_id": new_id,
+                "reason": reason,
+                "reasoning_level": "attention",
+            },
+        )
+        self.history.record_activation_event(
+            f"_focus_{event_type.lower()}_{self.iteration}", evidence
+        )
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()

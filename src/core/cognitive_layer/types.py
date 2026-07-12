@@ -98,6 +98,13 @@ class ActivationEventType(str, Enum):
     CONCEPT_INSUFFICIENT_DATA = "CONCEPT_INSUFFICIENT_DATA"
     CONCEPT_DEACTIVATED = "CONCEPT_DEACTIVATED"
     CONCEPT_CHECK_GENERATED = "CONCEPT_CHECK_GENERATED"
+    CONCEPT_CONTRADICTION_DETECTED = "CONCEPT_CONTRADICTION_DETECTED"
+    CONCEPT_CONTRADICTION_RESOLVED = "CONCEPT_CONTRADICTION_RESOLVED"
+    CONCEPT_CHECK_DEDUPLICATED = "CONCEPT_CHECK_DEDUPLICATED"
+    CONCEPT_CHECK_PRIORITIZED = "CONCEPT_CHECK_PRIORITIZED"
+    CONCEPT_CHECK_ANSWERED = "CONCEPT_CHECK_ANSWERED"
+    CONCEPT_CHECK_UNRESOLVED = "CONCEPT_CHECK_UNRESOLVED"
+    CONCEPT_EFFECT_PREVIEWED = "CONCEPT_EFFECT_PREVIEWED"
 
 
 class SessionState(str, Enum):
@@ -144,6 +151,15 @@ class ContradictionType(str, Enum):
     STATE_CONFLICT = "state_conflict"
     NUMERIC_CONFLICT = "numeric_conflict"
     LOGICAL_CONFLICT = "logical_conflict"
+    # Phase 3B: Concept-level contradictions
+    CONCEPT_CONFLICT = "concept_conflict"
+    MISSING_CRITICAL_CONCEPT_EVIDENCE = "missing_critical_concept_evidence"
+    CONCEPT_REQUIRED_GROUP_UNSATISFIED = "concept_required_group_unsatisfied"
+    CONCEPT_CONFLICTING_GROUP_ACTIVE = "concept_conflicting_group_active"
+    CONCEPT_POLARITY_CONFLICT = "concept_polarity_conflict"
+    CONCEPT_TEMPORAL_CONFLICT = "concept_temporal_conflict"
+    CONCEPT_SOURCE_CONFLICT = "concept_source_conflict"
+    CONCEPT_MUTUAL_EXCLUSION = "concept_mutual_exclusion"
 
 
 class ContradictionSeverity(str, Enum):

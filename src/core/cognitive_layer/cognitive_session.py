@@ -52,6 +52,10 @@ from .concept_contradiction_detector import (
     ConceptContradictionDetector,
     ConceptContradictionDetectorConfig,
 )
+from .concept_check_generator import (
+    ConceptCheckGenerator,
+    ConceptCheckGeneratorConfig,
+)
 
 
 class CognitiveSession:
@@ -127,6 +131,10 @@ class CognitiveSession:
         # Concept contradiction detector (Phase 3B: session-local)
         detector_config = ConceptContradictionDetectorConfig()
         self.concept_contradiction_detector = ConceptContradictionDetector(detector_config)
+
+        # Concept check generator (Phase 3B: session-local)
+        check_gen_config = ConceptCheckGeneratorConfig()
+        self.concept_check_generator = ConceptCheckGenerator(check_gen_config)
 
         # Concept reasoning storage (Phase 3B: session-local, not shared)
         self.concept_contradictions: Dict[str, DetectedContradiction] = {}
@@ -846,6 +854,56 @@ class CognitiveSession:
             self.concept_contradictions[contradiction.id] = contradiction
 
         return dict(self.concept_contradictions)
+
+    def generate_concept_checks(self) -> Dict[str, CognitiveCheck]:
+        """
+        Generate checks from concept contradictions and evaluations.
+
+        Uses current concept_contradictions and concept_evaluations.
+        Updates concept_checks storage.
+
+        Returns:
+            Dictionary mapping check IDs to CognitiveCheck objects (read-only copy)
+        """
+        if not self.concept_contradictions:
+            # No contradictions - return empty result
+            self.concept_checks.clear()
+            return {}
+
+        # Gather concept definitions
+        concept_defs = {}
+        for concept_id in self.concept_evaluations.keys():
+            concept = self.concept_engine.get_concept(concept_id)
+            if concept:
+                concept_defs[concept_id] = concept
+
+        # Generate checks from contradictions
+        all_checks = []
+        for contradiction in self.concept_contradictions.values():
+            checks = self.concept_check_generator.generate_from_concept_evaluation(
+                evaluation=self.concept_evaluations.get(contradiction.left_entity_id),
+                definition=concept_defs.get(contradiction.left_entity_id),
+                contradictions=[contradiction],
+                iteration=self.iteration,
+            )
+            all_checks.extend(checks)
+
+        # Generate discriminating checks for competing concepts
+        if len(self.concept_evaluations) > 1:
+            discriminating_checks = self.concept_check_generator.generate_discriminating_concept_checks(
+                concept_ids=list(self.concept_evaluations.keys()),
+                concept_evaluations=self.concept_evaluations,
+                concept_definitions=concept_defs,
+                iteration=self.iteration,
+            )
+            all_checks.extend(discriminating_checks)
+
+        # Update storage, replacing old checks with new ones
+        self.concept_checks.clear()
+        for check in all_checks:
+            self.concept_checks[check.id] = check
+
+        return dict(self.concept_checks)
 
     def reset(self):
         """Clear all session state"""

@@ -35,6 +35,7 @@ from .types import (
     CheckEffectPreview,
     DetectedContradiction,
     CognitiveCheck,
+    CheckStatus,
     PatternDefinition,
     PatternEngineConfig,
     PatternEvaluation,
@@ -1236,6 +1237,73 @@ class CognitiveSession:
     def clear_current_focus(self) -> None:
         """Clear focus only (keep working memory)"""
         self.working_memory.clear_current_focus()
+
+    def select_next_concept_check(self) -> Optional[CognitiveCheck]:
+        """
+        Select the next best ranked concept check.
+
+        Selection logic:
+        1. Filter checks with status PROPOSED or PENDING
+        2. Sort by ranking_position (ascending), then ranking_score (descending), then id (ascending)
+        3. Return first check or None if no candidates
+
+        Does NOT re-rank or modify checks.
+        Sets CurrentFocus to CHECK with selected check's id.
+
+        Returns:
+            Selected CognitiveCheck or None if no candidates available
+        """
+        # Filter checks: only PROPOSED and PENDING
+        candidates = []
+        for check_id, check in self.concept_checks.items():
+            if check.status in (CheckStatus.PROPOSED, CheckStatus.PENDING):
+                candidates.append(check)
+
+        if not candidates:
+            return None
+
+        # Sort by: ranking_position (asc), ranking_score (desc), id (asc)
+        def sort_key(check: CognitiveCheck):
+            metadata = check.metadata or {}
+            position = metadata.get("ranking_position", float('inf'))
+            score = metadata.get("ranking_score", 0.0)
+            return (position, -score, check.id)
+
+        sorted_checks = sorted(candidates, key=sort_key)
+        selected = sorted_checks[0]
+
+        # Set CurrentFocus to CHECK
+        metadata = selected.metadata or {}
+        score = metadata.get("ranking_score", 0.0)
+        reason = f"Selected by ranking: position={metadata.get('ranking_position', '?')}, score={score:.3f}"
+
+        self.set_current_focus(
+            FocusType.CHECK,
+            selected.id,
+            reason,
+            score
+        )
+
+        return selected
+
+    def get_selected_concept_check(self) -> Optional[CognitiveCheck]:
+        """
+        Get the currently selected concept check.
+
+        Returns:
+            CognitiveCheck if CurrentFocus points to valid CHECK, None otherwise
+        """
+        focus = self.get_current_focus()
+
+        # Check if focus is on a CHECK
+        if focus.focus_type != FocusType.CHECK:
+            return None
+
+        # Check if focus_id exists in concept_checks
+        if focus.focus_id not in self.concept_checks:
+            return None
+
+        return self.concept_checks[focus.focus_id]
 
     def reset(self):
         """Clear all session state"""

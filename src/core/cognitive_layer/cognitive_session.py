@@ -66,6 +66,8 @@ from .types import (
     DiagnosticRecommendedAction,
     DiagnosticSummaryConfig,
     DiagnosticReasoningSummary,
+    OrchestratorNextAction,
+    DiagnosticOrchestratorResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -3076,6 +3078,127 @@ class CognitiveSession:
             self.history.record_activation_event("_diagnostic_insufficient_data", evidence)
 
         return summary
+
+    def run_diagnostic_orchestrator(self) -> DiagnosticOrchestratorResult:
+        """Run diagnostic orchestrator coordinating all decision components (Phase 5A Part 4)
+
+        Pure orchestration layer - calls existing methods in correct sequence.
+        Does NOT create new logic or algorithms.
+
+        Flow:
+        1. evaluate_reasoning_decision() - gate check
+        2. If CONTINUE_QUESTIONING → return ASK_QUESTION
+        3. If READY_FOR_HYPOTHESES → evaluate_hypotheses() → build_differential() → build_diagnostic_reasoning_summary()
+        4. If INSUFFICIENT_DATA → return REQUEST_MORE_DATA
+
+        Returns:
+            DiagnosticOrchestratorResult with orchestration outcome
+        """
+        # Step 1: Evaluate reasoning state
+        reasoning_decision = self.evaluate_reasoning_state()
+
+        # Get current selected check and focus
+        selected_check = self.get_selected_concept_check()
+        current_focus = None
+        focus_obj = self.get_current_focus()
+        if focus_obj:
+            current_focus = (focus_obj.focus_id, focus_obj.focus_type.value if hasattr(focus_obj.focus_type, 'value') else str(focus_obj.focus_type))
+
+        # Empty hypothesis/differential/summary initially
+        hypothesis_evals = {}
+        differential = None
+        summary = None
+
+        # Step 2-4: Route based on decision
+        if reasoning_decision.decision == ReasoningDecisionType.CONTINUE_QUESTIONING:
+            # Continue questioning - don't run hypothesis engine
+            next_action = OrchestratorNextAction.ASK_QUESTION
+
+        elif reasoning_decision.decision == ReasoningDecisionType.READY_FOR_HYPOTHESES:
+            # Run full diagnostic pipeline
+            next_action = OrchestratorNextAction.PRESENT_DIAGNOSIS
+
+            # Evaluate hypotheses
+            hypothesis_evals = self.evaluate_hypotheses(force=True)
+
+            # Build differential from hypotheses
+            if hypothesis_evals:
+                differential = self.build_differential()
+
+            # Build diagnostic summary from differential
+            if differential:
+                summary = self.build_diagnostic_reasoning_summary()
+
+        elif reasoning_decision.decision == ReasoningDecisionType.INSUFFICIENT_DATA:
+            # Insufficient data - stop
+            next_action = OrchestratorNextAction.REQUEST_MORE_DATA
+
+        else:
+            # Unknown state - treat as insufficient data
+            next_action = OrchestratorNextAction.REQUEST_MORE_DATA
+
+        # Build explanation
+        explanation = self._build_orchestrator_explanation(
+            reasoning_decision,
+            next_action,
+            hypothesis_evals,
+            differential,
+            summary,
+        )
+
+        # Create immutable result referencing existing components
+        result = DiagnosticOrchestratorResult(
+            next_action=next_action,
+            reasoning_decision=reasoning_decision,
+            hypothesis_evaluations=hypothesis_evals,
+            differential_evaluation=differential,
+            diagnostic_summary=summary,
+            selected_check=selected_check,
+            current_focus=current_focus,
+            evaluated_iteration=self.iteration,
+            explanation=explanation,
+            metadata={
+                "next_action": next_action.value,
+                "reasoning_decision": reasoning_decision.decision.value,
+                "hypothesis_count": len(hypothesis_evals),
+                "differential_ready": differential is not None and differential.ready_for_summary,
+                "summary_status": summary.summary_status.value if summary else None,
+                "reasoning_level": "orchestrator",
+            },
+        )
+
+        return result
+
+    def _build_orchestrator_explanation(
+        self,
+        reasoning_decision: ReasoningDecision,
+        next_action: OrchestratorNextAction,
+        hypothesis_evals: Dict[str, HypothesisEvaluation],
+        differential: Optional[DifferentialEvaluation],
+        summary: Optional[DiagnosticReasoningSummary],
+    ) -> str:
+        """Build deterministic explanation for orchestrator result."""
+        if next_action == OrchestratorNextAction.ASK_QUESTION:
+            return (
+                f"Continuing questioning: {reasoning_decision.reason}"
+            )
+
+        if next_action == OrchestratorNextAction.PRESENT_DIAGNOSIS:
+            if summary:
+                return f"Diagnostic ready: {summary.summary_status.value}. {summary.explanation}"
+            elif differential:
+                return f"Differential ready: {len(differential.candidates)} candidates ranked."
+            elif hypothesis_evals:
+                return f"Hypotheses evaluated: {len(hypothesis_evals)} evaluations."
+            else:
+                return "Diagnostic pipeline executed."
+
+        if next_action == OrchestratorNextAction.REQUEST_MORE_DATA:
+            return (
+                f"Insufficient data: {reasoning_decision.reason}"
+            )
+
+        return "Orchestrator completed."
 
     def refresh_concept_contradictions_after_reevaluation(
         self,

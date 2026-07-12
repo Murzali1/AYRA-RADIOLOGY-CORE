@@ -92,6 +92,8 @@ from .types import (
     DiagnosticRecommendedAction,
     DiagnosticSummaryConfig,
     DiagnosticReasoningSummary,
+    OrchestratorNextAction,
+    DiagnosticOrchestratorResult,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -198,6 +200,9 @@ __all__ = [
     "DiagnosticRecommendedAction",
     "DiagnosticSummaryConfig",
     "DiagnosticReasoningSummary",
+    # Diagnostic orchestrator (Phase 5A Part 4)
+    "OrchestratorNextAction",
+    "DiagnosticOrchestratorResult",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

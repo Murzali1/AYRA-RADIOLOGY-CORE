@@ -2001,3 +2001,39 @@ class DiagnosticReasoningSummary:
     evaluated_iteration: int = 0
     explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class OrchestratorNextAction(str, Enum):
+    """Next action for diagnostic orchestrator (Phase 5A Part 4)
+
+    High-level decision on what to do next in diagnostic workflow.
+    """
+    ASK_QUESTION = "ask_question"
+    PRESENT_DIAGNOSIS = "present_diagnosis"
+    REQUEST_MORE_DATA = "request_more_data"
+
+
+@dataclass(frozen=True)
+class DiagnosticOrchestratorResult:
+    """Result from diagnostic orchestrator (Phase 5A Part 4)
+
+    Immutable container referencing results from orchestrated components.
+    Does not copy or create new data - only coordinates existing results.
+    """
+    # Decision flow
+    next_action: OrchestratorNextAction
+    reasoning_decision: Optional[ReasoningDecision]
+
+    # Component results (or None if not executed)
+    hypothesis_evaluations: Dict[str, HypothesisEvaluation]
+    differential_evaluation: Optional[DifferentialEvaluation]
+    diagnostic_summary: Optional[DiagnosticReasoningSummary]
+
+    # Current state
+    selected_check: Optional[CognitiveCheck]
+    current_focus: Optional[tuple]  # (focus_id, focus_type)
+
+    # Metadata
+    evaluated_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)

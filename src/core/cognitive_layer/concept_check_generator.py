@@ -34,11 +34,44 @@ class ConceptCheckGeneratorConfig:
     prioritize_critical_groups: bool = True
 
 
+@dataclass
+class CheckRankingConfig:
+    """Configuration for ranking checks by diagnostic value"""
+    # Weighting coefficients for scoring components
+    priority_weight: float = 0.25
+    information_gain_weight: float = 0.30
+    severity_weight: float = 0.20
+    merge_count_weight: float = 0.15
+    concept_count_weight: float = 0.10
+
+    # Severity multipliers
+    severity_high: float = 1.0
+    severity_medium: float = 0.7
+    severity_low: float = 0.4
+
+    # Ensure all weights sum to 1.0 (for normalization)
+    def validate_weights(self) -> bool:
+        """Verify weights sum to approximately 1.0"""
+        total = (
+            self.priority_weight
+            + self.information_gain_weight
+            + self.severity_weight
+            + self.merge_count_weight
+            + self.concept_count_weight
+        )
+        return abs(total - 1.0) < 0.01
+
+
 class ConceptCheckGenerator:
     """Generate checks from concept evaluations"""
 
-    def __init__(self, config: ConceptCheckGeneratorConfig = None):
+    def __init__(
+        self,
+        config: ConceptCheckGeneratorConfig = None,
+        ranking_config: CheckRankingConfig = None,
+    ):
         self.config = config or ConceptCheckGeneratorConfig()
+        self.ranking_config = ranking_config or CheckRankingConfig()
         self._check_counter = 0
 
     def generate_from_concept_evaluation(
@@ -509,6 +542,135 @@ class ConceptCheckGenerator:
                 merged_checks.append(merged)
 
         return tuple(merged_checks)
+
+    def rank_checks(self, checks: Sequence[CognitiveCheck]) -> Tuple[CognitiveCheck, ...]:
+        """
+        Rank checks by diagnostic value.
+
+        Scores each check based on:
+        - priority (direct importance)
+        - information_gain (expected diagnostic value)
+        - severity (criticality of related contradictions)
+        - merge_count (confidence from multiple sources)
+        - concept_count (scope of impact)
+
+        Returns checks sorted by score (highest first), with ranking metadata added.
+
+        Does NOT mutate original checks.
+        """
+        if not checks:
+            return ()
+
+        # Score each check
+        scored_checks = []
+        for check in checks:
+            score, reason = self._compute_ranking_score(check)
+            scored_checks.append((check, score, reason))
+
+        # Sort by score (descending), then by ID (deterministic tiebreaker)
+        scored_checks.sort(
+            key=lambda x: (-x[1], x[0].id)  # Negative for descending, ID for determinism
+        )
+
+        # Add ranking metadata
+        ranked_checks = []
+        for position, (check, score, reason) in enumerate(scored_checks, start=1):
+            ranked_check = self._add_ranking_metadata(
+                check, score, position, reason, len(checks)
+            )
+            ranked_checks.append(ranked_check)
+
+        return tuple(ranked_checks)
+
+    def _compute_ranking_score(self, check: CognitiveCheck) -> tuple[float, str]:
+        """
+        Compute diagnostic value score for a check.
+
+        Returns: (score, reason_string)
+        """
+        metadata = check.metadata or {}
+
+        # Extract components
+        priority = float(check.priority or 0.0)
+        information_gain = float(metadata.get("information_gain", 0.0) or 0.0)
+        merge_count = float(metadata.get("merge_count", 1.0) or 1.0)
+        affected_concepts = metadata.get("affected_concept_ids", ())
+        concept_count = float(len(affected_concepts))
+
+        # Severity from the check itself
+        severity_value = check.severity.value if hasattr(check.severity, 'value') else str(check.severity)
+        severity_score = self._get_severity_score(severity_value)
+
+        # Normalize merge_count (cap at 5 to avoid dominance)
+        normalized_merge = min(merge_count / 5.0, 1.0)
+
+        # Normalize concept_count (cap at 10)
+        normalized_concepts = min(concept_count / 10.0, 1.0)
+
+        # Compute weighted score
+        score = (
+            priority * self.ranking_config.priority_weight
+            + information_gain * self.ranking_config.information_gain_weight
+            + severity_score * self.ranking_config.severity_weight
+            + normalized_merge * self.ranking_config.merge_count_weight
+            + normalized_concepts * self.ranking_config.concept_count_weight
+        )
+
+        # Build reason string
+        reason = (
+            f"priority={priority:.2f} "
+            f"info_gain={information_gain:.2f} "
+            f"severity={severity_score:.2f} "
+            f"merge={normalized_merge:.2f} "
+            f"concepts={normalized_concepts:.2f}"
+        )
+
+        return score, reason
+
+    def _get_severity_score(self, severity_value: str) -> float:
+        """Map severity to score"""
+        severity_map = {
+            "high": self.ranking_config.severity_high,
+            "medium": self.ranking_config.severity_medium,
+            "low": self.ranking_config.severity_low,
+        }
+        return severity_map.get(severity_value.lower(), 0.5)
+
+    def _add_ranking_metadata(
+        self,
+        check: CognitiveCheck,
+        score: float,
+        position: int,
+        reason: str,
+        total_checks: int,
+    ) -> CognitiveCheck:
+        """Add ranking metadata to check (returns new check, doesn't mutate original)"""
+        new_metadata = dict(check.metadata or {})
+        new_metadata["ranking_score"] = score
+        new_metadata["ranking_position"] = position
+        new_metadata["ranking_reason"] = reason
+        new_metadata["ranking_version"] = 1
+
+        # Create new check with updated metadata
+        ranked_check = CognitiveCheck(
+            id=check.id,
+            check_type=check.check_type,
+            status=check.status,
+            title=check.title,
+            question=check.question,
+            reason=check.reason,
+            priority=check.priority,
+            severity=check.severity,
+            affected_hypothesis_ids=check.affected_hypothesis_ids,
+            required_evidence_ids=check.required_evidence_ids,
+            answer_options=check.answer_options,
+            recommended_source=check.recommended_source,
+            expected_information_gain=check.expected_information_gain,
+            created_iteration=check.created_iteration,
+            would_block_output=check.would_block_output,
+            metadata=new_metadata,
+        )
+        return ranked_check
 
     def _make_check_dedup_key(self, check: CognitiveCheck) -> str:
         """Build deduplication key for a check"""

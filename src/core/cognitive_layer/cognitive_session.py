@@ -1305,6 +1305,39 @@ class CognitiveSession:
 
         return self.concept_checks[focus.focus_id]
 
+    def preview_selected_concept_check(
+        self,
+        answer: str,
+        confidence: float,
+    ) -> Optional[CheckEffectPreview]:
+        """
+        Preview effect of answering the currently selected concept check.
+
+        Wrapper around preview_concept_check_effect() that uses current focus
+        instead of requiring check_id parameter.
+
+        Args:
+            answer: Answer value (YES, NO, or UNCERTAIN)
+            confidence: Confidence in the answer (0.0 to 1.0)
+
+        Returns:
+            CheckEffectPreview describing expected effects, or None if no selected check
+
+        Raises:
+            ValueError: If answer invalid or confidence out of range
+        """
+        # Get the selected check
+        selected = self.get_selected_concept_check()
+        if selected is None:
+            return None
+
+        # Delegate to existing preview method with selected check's ID
+        return self.preview_concept_check_effect(
+            check_id=selected.id,
+            answer=answer,
+            confidence=confidence,
+        )
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()

@@ -57,6 +57,7 @@ from .concept_check_generator import (
     ConceptCheckGeneratorConfig,
 )
 from .concept_effect_preview import ConceptEffectPreviewer
+from .working_memory import WorkingMemory
 
 
 class CognitiveSession:
@@ -149,6 +150,9 @@ class CognitiveSession:
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
         self._recorded_preview_keys: set = set()
+
+        # Working Memory (Phase 3C: aggregates current reasoning state)
+        self.working_memory = WorkingMemory()
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -1139,6 +1143,69 @@ class CognitiveSession:
 
         return trace_events
 
+    def refresh_working_memory(self) -> None:
+        """
+        Refresh working memory from current session state.
+
+        Syncs:
+        - active patterns (from pattern_evaluations)
+        - active concepts (from concept_evaluations)
+        - contradictions (from concept_contradictions)
+        - checks (from concept_checks)
+        - previews (from concept_effect_previews)
+
+        Does NOT calculate anything new.
+        Does NOT mutate source objects.
+        """
+        # Clear previous memory
+        self.working_memory.clear()
+
+        # Sync active patterns
+        for pattern_id, evaluation in self.pattern_evaluations.items():
+            self.working_memory.active_patterns[pattern_id] = evaluation
+
+        # Sync active concepts
+        for concept_id, evaluation in self.concept_evaluations.items():
+            self.working_memory.active_concepts[concept_id] = evaluation
+
+        # Sync contradictions
+        for contradiction_id, contradiction in self.concept_contradictions.items():
+            self.working_memory.active_contradictions[contradiction_id] = contradiction
+
+        # Sync pending checks
+        for check_id, check in self.concept_checks.items():
+            self.working_memory.pending_checks[check_id] = check
+
+        # Sync preview results
+        for preview_key, preview in self.concept_effect_previews.items():
+            self.working_memory.preview_results[preview_key] = preview
+
+    def get_working_memory(self) -> WorkingMemory:
+        """
+        Get safe copy of current working memory.
+
+        Returns:
+            WorkingMemory snapshot (safe to modify)
+        """
+        return self.working_memory.get_snapshot()
+
+    def clear_working_memory(self) -> None:
+        """
+        Clear working memory only.
+
+        Does NOT affect:
+        - ConceptEngine
+        - PatternEngine
+        - ActivationHistory
+        - GraphState
+        - concept_evaluations
+        - pattern_evaluations
+        - concept_contradictions
+        - concept_checks
+        - concept_effect_previews
+        """
+        self.working_memory.clear()
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -1157,6 +1224,8 @@ class CognitiveSession:
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
+        # Clear working memory (Phase 3C)
+        self.working_memory.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

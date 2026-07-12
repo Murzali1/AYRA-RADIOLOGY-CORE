@@ -2531,24 +2531,33 @@ class CognitiveSession:
         Extensible to future sources without modifying GraphState or engines.
 
         Args:
-            node_id: Knowledge node ID
+            node_id: Knowledge node ID (must exist in knowledge_nodes)
             parser_activation: Parser activation value (0.0–1.0) or None
             parser_confidence: Parser confidence value (0.0–1.0) or None
             config: EffectiveEvidenceResolverConfig or None (uses defaults)
 
         Returns:
             EffectiveEvidenceState with merged activation, confidence, polarity
+
+        Raises:
+            ValueError: If node_id does not exist in knowledge_nodes
         """
         from src.core.cognitive_layer.effective_evidence_resolver import (
             resolve_effective_evidence,
         )
 
+        # Validate node_id exists (strict, no auto-creation)
+        node = self.knowledge_nodes.get(node_id)
+        if node is None:
+            raise ValueError(
+                f"Unknown node_id '{node_id}': does not exist in knowledge_nodes. "
+                f"Cannot build effective evidence for unknown node. "
+                f"Available nodes: {list(self.knowledge_nodes.keys())}"
+            )
+        node_type = node.type
+
         # Get session evidence if exists
         session_contrib = self.session_evidence.get(node_id)
-
-        # Get node type from knowledge_nodes
-        node = self.knowledge_nodes.get(node_id)
-        node_type = node.type if node else NodeType.FEATURE
 
         # Resolve effective evidence
         result = resolve_effective_evidence(
@@ -2592,6 +2601,100 @@ class CognitiveSession:
             )
             self.history.record_activation_event(node_id, evidence)
             self._recorded_effective_evidence_keys.add(event_key)
+
+        return result
+
+    def get_effective_feature_inputs(
+        self,
+        include_base_states: bool = True,
+    ) -> Dict[str, Dict[str, Any]]:
+        """Get effective evidence formatted as read-only feature inputs for PatternEngine (Phase 4B Part 1.1)
+
+        Transforms EffectiveEvidenceState for FEATURE nodes only into NodeActivationState-compatible
+        dict format suitable for pattern evaluation. Does NOT call PatternEngine.
+
+        Semantics:
+        - PRESENT: activation = effective_activation, confidence = effective_confidence
+        - ABSENT: activation = 0.0 (confirmed absence), confidence = effective_confidence
+        - UNKNOWN: activation = 0.0, confidence = 0.0
+
+        Args:
+            include_base_states: If True, overlay effective_evidence on top of existing FEATURE node_states
+                                If False, return only FEATURE nodes with effective_evidence
+
+        Returns:
+            Dict[node_id → dict] for FEATURE types only, with NodeActivationState-compatible fields
+            Safe copy - modifications don't affect session state.
+
+        Note:
+            - CONTEXT and other node types are excluded
+            - Conflict metadata preserved in result metadata
+            - Does not modify GraphState or PatternEvaluation
+            - No PatternEngine invocation
+        """
+        result = {}
+
+        if include_base_states:
+            # Start with all FEATURE node states (safe copy)
+            for node_id, node in self.knowledge_nodes.items():
+                if node.type == NodeType.FEATURE:
+                    if node_id in self.activations:
+                        # Safe copy of existing activation
+                        base_state = self.activations[node_id]
+                        result[node_id] = {
+                            "node_id": node_id,
+                            "activation": base_state.activation,
+                            "previous_activation": base_state.previous_activation,
+                            "confidence": base_state.confidence,
+                            "attention": base_state.attention,
+                            "iteration": base_state.iteration,
+                            "last_updated": base_state.last_updated,
+                            "delta": base_state.delta,
+                            "metadata": {},
+                        }
+
+        # Overlay effective evidence for all FEATURE types
+        for node_id, eff_evidence in self.effective_evidence.items():
+            # Only FEATURE types
+            if eff_evidence.node_type != NodeType.FEATURE:
+                continue
+
+            # Transform effective evidence to activation state
+            if eff_evidence.effective_polarity == EvidencePolarity.PRESENT:
+                # PRESENT: use effective values directly
+                activation = eff_evidence.effective_activation
+                confidence = eff_evidence.effective_confidence
+            elif eff_evidence.effective_polarity == EvidencePolarity.ABSENT:
+                # ABSENT: confirmed absence (0 activation, trust the confidence)
+                activation = 0.0
+                confidence = eff_evidence.effective_confidence
+            else:  # UNKNOWN
+                # UNKNOWN: no activation, no confidence
+                activation = 0.0
+                confidence = 0.0
+
+            # Build metadata with conflict info
+            metadata = {
+                "effective_evidence_source": True,
+                "effective_polarity": eff_evidence.effective_polarity.value,
+                "dominant_source": eff_evidence.dominant_source.value if eff_evidence.dominant_source else None,
+            }
+            if eff_evidence.conflicts_present:
+                metadata["effective_evidence_conflict"] = True
+                metadata["sources"] = [s.source.value for s in eff_evidence.sources]
+
+            # Create/update activation state dict
+            result[node_id] = {
+                "node_id": node_id,
+                "activation": activation,
+                "previous_activation": activation,  # No prior in effective layer
+                "confidence": confidence,
+                "attention": 0.5,  # Neutral attention from effective evidence
+                "iteration": self.iteration,
+                "last_updated": eff_evidence.built_iteration,
+                "delta": 0.0,
+                "metadata": metadata,
+            }
 
         return result
 

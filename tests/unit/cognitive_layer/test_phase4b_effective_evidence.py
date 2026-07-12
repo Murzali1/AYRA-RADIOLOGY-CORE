@@ -442,17 +442,17 @@ class TestCognitiveSessionEffectiveEvidence:
         # With 0.3 boost, result should be higher
         assert result.effective_activation >= 0.7
 
-    def test_missing_node_defaults_to_feature(self):
-        """Unknown node defaults to FEATURE type"""
+    def test_unknown_node_raises_error(self):
+        """Unknown node raises ValueError (strict validation)"""
         session = CognitiveSession(case_id="test")
         setup_session(session)
 
-        result = session.build_effective_evidence(
-            "unknown_node",
-            parser_activation=0.8,
-            parser_confidence=0.9,
-        )
-        assert result.node_type == NodeType.FEATURE
+        with pytest.raises(ValueError, match="Unknown node_id"):
+            session.build_effective_evidence(
+                "unknown_node",
+                parser_activation=0.8,
+                parser_confidence=0.9,
+            )
 
     def test_multiple_features_independent(self):
         """Multiple features track independently"""

@@ -56,6 +56,7 @@ from .concept_check_generator import (
     ConceptCheckGenerator,
     ConceptCheckGeneratorConfig,
 )
+from .concept_effect_preview import ConceptEffectPreviewer
 
 
 class CognitiveSession:
@@ -135,6 +136,9 @@ class CognitiveSession:
         # Concept check generator (Phase 3B: session-local)
         check_gen_config = ConceptCheckGeneratorConfig()
         self.concept_check_generator = ConceptCheckGenerator(check_gen_config)
+
+        # Concept effect previewer (Phase 3B: session-local)
+        self.concept_effect_previewer = ConceptEffectPreviewer()
 
         # Concept reasoning storage (Phase 3B: session-local, not shared)
         self.concept_contradictions: Dict[str, DetectedContradiction] = {}
@@ -904,6 +908,68 @@ class CognitiveSession:
             self.concept_checks[check.id] = check
 
         return dict(self.concept_checks)
+
+    def preview_concept_check_effect(
+        self,
+        check_id: str,
+        answer: str,
+        confidence: float,
+    ) -> Optional[CheckEffectPreview]:
+        """
+        Preview effect of answering a concept check (observe-only).
+
+        Args:
+            check_id: ID of the check to preview
+            answer: Answer value (YES, NO, or UNCERTAIN)
+            confidence: Confidence in the answer (0.0 to 1.0)
+
+        Returns:
+            CheckEffectPreview describing expected effects, or None if invalid input
+
+        Raises:
+            ValueError: If check_id not found, answer invalid, or confidence out of range
+        """
+        # Validate check exists
+        if check_id not in self.concept_checks:
+            raise ValueError(f"Check '{check_id}' not found in concept_checks")
+
+        # Validate answer
+        valid_answers = ("YES", "NO", "UNCERTAIN")
+        if answer.upper() not in valid_answers:
+            raise ValueError(
+                f"Invalid answer '{answer}'. Must be one of: {', '.join(valid_answers)}"
+            )
+
+        # Validate confidence
+        if not (0.0 <= confidence <= 1.0):
+            raise ValueError(f"Confidence must be in range [0.0, 1.0], got {confidence}")
+
+        # Get the check
+        check = self.concept_checks[check_id]
+
+        # Gather concept definitions
+        concept_defs = {}
+        affected_concept_ids = check.metadata.get("affected_concept_ids", ())
+        for concept_id in affected_concept_ids:
+            concept = self.concept_engine.get_concept(concept_id)
+            if concept:
+                concept_defs[concept_id] = concept
+
+        # Preview the effect
+        preview = self.concept_effect_previewer.preview_concept_check_effect(
+            check_id=check_id,
+            answer=answer.upper(),
+            confidence=confidence,
+            concept_evaluations=self.concept_evaluations,
+            concept_definitions=concept_defs,
+            check=check,
+        )
+
+        # Store preview (use composite key to avoid duplicates)
+        preview_key = f"{check_id}:{answer.upper()}:{confidence}"
+        self.concept_effect_previews[preview_key] = preview
+
+        return preview
 
     def reset(self):
         """Clear all session state"""

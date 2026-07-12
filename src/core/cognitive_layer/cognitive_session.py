@@ -2237,6 +2237,161 @@ class CognitiveSession:
         """
         return dict(self.concept_reevaluation_results)
 
+    def reevaluate_concepts_from_pattern_evaluations(
+        self,
+        concept_ids: Optional[List[str]] = None,
+    ) -> Dict[str, ConceptReevaluationResult]:
+        """Re-evaluate concepts from updated pattern evaluations (Phase 4B Part 3)
+
+        Uses existing pattern_evaluations as input to ConceptEngine to obtain
+        session-local concept evaluations. Compares before/after states and stores results.
+
+        Args:
+            concept_ids: Specific concepts to re-evaluate, or None for all registered
+
+        Returns:
+            Dict[concept_id → ConceptReevaluationResult] with changes tracked
+        """
+        # Store before-state
+        previous_evaluations = dict(self.concept_evaluations)
+
+        # Re-evaluate concepts with updated pattern evaluations
+        new_evaluations = {}
+
+        # Get all registered concepts from concept_engine
+        all_concepts = self.concept_engine.concepts.copy() if hasattr(self.concept_engine, 'concepts') else {}
+
+        # If concept_ids specified, filter to those
+        concepts_to_evaluate = all_concepts
+        if concept_ids:
+            concepts_to_evaluate = {cid: all_concepts[cid] for cid in concept_ids if cid in all_concepts}
+
+        # Re-evaluate each concept using updated pattern evaluations
+        for concept_id, concept_def in concepts_to_evaluate.items():
+            # Call existing concept engine with current pattern evaluations
+            new_eval = self.concept_engine.evaluate_concept(
+                concept_id,
+                pattern_evaluations=self.pattern_evaluations,
+                node_states=self.activations,
+                context_facts=self.context_engine.get_active_context(),
+            )
+            new_evaluations[concept_id] = new_eval
+
+        # Compare and store results
+        results = {}
+        for concept_id, new_eval in new_evaluations.items():
+            prev_eval = previous_evaluations.get(concept_id)
+
+            # Calculate deltas
+            new_activation = new_eval.activation if new_eval else 0.0
+            prev_activation = prev_eval.activation if prev_eval else 0.0
+            activation_delta = new_activation - prev_activation
+
+            new_confidence = new_eval.confidence if new_eval else 0.0
+            prev_confidence = prev_eval.confidence if prev_eval else 0.0
+            confidence_delta = new_confidence - prev_confidence
+
+            new_status = new_eval.status.value if new_eval and new_eval.status else "unknown"
+            prev_status = prev_eval.status.value if prev_eval and prev_eval.status else "unknown"
+
+            # Identify changed patterns
+            changed_patterns = set()
+            if new_eval and prev_eval:
+                new_pattern_ids = set(new_eval.source_pattern_ids)
+                prev_pattern_ids = set(prev_eval.source_pattern_ids)
+                changed_patterns = new_pattern_ids.symmetric_difference(prev_pattern_ids)
+
+            # Create result
+            result = ConceptReevaluationResult(
+                concept_id=concept_id,
+                previous_evaluation=prev_eval,
+                new_evaluation=new_eval,
+                activation_delta=activation_delta,
+                confidence_delta=confidence_delta,
+                previous_status=prev_status,
+                new_status=new_status,
+                changed_evidence_ids=tuple(changed_patterns),
+                reevaluated_iteration=self.iteration,
+            )
+
+            results[concept_id] = result
+
+            # Store in session
+            self.concept_reevaluation_results[concept_id] = result
+
+            # Update session concept_evaluations with new result
+            if new_eval:
+                self.concept_evaluations[concept_id] = new_eval
+
+            # Record history events
+            event_key = f"{concept_id}:CONCEPT_REEVALUATED:{self.iteration}"
+            if event_key not in self._recorded_reevaluation_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"concept:{concept_id}",
+                    reason=f"Re-evaluated from pattern evaluations",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_REEVALUATED,
+                    contribution=activation_delta,
+                    metadata={
+                        "concept_id": concept_id,
+                        "changed_pattern_ids": list(changed_patterns),
+                        "previous_activation": prev_activation,
+                        "new_activation": new_activation,
+                        "activation_delta": activation_delta,
+                        "previous_confidence": prev_confidence,
+                        "new_confidence": new_confidence,
+                        "confidence_delta": confidence_delta,
+                        "previous_status": prev_status,
+                        "new_status": new_status,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(f"_concept_{concept_id}", evidence)
+                self._recorded_reevaluation_keys.add(event_key)
+
+            # Record activation change event
+            if abs(activation_delta) > 0.0001:  # Account for floating point precision
+                change_key = f"{concept_id}:CONCEPT_ACTIVATION_CHANGED:{self.iteration}"
+                if change_key not in self._recorded_reevaluation_keys:
+                    evidence = ActivationEvidence(
+                        edge_id=f"concept:{concept_id}:activation",
+                        reason=f"Activation changed from {prev_activation:.2f} to {new_activation:.2f}",
+                        iteration=self.iteration,
+                        event_type=ActivationEventType.CONCEPT_ACTIVATION_CHANGED,
+                        contribution=activation_delta,
+                        metadata={
+                            "concept_id": concept_id,
+                            "previous_activation": prev_activation,
+                            "new_activation": new_activation,
+                            "activation_delta": activation_delta,
+                            "reasoning_level": "concept",
+                        },
+                    )
+                    self.history.record_activation_event(f"_concept_{concept_id}", evidence)
+                    self._recorded_reevaluation_keys.add(change_key)
+
+            # Record status change event
+            if prev_status != new_status:
+                status_key = f"{concept_id}:CONCEPT_STATUS_CHANGED:{self.iteration}"
+                if status_key not in self._recorded_reevaluation_keys:
+                    evidence = ActivationEvidence(
+                        edge_id=f"concept:{concept_id}:status",
+                        reason=f"Status changed from {prev_status} to {new_status}",
+                        iteration=self.iteration,
+                        event_type=ActivationEventType.CONCEPT_STATUS_CHANGED,
+                        contribution=0.0,
+                        metadata={
+                            "concept_id": concept_id,
+                            "previous_status": prev_status,
+                            "new_status": new_status,
+                            "reasoning_level": "concept",
+                        },
+                    )
+                    self.history.record_activation_event(f"_concept_{concept_id}", evidence)
+                    self._recorded_reevaluation_keys.add(status_key)
+
+        return results
+
     def refresh_concept_contradictions_after_reevaluation(
         self,
         concept_ids: Optional[List[str]] = None,

@@ -1338,6 +1338,106 @@ class CognitiveSession:
             confidence=confidence,
         )
 
+    def answer_selected_concept_check(
+        self,
+        answer: str,
+        confidence: float,
+    ) -> Optional[CognitiveCheck]:
+        """
+        Record answer for the currently selected concept check.
+
+        Validates answer, creates preview, records answer in check,
+        and updates check status based on answer type.
+
+        Args:
+            answer: Answer value (YES, NO, or UNCERTAIN)
+            confidence: Confidence in the answer (0.0 to 1.0)
+
+        Returns:
+            Updated CognitiveCheck (safe copy) or None if no selected check
+
+        Raises:
+            ValueError: If answer invalid, confidence out of range, or
+                       check in invalid state (RESOLVED, INVALIDATED, SKIPPED)
+        """
+        # Get the selected check
+        selected = self.get_selected_concept_check()
+        if selected is None:
+            return None
+
+        # Validate answer and confidence (delegated to existing method)
+        valid_answers = ("YES", "NO", "UNCERTAIN")
+        answer_upper = answer.upper()
+        if answer_upper not in valid_answers:
+            raise ValueError(
+                f"Invalid answer '{answer}'. Must be one of: {', '.join(valid_answers)}"
+            )
+        if not (0.0 <= confidence <= 1.0):
+            raise ValueError(f"Confidence must be in range [0.0, 1.0], got {confidence}")
+
+        # Check if answer is already recorded
+        if selected.status in (CheckStatus.ANSWERED, CheckStatus.UNRESOLVED):
+            raise ValueError(
+                f"Cannot re-answer check '{selected.id}' with status {selected.status.value}. "
+                f"Use reopen() to change answer (not yet implemented)."
+            )
+
+        # Check if status allows answering
+        if selected.status in (CheckStatus.RESOLVED, CheckStatus.INVALIDATED, CheckStatus.SKIPPED):
+            raise ValueError(
+                f"Cannot answer check '{selected.id}' in state {selected.status.value}. "
+                f"Only PROPOSED and PENDING checks can be answered."
+            )
+
+        # Create preview first (before changing status)
+        preview = self.preview_selected_concept_check(answer_upper, confidence)
+
+        # Update check status based on answer
+        if answer_upper in ("YES", "NO"):
+            new_status = CheckStatus.ANSWERED
+        else:  # UNCERTAIN
+            new_status = CheckStatus.UNRESOLVED
+
+        # Record previous status for event
+        previous_status = selected.status
+
+        # Update the check in-place (it's mutable)
+        selected.status = new_status
+        selected.answer = answer_upper
+        selected.answer_confidence = confidence
+        selected.answered_iteration = self.iteration
+
+        # Record event in history
+        affected_concept_ids = selected.metadata.get("affected_concept_ids", ())
+        source_contradiction_ids = selected.source_contradiction_ids or ()
+
+        evidence = ActivationEvidence(
+            edge_id=f"{selected.id}:answered",
+            reason=f"Concept check answered: {selected.id} → {answer_upper}",
+            iteration=self.iteration,
+            event_type=(
+                ActivationEventType.CONCEPT_CHECK_ANSWERED
+                if answer_upper in ("YES", "NO")
+                else ActivationEventType.CONCEPT_CHECK_UNRESOLVED
+            ),
+            contribution=confidence,
+            metadata={
+                "check_id": selected.id,
+                "answer": answer_upper,
+                "answer_confidence": confidence,
+                "previous_status": previous_status.value,
+                "new_status": new_status.value,
+                "affected_concept_ids": affected_concept_ids,
+                "source_contradiction_ids": source_contradiction_ids,
+                "reasoning_level": "concept",
+            },
+        )
+        self.history.record_activation_event(f"_concept_check_answer_{selected.id}", evidence)
+
+        # Return safe copy of updated check
+        import copy
+        return copy.deepcopy(selected)
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()

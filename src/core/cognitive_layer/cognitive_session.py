@@ -49,6 +49,8 @@ from .types import (
     ConceptReevaluationResult,
     ConceptContradictionRefreshResult,
     ConceptCheckRefreshResult,
+    EffectiveEvidenceState,
+    EffectiveEvidenceSource,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -66,6 +68,7 @@ from .concept_check_generator import (
 )
 from .concept_effect_preview import ConceptEffectPreviewer
 from .working_memory import WorkingMemory, CurrentFocus, FocusType
+from .effective_evidence_resolver import EffectiveEvidenceResolverConfig
 
 
 class CognitiveSession:
@@ -170,6 +173,10 @@ class CognitiveSession:
 
         # Check refresh results (Phase 4A Part 4)
         self.concept_check_refresh_result: Optional[ConceptCheckRefreshResult] = None
+
+        # Effective evidence layer (Phase 4B Part 1: unified evidence from multiple sources)
+        self.effective_evidence: Dict[str, EffectiveEvidenceState] = {}
+        self._recorded_effective_evidence_keys: set = set()
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2507,6 +2514,87 @@ class CognitiveSession:
         """Get concept check refresh result."""
         return self.concept_check_refresh_result
 
+    def get_effective_evidence(self) -> Dict[str, EffectiveEvidenceState]:
+        """Get safe copy of all effective evidence (Phase 4B Part 1)."""
+        return dict(self.effective_evidence)
+
+    def build_effective_evidence(
+        self,
+        node_id: str,
+        parser_activation: Optional[float] = None,
+        parser_confidence: Optional[float] = None,
+        config: Optional[EffectiveEvidenceResolverConfig] = None,
+    ) -> EffectiveEvidenceState:
+        """Build effective evidence for a node from parser + session sources (Phase 4B Part 1)
+
+        Combines CT parser data with doctor-answered session evidence into unified view.
+        Extensible to future sources without modifying GraphState or engines.
+
+        Args:
+            node_id: Knowledge node ID
+            parser_activation: Parser activation value (0.0–1.0) or None
+            parser_confidence: Parser confidence value (0.0–1.0) or None
+            config: EffectiveEvidenceResolverConfig or None (uses defaults)
+
+        Returns:
+            EffectiveEvidenceState with merged activation, confidence, polarity
+        """
+        from src.core.cognitive_layer.effective_evidence_resolver import (
+            resolve_effective_evidence,
+        )
+
+        # Get session evidence if exists
+        session_contrib = self.session_evidence.get(node_id)
+
+        # Get node type from knowledge_nodes
+        node = self.knowledge_nodes.get(node_id)
+        node_type = node.type if node else NodeType.FEATURE
+
+        # Resolve effective evidence
+        result = resolve_effective_evidence(
+            parser_activation=parser_activation,
+            parser_confidence=parser_confidence,
+            session_evidence=session_contrib,
+            node_id=node_id,
+            node_type=node_type,
+            config=config or EffectiveEvidenceResolverConfig(),
+            current_iteration=self.iteration,
+        )
+
+        # Store result
+        self.effective_evidence[node_id] = result
+
+        # Record event (idempotent via dedup key)
+        event_key = f"{node_id}:EFFECTIVE_EVIDENCE_BUILT:{self.iteration}"
+        if event_key not in self._recorded_effective_evidence_keys:
+            event_type = (
+                ActivationEventType.EFFECTIVE_EVIDENCE_CONFLICT
+                if result.conflicts_present
+                else ActivationEventType.EFFECTIVE_EVIDENCE_BUILT
+            )
+            evidence = ActivationEvidence(
+                edge_id=f"evidence:{node_id}",
+                reason=f"Built effective evidence from {len(result.sources)} source(s)",
+                iteration=self.iteration,
+                event_type=event_type,
+                contribution=result.effective_activation,
+                metadata={
+                    "node_id": node_id,
+                    "node_type": node_type.value,
+                    "sources": [s.source.value for s in result.sources],
+                    "effective_activation": result.effective_activation,
+                    "effective_confidence": result.effective_confidence,
+                    "effective_polarity": result.effective_polarity.value,
+                    "conflicts_present": result.conflicts_present,
+                    "dominant_source": result.dominant_source.value if result.dominant_source else None,
+                    "reasoning_level": "evidence",
+                },
+            )
+            self.history.record_activation_event(node_id, evidence)
+            self._recorded_effective_evidence_keys.add(event_key)
+
+        return result
+
     def refresh_current_focus_after_check_refresh(self) -> None:
         """
         Validate and refresh CurrentFocus after check refresh.
@@ -2630,6 +2718,9 @@ class CognitiveSession:
         self.concept_contradiction_refresh_results = None
         # Clear check refresh results (Phase 4A Part 4)
         self.concept_check_refresh_result = None
+        # Clear effective evidence (Phase 4B Part 1)
+        self.effective_evidence.clear()
+        self._recorded_effective_evidence_keys.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

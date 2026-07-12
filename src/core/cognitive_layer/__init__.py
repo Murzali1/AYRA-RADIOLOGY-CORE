@@ -74,6 +74,9 @@ from .types import (
     ConceptReevaluationResult,
     ConceptContradictionRefreshResult,
     ConceptCheckRefreshResult,
+    EffectiveEvidenceSource,
+    EffectiveEvidenceContribution,
+    EffectiveEvidenceState,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -155,6 +158,10 @@ __all__ = [
     "ConceptReevaluationResult",
     "ConceptContradictionRefreshResult",
     "ConceptCheckRefreshResult",
+    # Effective evidence (Phase 4B Part 1)
+    "EffectiveEvidenceSource",
+    "EffectiveEvidenceContribution",
+    "EffectiveEvidenceState",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

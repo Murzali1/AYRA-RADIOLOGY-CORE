@@ -119,6 +119,9 @@ class ActivationEventType(str, Enum):
     CURRENT_FOCUS_REFRESHED = "CURRENT_FOCUS_REFRESHED"
     CURRENT_FOCUS_SWITCHED = "CURRENT_FOCUS_SWITCHED"
     CURRENT_FOCUS_CLEARED = "CURRENT_FOCUS_CLEARED"
+    EFFECTIVE_EVIDENCE_BUILT = "EFFECTIVE_EVIDENCE_BUILT"
+    EFFECTIVE_EVIDENCE_UPDATED = "EFFECTIVE_EVIDENCE_UPDATED"
+    EFFECTIVE_EVIDENCE_CONFLICT = "EFFECTIVE_EVIDENCE_CONFLICT"
 
 
 class SessionState(str, Enum):
@@ -1208,6 +1211,70 @@ class ConceptReevaluationResult:
     new_status: str
     changed_evidence_ids: Tuple[str, ...] = ()
     reevaluated_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class EffectiveEvidenceSource(str, Enum):
+    """Source of effective evidence contribution (Phase 4B Part 1)
+
+    Extensible framework for combining evidence from multiple sources:
+    - PARSER: CT image analysis
+    - SESSION: Doctor-answered checks
+    - EXTERNAL_AI: Future AI model predictions
+    - PRIOR_STUDY: Prior imaging studies
+    - LABORATORY: Lab test results
+    - GENERIC: Other sources
+    """
+    PARSER = "parser"
+    SESSION = "session"
+    EXTERNAL_AI = "external_ai"
+    PRIOR_STUDY = "prior_study"
+    LABORATORY = "laboratory"
+    GENERIC = "generic"
+
+
+@dataclass(frozen=True)
+class EffectiveEvidenceContribution:
+    """Single source's contribution to effective evidence (Phase 4B Part 1)
+
+    Represents one source's view of a feature's evidence state.
+    Multiple contributions are merged into unified EffectiveEvidenceState.
+    """
+    source: EffectiveEvidenceSource
+    activation: float  # 0.0–1.0
+    confidence: float  # 0.0–1.0 (reliability/trust in this source)
+    polarity: EvidencePolarity
+    updated_iteration: int
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class EffectiveEvidenceState:
+    """Unified view of all evidence for a knowledge node (Phase 4B Part 1)
+
+    Combines evidence from all sources (parser, session answers, future AI, etc.)
+    into a single coherent state without modifying GraphState or pattern/concept engines.
+
+    Enables evidence-aware reasoning while preserving immutability and extensibility.
+    """
+    node_id: str
+    node_type: NodeType
+
+    # Merged evidence state
+    effective_polarity: EvidencePolarity
+    effective_activation: float
+    effective_confidence: float
+
+    # Source tracking
+    sources: Tuple[EffectiveEvidenceContribution, ...] = ()
+    dominant_source: Optional[EffectiveEvidenceSource] = None
+
+    # Conflict detection
+    conflicts_present: bool = False
+
+    # Iteration and metadata
+    built_iteration: int = 0
     explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 

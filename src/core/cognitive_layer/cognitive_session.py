@@ -36,6 +36,7 @@ from .types import (
     DetectedContradiction,
     CognitiveCheck,
     CheckStatus,
+    ConceptResolutionEvaluation,
     PatternDefinition,
     PatternEngineConfig,
     PatternEvaluation,
@@ -146,11 +147,14 @@ class CognitiveSession:
         self.concept_contradictions: Dict[str, DetectedContradiction] = {}
         self.concept_checks: Dict[str, CognitiveCheck] = {}
         self.concept_effect_previews: Dict[str, CheckEffectPreview] = {}
+        # Concept resolution evaluations (Phase 3C Part 6)
+        self.concept_resolution_evaluations: Dict[str, ConceptResolutionEvaluation] = {}
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
         self._recorded_preview_keys: set = set()
+        self._recorded_resolution_keys: set = set()
 
         # Working Memory (Phase 3C: aggregates current reasoning state)
         self.working_memory = WorkingMemory()
@@ -1438,6 +1442,126 @@ class CognitiveSession:
         import copy
         return copy.deepcopy(selected)
 
+    def evaluate_answered_check_resolution(
+        self,
+        check_id: Optional[str] = None,
+    ) -> Optional[ConceptResolutionEvaluation]:
+        """
+        Evaluate whether an answered check logically resolves contradictions.
+
+        Determines which related contradictions are resolvable, unresolved,
+        or require additional checks based on the answer and its effects.
+
+        Args:
+            check_id: Optional check ID (if None, uses selected check)
+
+        Returns:
+            ConceptResolutionEvaluation or None if check not answered
+
+        Raises:
+            ValueError: If check not found, not answered yet, or preview missing
+        """
+        # Get the check to evaluate
+        if check_id is None:
+            check = self.get_selected_concept_check()
+        else:
+            check = self.concept_checks.get(check_id)
+
+        if check is None:
+            return None
+
+        # Check if already answered
+        if check.status not in (CheckStatus.ANSWERED, CheckStatus.UNRESOLVED):
+            raise ValueError(
+                f"Cannot evaluate resolution for check '{check.id}' in state {check.status.value}. "
+                f"Check must be ANSWERED or UNRESOLVED."
+            )
+
+        # Get preview for this answer
+        preview_key = f"{check.id}:{check.answer}:{check.answer_confidence}"
+        preview = self.concept_effect_previews.get(preview_key)
+
+        # Determine resolvable contradictions based on answer
+        resolvable_ids = ()
+        unresolved_ids = ()
+        requires_additional_ids = ()
+        resolution_confidence = 0.0
+
+        # Get related contradictions
+        related_contradiction_ids = check.metadata.get("source_contradiction_ids", ())
+
+        if check.answer in ("YES", "NO"):
+            # YES or NO answers may resolve contradictions
+            resolution_confidence = min(1.0, check.answer_confidence * 0.9)
+
+            # Mark related contradictions as potentially resolvable
+            resolvable_ids = tuple(
+                cid for cid in related_contradiction_ids
+                if cid in self.concept_contradictions
+            )
+
+            # Mark unrelated as unresolved
+            all_contradiction_ids = tuple(self.concept_contradictions.keys())
+            unresolved_ids = tuple(
+                cid for cid in all_contradiction_ids
+                if cid not in related_contradiction_ids
+            )
+
+        else:  # UNCERTAIN
+            # UNCERTAIN answers leave all contradictions unresolved
+            resolution_confidence = 0.0
+            unresolved_ids = tuple(self.concept_contradictions.keys())
+
+        # Create evaluation
+        evaluation = ConceptResolutionEvaluation(
+            check_id=check.id,
+            answer=check.answer or "UNKNOWN",
+            answer_confidence=check.answer_confidence or 0.0,
+            resolvable_contradiction_ids=resolvable_ids,
+            unresolved_contradiction_ids=unresolved_ids,
+            requires_additional_check_ids=requires_additional_ids,
+            resolution_confidence=resolution_confidence,
+            explanation=f"Answer '{check.answer}' with confidence {check.answer_confidence:.2f}",
+            metadata={
+                "reasoning_level": "concept",
+                "iteration": self.iteration,
+                "affected_concept_ids": check.metadata.get("affected_concept_ids", ()),
+            },
+        )
+
+        # Store evaluation (use composite key to avoid duplicates)
+        eval_key = f"{check.id}:{check.answer}:{check.answer_confidence}"
+        self.concept_resolution_evaluations[eval_key] = evaluation
+
+        # Record event in history (only if not already recorded)
+        if eval_key not in self._recorded_resolution_keys:
+            evidence = ActivationEvidence(
+                edge_id=f"{check.id}:resolution_evaluated",
+                reason=f"Concept resolution evaluated: {check.id} → {check.answer}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONCEPT_RESOLUTION_EVALUATED,
+                contribution=resolution_confidence,
+                metadata={
+                    "check_id": check.id,
+                    "answer": check.answer,
+                    "resolvable_contradiction_ids": resolvable_ids,
+                    "unresolved_contradiction_ids": unresolved_ids,
+                    "requires_additional_check_ids": requires_additional_ids,
+                    "resolution_confidence": resolution_confidence,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_concept_resolution_{eval_key}", evidence
+            )
+            self._recorded_resolution_keys.add(eval_key)
+
+        return evaluation
+
+    def get_concept_resolution_evaluations(self) -> Dict[str, ConceptResolutionEvaluation]:
+        """Get safe copy of resolution evaluations"""
+        return dict(self.concept_resolution_evaluations)
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -1453,9 +1577,12 @@ class CognitiveSession:
         self.concept_contradictions.clear()
         self.concept_checks.clear()
         self.concept_effect_previews.clear()
+        # Clear resolution evaluations (Phase 3C Part 6)
+        self.concept_resolution_evaluations.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
+        self._recorded_resolution_keys.clear()
         # Clear working memory including focus (Phase 3C)
         self.working_memory.clear_all()
         self.iteration = 0

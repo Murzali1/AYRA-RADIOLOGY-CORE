@@ -105,6 +105,7 @@ class ActivationEventType(str, Enum):
     CONCEPT_CHECK_ANSWERED = "CONCEPT_CHECK_ANSWERED"
     CONCEPT_CHECK_UNRESOLVED = "CONCEPT_CHECK_UNRESOLVED"
     CONCEPT_EFFECT_PREVIEWED = "CONCEPT_EFFECT_PREVIEWED"
+    CONCEPT_RESOLUTION_EVALUATED = "CONCEPT_RESOLUTION_EVALUATED"
 
 
 class SessionState(str, Enum):
@@ -1407,6 +1408,41 @@ class ConceptCheckEffectPreview:
             "would_resolve": self.would_resolve_concept_conflicts,
             "would_leave_unresolved": self.would_leave_unresolved,
             "would_trigger_re_evaluation": self.would_trigger_re_evaluation,
+            "explanation": self.explanation,
+        }
+
+
+@dataclass(frozen=True)
+class ConceptResolutionEvaluation:
+    """Evaluation of whether an answered check resolves related contradictions"""
+    check_id: str
+    answer: str
+    answer_confidence: float
+
+    # Contradiction resolution analysis
+    resolvable_contradiction_ids: Tuple[str, ...] = ()
+    unresolved_contradiction_ids: Tuple[str, ...] = ()
+    requires_additional_check_ids: Tuple[str, ...] = ()
+
+    # Confidence in resolution
+    resolution_confidence: float = 0.0
+
+    # Explanation
+    explanation: str = ""
+
+    # Metadata
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict:
+        """Serialize to dictionary"""
+        return {
+            "check_id": self.check_id,
+            "answer": self.answer,
+            "answer_confidence": self.answer_confidence,
+            "resolvable_contradiction_ids": self.resolvable_contradiction_ids,
+            "unresolved_contradiction_ids": self.unresolved_contradiction_ids,
+            "requires_additional_check_ids": self.requires_additional_check_ids,
+            "resolution_confidence": self.resolution_confidence,
             "explanation": self.explanation,
         }
 

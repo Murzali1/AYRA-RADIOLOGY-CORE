@@ -33,6 +33,8 @@ from .types import (
     ContradictionReport,
     CheckGeneratorConfig,
     CheckEffectPreview,
+    DetectedContradiction,
+    CognitiveCheck,
     PatternDefinition,
     PatternEngineConfig,
     PatternEvaluation,
@@ -117,6 +119,11 @@ class CognitiveSession:
         concept_config = ConceptEngineConfig()
         self.concept_engine = ConceptEngine(concept_config)
         self.concept_evaluations: Dict[str, ConceptEvaluation] = {}
+
+        # Concept reasoning storage (Phase 3B: session-local, not shared)
+        self.concept_contradictions: Dict[str, DetectedContradiction] = {}
+        self.concept_checks: Dict[str, CognitiveCheck] = {}
+        self.concept_effect_previews: Dict[str, CheckEffectPreview] = {}
 
         # Lifecycle state
         self.state = SessionState.CREATED
@@ -766,6 +773,33 @@ class CognitiveSession:
 
         return result
 
+    def get_concept_contradictions(self) -> Dict[str, DetectedContradiction]:
+        """
+        Get current concept contradictions (read-only copy).
+
+        Returns:
+            Dictionary mapping contradiction IDs to DetectedContradiction objects
+        """
+        return dict(self.concept_contradictions)
+
+    def get_concept_checks(self) -> Dict[str, CognitiveCheck]:
+        """
+        Get current concept checks (read-only copy).
+
+        Returns:
+            Dictionary mapping check IDs to CognitiveCheck objects
+        """
+        return dict(self.concept_checks)
+
+    def get_concept_effect_previews(self) -> Dict[str, CheckEffectPreview]:
+        """
+        Get current concept effect previews (read-only copy).
+
+        Returns:
+            Dictionary mapping preview IDs to CheckEffectPreview objects
+        """
+        return dict(self.concept_effect_previews)
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -777,6 +811,10 @@ class CognitiveSession:
         self.pattern_evaluations.clear()
         self.concept_engine.clear_session_state()
         self.concept_evaluations.clear()
+        # Clear concept reasoning storage (Phase 3B)
+        self.concept_contradictions.clear()
+        self.concept_checks.clear()
+        self.concept_effect_previews.clear()
         self.iteration = 0
         self.converged = False
         self.stop_reason = ""

@@ -13,6 +13,7 @@ from src.core.cognitive_layer import (
     CheckType,
     CheckStatus,
     CheckSource,
+    ContradictionSeverity,
     EvidenceGroupMode,
 )
 from src.core.cognitive_layer.concept_effect_preview import ConceptEffectPreviewer
@@ -48,22 +49,36 @@ def make_test_check(
     check_id: str, affected_concepts, source_evidence=None
 ) -> CognitiveCheck:
     """Helper to create test check"""
+    from src.core.cognitive_layer.concept_check_utils import create_concept_check_option
+
     return CognitiveCheck(
         id=check_id,
         check_type=CheckType.REVIEW_REQUIRED_EVIDENCE,
-        label="Test Check",
-        question="Test question?",
-        answer_domain="BOOLEAN",
-        answer_options=(
-            {"value": "YES", "label": "Yes", "expected_effect": "SUPPORT"},
-            {"value": "NO", "label": "No", "expected_effect": "INHIBIT"},
-        ),
-        affected_concept_ids=tuple(affected_concepts),
-        source_concept_ids=tuple(affected_concepts),
-        source_evidence_ids=tuple(source_evidence or []),
-        recommended_source=CheckSource.IMAGE,
         status=CheckStatus.PROPOSED,
-        iteration=1,
+        title="Test Check",
+        question="Test question?",
+        reason="Test reason",
+        priority=0.7,
+        severity=ContradictionSeverity.MEDIUM,
+        answer_options=(
+            create_concept_check_option("YES", "Yes", "Confirms evidence",
+                                       target_concept_ids=affected_concepts,
+                                       expected_direction="SUPPORT"),
+            create_concept_check_option("NO", "No", "Rejects evidence",
+                                       target_concept_ids=affected_concepts,
+                                       expected_direction="INHIBIT"),
+        ),
+        affected_hypothesis_ids=(),
+        required_evidence_ids=tuple(source_evidence or []),
+        recommended_source=CheckSource.IMAGE,
+        created_iteration=1,
+        expected_information_gain=0.6,
+        metadata={
+            "reasoning_level": "concept",
+            "affected_concept_ids": tuple(affected_concepts),
+            "source_concept_ids": tuple(affected_concepts),
+            "source_evidence_ids": tuple(source_evidence or []),
+        },
     )
 
 

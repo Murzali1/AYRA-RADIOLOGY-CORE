@@ -112,11 +112,11 @@ class TestCheckGenerationBasics:
             )
 
     def test_active_concept_no_checks(self):
-        """ACTIVE concept doesn't generate checks"""
+        """ACTIVE/PROBABLE concept doesn't generate checks"""
         engine = ConceptEngine()
         engine.add_concept(ALVEOLAR_FILLING_PROCESS)
 
-        # Consolidation high → ACTIVE
+        # Consolidation high → ACTIVE or PROBABLE (both satisfied)
         result = engine.evaluate_concept(
             "alveolar_filling_process",
             pattern_evaluations={
@@ -126,7 +126,8 @@ class TestCheckGenerationBasics:
             context_facts=[],
         )
 
-        assert result.status == ConceptStatus.ACTIVE
+        # Both ACTIVE and PROBABLE satisfy the concept
+        assert result.status in (ConceptStatus.ACTIVE, ConceptStatus.PROBABLE)
 
         generator = ConceptCheckGenerator()
         checks = generator.generate_from_concept_evaluation(
@@ -136,7 +137,7 @@ class TestCheckGenerationBasics:
             iteration=1,
         )
 
-        # Should NOT generate checks
+        # Should NOT generate checks for satisfied concepts
         assert len(checks) == 0
 
 

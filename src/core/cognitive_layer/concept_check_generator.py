@@ -4,9 +4,11 @@ Phase 3B: Concept Check Generator
 Generates cognitive checks (questions) from concept evaluations.
 Handles group semantics (ANY/ALL/AT_LEAST) and deduplication.
 Observe-only: creates CognitiveCheck records without mutating GraphState.
+
+Uses standard CognitiveCheck schema with concept metadata in check.metadata.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Mapping, Sequence, Dict, Tuple, Optional
 from src.core.cognitive_layer import (
     ConceptEvaluation,
@@ -17,11 +19,10 @@ from src.core.cognitive_layer import (
     CheckType,
     CheckStatus,
     CheckSource,
-    CheckOption,
     ContradictionSeverity,
     EvidenceGroupMode,
-    PatternEvaluation,
 )
+from src.core.cognitive_layer.concept_check_utils import create_concept_check_option
 
 
 @dataclass
@@ -51,8 +52,8 @@ class ConceptCheckGenerator:
         """Generate checks to resolve concept uncertainty"""
         checks = []
 
-        # Only generate checks if concept is not fully active
-        if evaluation.status == ConceptStatus.ACTIVE:
+        # Only generate checks if concept is not satisfied
+        if evaluation.status in (ConceptStatus.ACTIVE, ConceptStatus.PROBABLE):
             return ()
 
         # 1. Generate checks for missing critical evidence
@@ -90,7 +91,7 @@ class ConceptCheckGenerator:
         active_concepts = [
             cid
             for cid in concept_ids
-            if concept_evaluations.get(cid, ConceptEvaluation()).activation > 0.25
+            if cid in concept_evaluations and concept_evaluations[cid].activation > 0.25
         ]
 
         if len(active_concepts) < 2:
@@ -132,6 +133,8 @@ class ConceptCheckGenerator:
                 check = self._make_any_group_check(
                     definition, group, missing, iteration
                 )
+                if check:
+                    checks.append(check)
             elif group.mode == EvidenceGroupMode.ALL:
                 # For ALL: create check for each missing
                 checks.extend(
@@ -144,9 +147,6 @@ class ConceptCheckGenerator:
                         definition, group, missing, iteration
                     )
                 )
-
-            if check:
-                checks.append(check)
 
         return checks
 
@@ -197,10 +197,12 @@ class ConceptCheckGenerator:
 
         # Create answer options from missing evidence
         answer_options = tuple(
-            CheckOption(
+            create_concept_check_option(
                 value=req.source_id,
                 label=req.source_id.replace("_", " ").title(),
-                expected_effect="SUPPORT",
+                effect=f"Confirms {req.source_id}",
+                target_concept_ids=[definition.id],
+                expected_direction="SUPPORT",
             )
             for req in group.evidence
             if req.source_id in missing
@@ -213,23 +215,27 @@ class ConceptCheckGenerator:
         return CognitiveCheck(
             id=f"check_any_{definition.id}_{group.id}_{self._check_counter}_{iteration}",
             check_type=CheckType.REVIEW_REQUIRED_EVIDENCE,
+            status=CheckStatus.PROPOSED,
             title=f"Verify {group.id.replace('_', ' ').title()}",
             question=f"Which {group.id.replace('_', ' ').lower()} is present?",
             reason=f"Missing required alternative evidence for {definition.id}",
             priority=0.7,
             severity=ContradictionSeverity.HIGH,
-            answer_options=answer_options,
-            affected_hypothesis_ids=(definition.id,),
+            affected_hypothesis_ids=(),  # Empty; concept IDs in metadata
             required_evidence_ids=missing,
+            answer_options=answer_options,
             recommended_source=CheckSource.IMAGE,
-            status=CheckStatus.PROPOSED,
-            created_iteration=iteration,
             expected_information_gain=0.5,
+            created_iteration=iteration,
+            would_block_output=True,
             metadata={
-                "information_gain": 0.5,
+                "reasoning_level": "concept",
+                "affected_concept_ids": (definition.id,),
+                "source_concept_ids": (definition.id,),
+                "source_group_ids": (group.id,),
                 "group_mode": "ANY",
                 "missing_count": len(missing),
-                "source_group_id": group.id,
+                "information_gain": 0.5,
             },
         )
 
@@ -244,26 +250,35 @@ class ConceptCheckGenerator:
             check = CognitiveCheck(
                 id=f"check_all_{definition.id}_{missing_req_id}_{self._check_counter}_{iteration}",
                 check_type=CheckType.REVIEW_REQUIRED_EVIDENCE,
+                status=CheckStatus.PROPOSED,
                 title=f"Verify {missing_req_id.replace('_', ' ').title()}",
                 question=f"Is {missing_req_id.replace('_', ' ').lower()} present?",
                 reason=f"Required evidence for {definition.id}: {missing_req_id}",
                 priority=0.8,
                 severity=ContradictionSeverity.HIGH,
-                answer_options=(
-                    CheckOption(value="YES", label="Yes", expected_effect="SUPPORT"),
-                    CheckOption(value="NO", label="No", expected_effect="INHIBIT"),
-                ),
-                affected_hypothesis_ids=(definition.id,),
+                affected_hypothesis_ids=(),  # Empty; concept IDs in metadata
                 required_evidence_ids=(missing_req_id,),
+                answer_options=(
+                    create_concept_check_option(
+                        value="YES", label="Yes", effect="Confirms evidence",
+                        target_concept_ids=[definition.id], expected_direction="SUPPORT"
+                    ),
+                    create_concept_check_option(
+                        value="NO", label="No", effect="Rejects evidence",
+                        target_concept_ids=[definition.id], expected_direction="INHIBIT"
+                    ),
+                ),
                 recommended_source=CheckSource.IMAGE,
-                status=CheckStatus.PROPOSED,
-                created_iteration=iteration,
                 expected_information_gain=0.6,
+                created_iteration=iteration,
                 would_block_output=True,
                 metadata={
-                    "information_gain": 0.6,
+                    "reasoning_level": "concept",
+                    "affected_concept_ids": (definition.id,),
+                    "source_concept_ids": (definition.id,),
+                    "source_group_ids": (group.id,),
                     "group_mode": "ALL",
-                    "source_group_id": group.id,
+                    "information_gain": 0.6,
                 },
             )
             checks.append(check)
@@ -284,25 +299,35 @@ class ConceptCheckGenerator:
             check = CognitiveCheck(
                 id=f"check_atleast_{definition.id}_{missing_req_id}_{self._check_counter}_{iteration}",
                 check_type=CheckType.REVIEW_REQUIRED_EVIDENCE,
+                status=CheckStatus.PROPOSED,
                 title=f"Verify {missing_req_id.replace('_', ' ').title()}",
                 question=f"Is {missing_req_id.replace('_', ' ').lower()} present?",
                 reason=f"Supporting evidence for {definition.id}: {missing_req_id}",
                 priority=0.6,
                 severity=ContradictionSeverity.MEDIUM,
-                answer_options=(
-                    CheckOption(value="YES", label="Yes", expected_effect="SUPPORT"),
-                    CheckOption(value="NO", label="No", expected_effect="NO_CHANGE"),
-                ),
-                affected_hypothesis_ids=(definition.id,),
+                affected_hypothesis_ids=(),  # Empty; concept IDs in metadata
                 required_evidence_ids=(missing_req_id,),
+                answer_options=(
+                    create_concept_check_option(
+                        value="YES", label="Yes", effect="Adds supporting evidence",
+                        target_concept_ids=[definition.id], expected_direction="SUPPORT"
+                    ),
+                    create_concept_check_option(
+                        value="NO", label="No", effect="No change",
+                        target_concept_ids=[definition.id], expected_direction="NO_CHANGE"
+                    ),
+                ),
                 recommended_source=CheckSource.IMAGE,
-                status=CheckStatus.PROPOSED,
-                created_iteration=iteration,
                 expected_information_gain=0.5,
+                created_iteration=iteration,
                 metadata={
-                    "information_gain": 0.5,
+                    "reasoning_level": "concept",
+                    "affected_concept_ids": (definition.id,),
+                    "source_concept_ids": (definition.id,),
+                    "source_group_ids": (group.id,),
                     "group_mode": "AT_LEAST",
-                    "source_group_id": group.id,
+                    "minimum_matches": group.minimum_matches,
+                    "information_gain": 0.5,
                 },
             )
             checks.append(check)
@@ -322,27 +347,40 @@ class ConceptCheckGenerator:
         return CognitiveCheck(
             id=f"check_contradiction_{definition.id}_{self._check_counter}_{iteration}",
             check_type=CheckType.RESOLVE_CONTRADICTION,
+            status=CheckStatus.PROPOSED,
             title=f"Resolve: {contradiction.reason[:50]}",
             question=question,
             reason=contradiction.reason,
             priority=0.9,
             severity=contradiction.severity,
-            answer_options=(
-                CheckOption(value="YES", label="Yes", expected_effect="SUPPORT"),
-                CheckOption(value="NO", label="No", expected_effect="INHIBIT"),
-                CheckOption(value="UNCERTAIN", label="Uncertain", expected_effect="NO_CHANGE"),
-            ),
-            affected_hypothesis_ids=(definition.id,),
+            affected_hypothesis_ids=(),  # Empty; concept IDs in metadata
             source_contradiction_ids=(contradiction.id,),
+            required_evidence_ids=(contradiction.right_entity_id,) if contradiction.right_entity_id else (),
+            answer_options=(
+                create_concept_check_option(
+                    value="YES", label="Yes", effect="Confirms finding",
+                    target_concept_ids=[definition.id], expected_direction="SUPPORT"
+                ),
+                create_concept_check_option(
+                    value="NO", label="No", effect="Rejects finding",
+                    target_concept_ids=[definition.id], expected_direction="INHIBIT"
+                ),
+                create_concept_check_option(
+                    value="UNCERTAIN", label="Uncertain", effect="Cannot determine",
+                    target_concept_ids=[definition.id], expected_direction="NO_CHANGE"
+                ),
+            ),
             recommended_source=CheckSource.IMAGE,
-            status=CheckStatus.PROPOSED,
-            created_iteration=iteration,
             expected_information_gain=0.7,
+            created_iteration=iteration,
             would_block_output=contradiction.blocks_stable_output,
             metadata={
-                "information_gain": 0.7,
+                "reasoning_level": "concept",
+                "affected_concept_ids": (definition.id,),
+                "source_concept_ids": (definition.id,),
+                "source_contradiction_ids": (contradiction.id,),
                 "contradiction_type": contradiction.contradiction_type.value,
-                "contradiction_id": contradiction.id,
+                "information_gain": 0.7,
             },
         )
 
@@ -379,36 +417,44 @@ class ConceptCheckGenerator:
             target_evidence = list(only_a or only_b)[:1]
 
             if target_evidence:
+                is_a_only = target_evidence[0] in only_a
                 check = CognitiveCheck(
                     id=f"check_discriminate_{concept_a}_{concept_b}_{self._check_counter}_{iteration}",
                     check_type=CheckType.DISCRIMINATE_CONCEPTS,
+                    status=CheckStatus.PROPOSED,
                     title=f"Discriminate: {concept_a} vs {concept_b}",
                     question=f"Is {target_evidence[0].replace('_', ' ').lower()} present?",
                     reason=f"Discriminate between {concept_a} and {concept_b}",
                     priority=0.85,
                     severity=ContradictionSeverity.MEDIUM,
+                    affected_hypothesis_ids=(),  # Empty; concept IDs in metadata
+                    required_evidence_ids=tuple(target_evidence),
                     answer_options=(
-                        CheckOption(
+                        create_concept_check_option(
                             value="YES",
                             label="Yes",
-                            expected_effect="SUPPORT" if target_evidence[0] in only_a else "INHIBIT",
+                            effect=f"Supports {concept_a}" if is_a_only else f"Supports {concept_b}",
+                            target_concept_ids=[concept_a] if is_a_only else [concept_b],
+                            expected_direction="SUPPORT" if is_a_only else "INHIBIT",
                         ),
-                        CheckOption(
+                        create_concept_check_option(
                             value="NO",
                             label="No",
-                            expected_effect="INHIBIT" if target_evidence[0] in only_a else "SUPPORT",
+                            effect=f"Supports {concept_b}" if is_a_only else f"Supports {concept_a}",
+                            target_concept_ids=[concept_b] if is_a_only else [concept_a],
+                            expected_direction="INHIBIT" if is_a_only else "SUPPORT",
                         ),
                     ),
-                    affected_hypothesis_ids=(concept_a, concept_b),
-                    required_evidence_ids=tuple(target_evidence),
                     recommended_source=CheckSource.IMAGE,
-                    status=CheckStatus.PROPOSED,
-                    created_iteration=iteration,
                     expected_information_gain=0.8,
+                    created_iteration=iteration,
                     metadata={
-                        "information_gain": 0.8,
+                        "reasoning_level": "concept",
+                        "affected_concept_ids": (concept_a, concept_b),
+                        "source_concept_ids": (concept_a, concept_b),
                         "discriminating_evidence": target_evidence[0],
                         "discriminates_between": [concept_a, concept_b],
+                        "information_gain": 0.8,
                     },
                 )
                 checks.append(check)

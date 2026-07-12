@@ -44,6 +44,8 @@ from .types import (
     ConceptDefinition,
     ConceptEngineConfig,
     ConceptEvaluation,
+    SessionEvidenceState,
+    EvidencePolarity,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -154,11 +156,15 @@ class CognitiveSession:
         # Concept resolution evaluations (Phase 3C Part 6)
         self.concept_resolution_evaluations: Dict[str, ConceptResolutionEvaluation] = {}
 
+        # Session-local evidence from answered checks (Phase 4A: Reactive Mode)
+        self.session_evidence: Dict[str, SessionEvidenceState] = {}
+
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
         self._recorded_preview_keys: set = set()
         self._recorded_resolution_keys: set = set()
+        self._recorded_evidence_updates: set = set()
 
         # Working Memory (Phase 3C: aggregates current reasoning state)
         self.working_memory = WorkingMemory()
@@ -1773,6 +1779,178 @@ class CognitiveSession:
         # Return check unchanged if conditions not met
         return check
 
+    def apply_answer_to_session_evidence(
+        self,
+        check_id: Optional[str] = None,
+    ) -> Optional[SessionEvidenceState]:
+        """
+        Apply answered check to session-local evidence.
+
+        Updates temporary evidence without modifying permanent GraphState.
+        Supports YES/NO/UNCERTAIN semantics with CheckOption polarity overrides.
+
+        Args:
+            check_id: Optional check ID (if None, uses selected check)
+
+        Returns:
+            Updated SessionEvidenceState or None if no check found/answered
+
+        Raises:
+            ValueError: If check state or target invalid
+        """
+        from dataclasses import replace as dataclass_replace
+
+        # Get check
+        if check_id is None:
+            check = self.get_selected_concept_check()
+        else:
+            check = self.concept_checks.get(check_id)
+
+        if check is None:
+            return None
+
+        # Check must be ANSWERED or UNRESOLVED (answered)
+        if check.status not in (CheckStatus.ANSWERED, CheckStatus.UNRESOLVED):
+            raise ValueError(
+                f"Cannot apply check '{check.id}' in state {check.status.value}. "
+                f"Check must be ANSWERED or UNRESOLVED with an answer."
+            )
+
+        # Check must have an answer
+        if check.answer is None:
+            raise ValueError(f"Check '{check.id}' has no answer recorded.")
+
+        # Check must have confidence
+        if check.answer_confidence is None or not (0.0 <= check.answer_confidence <= 1.0):
+            raise ValueError(
+                f"Check '{check.id}' has invalid confidence: {check.answer_confidence}"
+            )
+
+        # Get target node ID from check
+        target_node_id = check.metadata.get("target_node_id")
+        if target_node_id is None:
+            raise ValueError(f"Check '{check.id}' has no target_node_id in metadata.")
+
+        # For Phase 4A: Only single target per check
+        if isinstance(target_node_id, (list, tuple)):
+            raise ValueError(
+                f"Check '{check.id}' has ambiguous target: {target_node_id}. "
+                f"Phase 4A requires single target per check."
+            )
+
+        # Validate target node exists
+        if target_node_id not in self.knowledge_nodes:
+            raise ValueError(
+                f"Target node '{target_node_id}' not found in knowledge graph."
+            )
+
+        # Determine polarity from answer semantics
+        polarity = self._determine_polarity_from_answer(check)
+
+        if polarity is None:
+            raise ValueError(
+                f"Check '{check.id}' answer '{check.answer}' has no valid polarity mapping."
+            )
+
+        # Get or create evidence state
+        evidence_key = target_node_id
+        previous_state = self.session_evidence.get(evidence_key)
+        previous_polarity = previous_state.polarity if previous_state else None
+
+        # Check idempotency: if same answer already applied, return unchanged
+        if previous_state is not None and previous_state.polarity == polarity:
+            return previous_state
+
+        # Create updated evidence state
+        updated_evidence = SessionEvidenceState(
+            node_id=target_node_id,
+            polarity=polarity,
+            confidence=check.answer_confidence,
+            source_check_id=check.id,
+            source_answer=check.answer,
+            updated_iteration=self.iteration,
+            previous_polarity=previous_polarity,
+            metadata={
+                "node_type": check.metadata.get("target_node_type", "FEATURE"),
+                "reasoning_level": "concept",
+                "check_type": check.check_type.value,
+                "required_evidence_ids": check.required_evidence_ids,
+            },
+        )
+
+        # Store updated evidence
+        self.session_evidence[evidence_key] = updated_evidence
+
+        # Record event (idempotent: use dedup key)
+        event_key = f"{check.id}:{target_node_id}:{polarity.value}"
+        if event_key not in self._recorded_evidence_updates:
+            evidence = ActivationEvidence(
+                edge_id=f"{check.id}→{target_node_id}",
+                reason=f"Session evidence updated from check answer: {check.answer}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.SESSION_EVIDENCE_UPDATED,
+                contribution=check.answer_confidence,
+                metadata={
+                    "node_id": target_node_id,
+                    "node_type": updated_evidence.metadata.get("node_type"),
+                    "previous_polarity": previous_polarity.value if previous_polarity else None,
+                    "new_polarity": polarity.value,
+                    "confidence": check.answer_confidence,
+                    "source_check_id": check.id,
+                    "source_answer": check.answer,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_evidence_updated_{event_key}", evidence
+            )
+            self._recorded_evidence_updates.add(event_key)
+
+        return updated_evidence
+
+    def _determine_polarity_from_answer(self, check: CognitiveCheck) -> Optional[EvidencePolarity]:
+        """
+        Determine evidence polarity from answer and CheckOption semantics.
+
+        Tries explicit CheckOption polarity first, then falls back to standard semantics:
+        - YES → PRESENT
+        - NO → ABSENT
+        - UNCERTAIN → UNKNOWN
+        """
+        if check.answer is None:
+            return None
+
+        # Try to extract explicit polarity from CheckOption
+        for option in check.answer_options:
+            if option.label == check.answer:
+                # Check if option has explicit polarity metadata
+                expected_direction = option.expected_direction
+                if expected_direction:
+                    # SUPPORT → PRESENT, INHIBIT → ABSENT
+                    if expected_direction == "SUPPORT":
+                        return EvidencePolarity.PRESENT
+                    elif expected_direction == "INHIBIT":
+                        return EvidencePolarity.ABSENT
+
+        # Fall back to standard semantics
+        if check.answer == "YES":
+            return EvidencePolarity.PRESENT
+        elif check.answer == "NO":
+            return EvidencePolarity.ABSENT
+        elif check.answer in ("UNCERTAIN", "UNKNOWN"):
+            return EvidencePolarity.UNKNOWN
+
+        return None
+
+    def get_session_evidence(self) -> Dict[str, SessionEvidenceState]:
+        """
+        Get safe copy of session evidence.
+
+        Returns:
+            Dictionary copy of session_evidence (immutable for caller)
+        """
+        return dict(self.session_evidence)
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -1790,10 +1968,13 @@ class CognitiveSession:
         self.concept_effect_previews.clear()
         # Clear resolution evaluations (Phase 3C Part 6)
         self.concept_resolution_evaluations.clear()
+        # Clear session evidence (Phase 4A)
+        self.session_evidence.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
         self._recorded_resolution_keys.clear()
+        self._recorded_evidence_updates.clear()
         # Clear working memory including focus (Phase 3C)
         self.working_memory.clear_all()
         self.iteration = 0

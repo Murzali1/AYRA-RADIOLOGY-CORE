@@ -106,6 +106,7 @@ class ActivationEventType(str, Enum):
     CONCEPT_CHECK_UNRESOLVED = "CONCEPT_CHECK_UNRESOLVED"
     CONCEPT_EFFECT_PREVIEWED = "CONCEPT_EFFECT_PREVIEWED"
     CONCEPT_RESOLUTION_EVALUATED = "CONCEPT_RESOLUTION_EVALUATED"
+    SESSION_EVIDENCE_UPDATED = "SESSION_EVIDENCE_UPDATED"
 
 
 class SessionState(str, Enum):
@@ -1126,6 +1127,23 @@ class EvidenceGroupMode(str, Enum):
     ALL = "all"  # All evidence in group must be satisfied
     ANY = "any"  # At least one evidence in group must be satisfied
     AT_LEAST = "at_least"  # At least N evidence must be satisfied
+
+
+@dataclass(frozen=True)
+class SessionEvidenceState:
+    """Session-local evidence state from answered concept checks (Phase 4A)
+
+    Stores temporary evidence updates in-memory, not persisted to GraphState.
+    Enables check answers to inform subsequent reasoning without modifying permanent knowledge.
+    """
+    node_id: str
+    polarity: EvidencePolarity
+    confidence: float
+    source_check_id: str
+    source_answer: str  # YES, NO, UNCERTAIN
+    updated_iteration: int
+    previous_polarity: Optional[EvidencePolarity] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

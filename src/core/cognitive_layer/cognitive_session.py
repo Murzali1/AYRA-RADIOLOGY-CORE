@@ -48,6 +48,10 @@ from .contradiction_detector import ContradictionDetector
 from .check_generator import CheckGenerator
 from .pattern_engine import PatternEngine
 from .concept_engine import ConceptEngine
+from .concept_contradiction_detector import (
+    ConceptContradictionDetector,
+    ConceptContradictionDetectorConfig,
+)
 
 
 class CognitiveSession:
@@ -119,6 +123,10 @@ class CognitiveSession:
         concept_config = ConceptEngineConfig()
         self.concept_engine = ConceptEngine(concept_config)
         self.concept_evaluations: Dict[str, ConceptEvaluation] = {}
+
+        # Concept contradiction detector (Phase 3B: session-local)
+        detector_config = ConceptContradictionDetectorConfig()
+        self.concept_contradiction_detector = ConceptContradictionDetector(detector_config)
 
         # Concept reasoning storage (Phase 3B: session-local, not shared)
         self.concept_contradictions: Dict[str, DetectedContradiction] = {}
@@ -799,6 +807,45 @@ class CognitiveSession:
             Dictionary mapping preview IDs to CheckEffectPreview objects
         """
         return dict(self.concept_effect_previews)
+
+    def detect_concept_contradictions(self) -> Dict[str, DetectedContradiction]:
+        """
+        Detect contradictions within and between concept evaluations.
+
+        Uses current concept_evaluations, pattern_evaluations, node_states, and context_facts.
+        Updates concept_contradictions storage.
+
+        Returns:
+            Dictionary mapping contradiction IDs to DetectedContradiction objects (read-only copy)
+        """
+        if not self.concept_evaluations:
+            # No evaluations yet - return empty result
+            self.concept_contradictions.clear()
+            return {}
+
+        # Gather concept definitions
+        concept_defs = {}
+        for concept_id in self.concept_evaluations.keys():
+            concept = self.concept_engine.get_concept(concept_id)
+            if concept:
+                concept_defs[concept_id] = concept
+
+        # Detect contradictions
+        contradictions = self.concept_contradiction_detector.detect_concept_contradictions(
+            concept_evaluations=self.concept_evaluations,
+            concept_definitions=concept_defs,
+            node_states=self.activations,
+            pattern_evaluations=self.pattern_evaluations,
+            context_facts=[],  # Context facts not yet integrated
+            iteration=self.iteration,
+        )
+
+        # Update storage, replacing old contradictions with new ones
+        self.concept_contradictions.clear()
+        for contradiction in contradictions:
+            self.concept_contradictions[contradiction.id] = contradiction
+
+        return dict(self.concept_contradictions)
 
     def reset(self):
         """Clear all session state"""

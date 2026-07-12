@@ -59,6 +59,9 @@ from .types import (
     HypothesisStatus,
     HypothesisEngineConfig,
     HypothesisEvaluation,
+    DifferentialRankingConfig,
+    DifferentialCandidate,
+    DifferentialEvaluation,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -154,6 +157,7 @@ class CognitiveSession:
 
         # Hypothesis engine (Phase 5A: HYPOTHESIS Layer)
         self.hypothesis_engine_config = HypothesisEngineConfig()
+        self.differential_ranking_config = DifferentialRankingConfig()
 
         # Concept contradiction detector (Phase 3B: session-local)
         detector_config = ConceptContradictionDetectorConfig()
@@ -201,6 +205,9 @@ class CognitiveSession:
 
         # Hypothesis evaluations (Phase 5A Part 1)
         self.hypothesis_evaluations: Dict[str, HypothesisEvaluation] = {}
+
+        # Differential evaluation (Phase 5A Part 2)
+        self.differential_evaluation: Optional[DifferentialEvaluation] = None
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2423,6 +2430,10 @@ class CognitiveSession:
         """Get safe copy of hypothesis evaluations (Phase 5A Part 1)."""
         return dict(self.hypothesis_evaluations)
 
+    def get_differential_evaluation(self) -> Optional[DifferentialEvaluation]:
+        """Get differential evaluation (Phase 5A Part 2)."""
+        return self.differential_evaluation
+
     def run_one_reactive_reasoning_step(
         self,
         check_id: Optional[str] = None,
@@ -2796,6 +2807,131 @@ class CognitiveSession:
                     },
                 )
                 self.history.record_activation_event(f"_hypothesis_leading_{hyp_id}", evidence)
+
+    def build_differential(
+        self,
+        hypothesis_ids: Optional[List[str]] = None,
+    ) -> DifferentialEvaluation:
+        """Build ranked differential from hypothesis evaluations (Phase 5A Part 2)
+
+        Transforms session-local HypothesisEvaluations into transparent ranked list.
+        Does NOT finalize diagnosis or generate reports.
+
+        Precondition: hypothesis_evaluations must already be populated.
+
+        Args:
+            hypothesis_ids: Optional list to filter candidates, or None (use all)
+
+        Returns:
+            DifferentialEvaluation with ranked candidates
+
+        Raises:
+            ValueError: If hypothesis_evaluations are empty
+        """
+        if not self.hypothesis_evaluations:
+            raise ValueError("Cannot build differential: hypothesis_evaluations empty")
+
+        # Filter if specific IDs requested
+        if hypothesis_ids:
+            evals_to_rank = {
+                hid: self.hypothesis_evaluations[hid]
+                for hid in hypothesis_ids
+                if hid in self.hypothesis_evaluations
+            }
+        else:
+            evals_to_rank = self.hypothesis_evaluations
+
+        if not evals_to_rank:
+            raise ValueError("No hypothesis evaluations found for requested IDs")
+
+        # Use DifferentialRanker
+        from .differential_ranker import DifferentialRanker
+
+        ranker = DifferentialRanker(self.differential_ranking_config)
+
+        # Get active contradictions
+        active_contradictions = {
+            c_id: {"related_ids": ()}
+            for c_id, c in self.concept_contradictions.items()
+            if c.status == ContradictionStatus.ACTIVE
+        }
+
+        # Build differential
+        differential = ranker.build_differential(
+            hypothesis_evaluations=evals_to_rank,
+            active_contradictions=active_contradictions,
+            current_iteration=self.iteration,
+        )
+
+        # Store result
+        self.differential_evaluation = differential
+
+        # Record event
+        evidence = ActivationEvidence(
+            edge_id="differential:evaluated",
+            reason=f"Differential built with {len(differential.candidates)} candidates",
+            iteration=self.iteration,
+            event_type=ActivationEventType.DIFFERENTIAL_EVALUATED,
+            contribution=differential.confidence_in_ranking,
+            metadata={
+                "candidate_count": len(differential.candidates),
+                "leading_hypothesis_id": differential.leading_hypothesis_id,
+                "competing_count": len(differential.competing_hypothesis_ids),
+                "ranking_is_stable": differential.ranking_is_stable,
+                "ready_for_summary": differential.ready_for_summary,
+                "reasoning_level": "differential",
+            },
+        )
+        self.history.record_activation_event("_differential_evaluated", evidence)
+
+        # Record competition if detected
+        if differential.competing_hypothesis_ids:
+            evidence = ActivationEvidence(
+                edge_id="differential:competition",
+                reason=f"Competition: {len(differential.competing_hypothesis_ids)} candidates",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIFFERENTIAL_COMPETITION_DETECTED,
+                contribution=0.5,
+                metadata={
+                    "competing_hypothesis_ids": list(differential.competing_hypothesis_ids),
+                    "ranking_is_stable": differential.ranking_is_stable,
+                    "reasoning_level": "differential",
+                },
+            )
+            self.history.record_activation_event("_differential_competition", evidence)
+
+        # Record leading selection if determined
+        if differential.leading_hypothesis_id:
+            evidence = ActivationEvidence(
+                edge_id=f"differential:leading:{differential.leading_hypothesis_id}",
+                reason=f"Leading: {differential.leading_hypothesis_id}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIFFERENTIAL_LEADING_IDENTIFIED,
+                contribution=differential.confidence_in_ranking,
+                metadata={
+                    "leading_hypothesis_id": differential.leading_hypothesis_id,
+                    "reasoning_level": "differential",
+                },
+            )
+            self.history.record_activation_event("_differential_leading", evidence)
+
+        # Record not ready if applicable
+        if not differential.ready_for_summary:
+            evidence = ActivationEvidence(
+                edge_id="differential:not_ready",
+                reason="Differential not ready for summary",
+                iteration=self.iteration,
+                event_type=ActivationEventType.DIFFERENTIAL_NOT_READY,
+                contribution=0.0,
+                metadata={
+                    "ranking_is_stable": differential.ranking_is_stable,
+                    "unresolved_contradictions": len(differential.unresolved_contradiction_ids),
+                    "reasoning_level": "differential",
+                },
+            )
+            self.history.record_activation_event("_differential_not_ready", evidence)
+
+        return differential
 
     def refresh_concept_contradictions_after_reevaluation(
         self,
@@ -3562,6 +3698,8 @@ class CognitiveSession:
         self.reasoning_decision = None
         # Clear hypothesis evaluations (Phase 5A Part 1)
         self.hypothesis_evaluations.clear()
+        # Clear differential evaluation (Phase 5A Part 2)
+        self.differential_evaluation = None
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

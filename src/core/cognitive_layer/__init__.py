@@ -85,6 +85,9 @@ from .types import (
     HypothesisStatus,
     HypothesisEngineConfig,
     HypothesisEvaluation,
+    DifferentialRankingConfig,
+    DifferentialCandidate,
+    DifferentialEvaluation,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -182,6 +185,10 @@ __all__ = [
     "HypothesisStatus",
     "HypothesisEngineConfig",
     "HypothesisEvaluation",
+    # Differential ranking (Phase 5A Part 2)
+    "DifferentialRankingConfig",
+    "DifferentialCandidate",
+    "DifferentialEvaluation",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

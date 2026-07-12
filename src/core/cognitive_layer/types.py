@@ -137,6 +137,10 @@ class ActivationEventType(str, Enum):
     HYPOTHESIS_STATUS_CHANGED = "HYPOTHESIS_STATUS_CHANGED"
     HYPOTHESIS_LEADING_SELECTED = "HYPOTHESIS_LEADING_SELECTED"
     HYPOTHESIS_COMPETITION_DETECTED = "HYPOTHESIS_COMPETITION_DETECTED"
+    DIFFERENTIAL_EVALUATED = "DIFFERENTIAL_EVALUATED"
+    DIFFERENTIAL_LEADING_IDENTIFIED = "DIFFERENTIAL_LEADING_IDENTIFIED"
+    DIFFERENTIAL_COMPETITION_DETECTED = "DIFFERENTIAL_COMPETITION_DETECTED"
+    DIFFERENTIAL_NOT_READY = "DIFFERENTIAL_NOT_READY"
 
 
 class SessionState(str, Enum):
@@ -1814,6 +1818,96 @@ class HypothesisEvaluation:
     required_evidence_missing: Tuple[str, ...] = ()
 
     source_contributions: Dict[str, float] = field(default_factory=dict)
+
+    evaluated_iteration: int = 0
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class DifferentialRankingConfig:
+    """Configuration for differential ranking (Phase 5A Part 2)
+
+    Weights and thresholds for ranking hypotheses into differential diagnosis.
+    """
+    # Weighting
+    activation_weight: float = 0.5
+    confidence_weight: float = 0.5
+
+    # Penalties
+    contradiction_penalty: float = 0.2
+    missing_required_penalty: float = 0.15
+
+    # Ranking thresholds
+    leading_margin_threshold: float = 0.1
+    stable_ranking_margin: float = 0.1
+    minimum_candidate_activation: float = 0.15
+    minimum_candidate_confidence: float = 0.1
+
+    # List limits
+    maximum_candidates: int = 10
+
+    # Summary readiness
+    maximum_unresolved_contradictions_for_summary: int = 2
+    minimum_leading_confidence: float = 0.6
+
+    # Clamping
+    clamp_min: float = 0.0
+    clamp_max: float = 1.0
+
+    deterministic: bool = True
+
+
+@dataclass(frozen=True)
+class DifferentialCandidate:
+    """Ranked differential diagnosis candidate (Phase 5A Part 2)
+
+    Immutable representation of one hypothesis in ranked differential list.
+    """
+    hypothesis_id: str
+    rank: int
+    activation: float
+    confidence: float
+    status: HypothesisStatus
+
+    combined_score: float
+
+    supporting_concept_ids: Tuple[str, ...] = ()
+    supporting_pattern_ids: Tuple[str, ...] = ()
+    supporting_feature_ids: Tuple[str, ...] = ()
+    supporting_context_ids: Tuple[str, ...] = ()
+
+    conflicting_evidence_ids: Tuple[str, ...] = ()
+    required_evidence_missing: Tuple[str, ...] = ()
+    active_contradiction_ids: Tuple[str, ...] = ()
+
+    arguments_for: Tuple[str, ...] = ()
+    arguments_against: Tuple[str, ...] = ()
+    uncertainty_reasons: Tuple[str, ...] = ()
+
+    explanation: str = ""
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DifferentialEvaluation:
+    """Ranked differential diagnosis evaluation (Phase 5A Part 2)
+
+    Immutable result of ranking hypotheses into structured differential list.
+    Does NOT represent final diagnosis - only evaluation of current evidence.
+    """
+    candidates: Tuple[DifferentialCandidate, ...]
+
+    leading_hypothesis_id: Optional[str]
+    competing_hypothesis_ids: Tuple[str, ...]
+
+    confidence_in_ranking: float
+    ranking_is_stable: bool
+
+    unresolved_contradiction_ids: Tuple[str, ...] = ()
+    missing_critical_evidence_ids: Tuple[str, ...] = ()
+
+    ready_for_summary: bool = False
 
     evaluated_iteration: int = 0
     explanation: str = ""

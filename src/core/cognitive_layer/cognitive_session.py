@@ -56,6 +56,9 @@ from .types import (
     ReasoningDecisionType,
     ReasoningDecisionConfig,
     ReasoningDecision,
+    HypothesisStatus,
+    HypothesisEngineConfig,
+    HypothesisEvaluation,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -149,6 +152,9 @@ class CognitiveSession:
         self.concept_engine = ConceptEngine(concept_config)
         self.concept_evaluations: Dict[str, ConceptEvaluation] = {}
 
+        # Hypothesis engine (Phase 5A: HYPOTHESIS Layer)
+        self.hypothesis_engine_config = HypothesisEngineConfig()
+
         # Concept contradiction detector (Phase 3B: session-local)
         detector_config = ConceptContradictionDetectorConfig()
         self.concept_contradiction_detector = ConceptContradictionDetector(detector_config)
@@ -192,6 +198,9 @@ class CognitiveSession:
 
         # Reasoning decision (Phase 4C Part 2)
         self.reasoning_decision: Optional['ReasoningDecision'] = None
+
+        # Hypothesis evaluations (Phase 5A Part 1)
+        self.hypothesis_evaluations: Dict[str, HypothesisEvaluation] = {}
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2410,6 +2419,10 @@ class CognitiveSession:
         """Get safe copy of reasoning decision (Phase 4C Part 2)."""
         return self.reasoning_decision
 
+    def get_hypothesis_evaluations(self) -> Dict[str, HypothesisEvaluation]:
+        """Get safe copy of hypothesis evaluations (Phase 5A Part 1)."""
+        return dict(self.hypothesis_evaluations)
+
     def run_one_reactive_reasoning_step(
         self,
         check_id: Optional[str] = None,
@@ -2589,6 +2602,200 @@ class CognitiveSession:
         )
 
         return result
+
+    def evaluate_hypotheses(
+        self,
+        hypothesis_ids: Optional[List[str]] = None,
+        force: bool = False,
+    ) -> Dict[str, HypothesisEvaluation]:
+        """Evaluate hypotheses from active concepts, patterns, and features (Phase 5A Part 1)
+
+        Assesses each hypothesis based on supporting and conflicting evidence from current
+        session state. Does NOT finalize diagnoses or generate reports.
+
+        Precondition: By default, only allows evaluation if reasoning_decision == READY_FOR_HYPOTHESES.
+        Use force=True for testing and manual debugging.
+
+        Args:
+            hypothesis_ids: Specific hypothesis IDs to evaluate, or None (all in graph)
+            force: If True, bypass gate check (testing only)
+
+        Returns:
+            Dict mapping hypothesis_id to HypothesisEvaluation
+
+        Raises:
+            ValueError: If gate check fails and force=False
+        """
+        # Gate check
+        if not force:
+            if self.reasoning_decision is None:
+                raise ValueError(
+                    "Cannot evaluate hypotheses: reasoning_decision not yet evaluated. "
+                    "Run evaluate_reasoning_state() first."
+                )
+            if self.reasoning_decision.decision != ReasoningDecisionType.READY_FOR_HYPOTHESES:
+                raise ValueError(
+                    f"Cannot evaluate hypotheses: reasoning gate is {self.reasoning_decision.decision.value}, "
+                    f"not READY_FOR_HYPOTHESES. Use force=True for testing."
+                )
+
+        # Get hypothesis IDs from graph if not provided
+        if hypothesis_ids is None:
+            # Try to get from graph_state if available
+            hypothesis_ids = []
+            if hasattr(self, 'knowledge_nodes'):
+                for node_id, node in self.knowledge_nodes.items():
+                    if node.type == NodeType.HYPOTHESIS or node.type == NodeType.DIAGNOSIS:
+                        hypothesis_ids.append(node_id)
+
+        if not hypothesis_ids:
+            return {}
+
+        # Use HypothesisEngine to evaluate
+        from .hypothesis_engine import HypothesisEngine
+
+        engine = HypothesisEngine()
+
+        # Get graph edges from knowledge graph if available
+        graph_edges = []
+        if hasattr(self, '_graph_edges'):
+            graph_edges = self._graph_edges
+
+        # Prepare graph_state-like object
+        class GraphStateLike:
+            def __init__(self, knowledge_nodes):
+                self.knowledge_nodes = knowledge_nodes
+
+            def get_activation(self, node_id):
+                # Return activation from effective evidence if available
+                # Otherwise 0
+                return 0.0
+
+        graph_state_like = GraphStateLike(self.knowledge_nodes)
+
+        # Get active contradictions
+        active_contradictions = {
+            c_id: {"related_ids": (c.left_entity_id, c.right_entity_id)}
+            for c_id, c in self.concept_contradictions.items()
+            if c.status == ContradictionStatus.ACTIVE
+        }
+
+        # Evaluate
+        results = engine.evaluate_hypotheses(
+            hypothesis_ids=hypothesis_ids,
+            concept_evaluations=self.concept_evaluations,
+            pattern_evaluations=self.pattern_evaluations,
+            active_contradictions=active_contradictions,
+            graph_edges=graph_edges,
+            graph_state=graph_state_like,
+            session_history=self.history,
+            current_iteration=self.iteration,
+        )
+
+        # Store results
+        for hyp_id, evaluation in results.items():
+            self.hypothesis_evaluations[hyp_id] = evaluation
+
+            # Record event
+            evidence = ActivationEvidence(
+                edge_id=f"hypothesis:{hyp_id}:evaluated",
+                reason=f"Hypothesis evaluated: {evaluation.explanation}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.HYPOTHESIS_EVALUATED,
+                contribution=evaluation.activation,
+                metadata={
+                    "hypothesis_id": hyp_id,
+                    "activation": evaluation.activation,
+                    "confidence": evaluation.confidence,
+                    "status": evaluation.status.value,
+                    "supporting_features": len(evaluation.supporting_feature_ids),
+                    "conflicting_evidence": len(evaluation.conflicting_evidence_ids),
+                    "reasoning_level": "hypothesis",
+                },
+            )
+            self.history.record_activation_event(f"_hypothesis_{hyp_id}", evidence)
+
+        # Detect leading hypothesis and competition
+        if results:
+            self._detect_hypothesis_competition(results)
+
+        return results
+
+    def _detect_hypothesis_competition(self, evaluations: Dict[str, HypothesisEvaluation]) -> None:
+        """Detect and record hypothesis competition."""
+        if not evaluations:
+            return
+
+        # Sort by activation
+        sorted_hyps = sorted(
+            evaluations.items(),
+            key=lambda x: x[1].activation,
+            reverse=True
+        )
+
+        if len(sorted_hyps) < 2:
+            # Single hypothesis - mark as leading if sufficient confidence
+            hyp_id, eval = sorted_hyps[0]
+            if eval.confidence >= self.hypothesis_engine_config.minimum_confidence_for_leading:
+                # Record leading event
+                evidence = ActivationEvidence(
+                    edge_id=f"hypothesis:{hyp_id}:leading",
+                    reason=f"Hypothesis {hyp_id} selected as leading",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.HYPOTHESIS_LEADING_SELECTED,
+                    contribution=eval.activation,
+                    metadata={
+                        "hypothesis_id": hyp_id,
+                        "activation": eval.activation,
+                        "confidence": eval.confidence,
+                        "reasoning_level": "hypothesis",
+                    },
+                )
+                self.history.record_activation_event(f"_hypothesis_leading_{hyp_id}", evidence)
+            return
+
+        # Multiple hypotheses - check for competition
+        top_activation = sorted_hyps[0][1].activation
+        second_activation = sorted_hyps[1][1].activation
+        margin = top_activation - second_activation
+
+        if margin < self.hypothesis_engine_config.leading_margin_threshold:
+            # Competition detected
+            evidence = ActivationEvidence(
+                edge_id=f"hypothesis:competition",
+                reason=f"Hypothesis competition: margin={margin:.3f}",
+                iteration=self.iteration,
+                event_type=ActivationEventType.HYPOTHESIS_COMPETITION_DETECTED,
+                contribution=0.5,
+                metadata={
+                    "top_hypothesis": sorted_hyps[0][0],
+                    "second_hypothesis": sorted_hyps[1][0],
+                    "top_activation": top_activation,
+                    "second_activation": second_activation,
+                    "margin": margin,
+                    "reasoning_level": "hypothesis",
+                },
+            )
+            self.history.record_activation_event("_hypothesis_competition", evidence)
+        else:
+            # Clear winner
+            hyp_id, eval = sorted_hyps[0]
+            if eval.confidence >= self.hypothesis_engine_config.minimum_confidence_for_leading:
+                evidence = ActivationEvidence(
+                    edge_id=f"hypothesis:{hyp_id}:leading",
+                    reason=f"Hypothesis {hyp_id} selected as leading",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.HYPOTHESIS_LEADING_SELECTED,
+                    contribution=eval.activation,
+                    metadata={
+                        "hypothesis_id": hyp_id,
+                        "activation": eval.activation,
+                        "confidence": eval.confidence,
+                        "margin": margin,
+                        "reasoning_level": "hypothesis",
+                    },
+                )
+                self.history.record_activation_event(f"_hypothesis_leading_{hyp_id}", evidence)
 
     def refresh_concept_contradictions_after_reevaluation(
         self,
@@ -3353,6 +3560,8 @@ class CognitiveSession:
         self.reactive_reasoning_step_results.clear()
         # Clear reasoning decision (Phase 4C Part 2)
         self.reasoning_decision = None
+        # Clear hypothesis evaluations (Phase 5A Part 1)
+        self.hypothesis_evaluations.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()

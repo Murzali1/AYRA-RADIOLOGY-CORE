@@ -132,6 +132,11 @@ class ActivationEventType(str, Enum):
     REASONING_CONTINUE_QUESTIONING = "REASONING_CONTINUE_QUESTIONING"
     REASONING_READY_FOR_HYPOTHESES = "REASONING_READY_FOR_HYPOTHESES"
     REASONING_INSUFFICIENT_DATA = "REASONING_INSUFFICIENT_DATA"
+    HYPOTHESIS_EVALUATED = "HYPOTHESIS_EVALUATED"
+    HYPOTHESIS_ACTIVATION_CHANGED = "HYPOTHESIS_ACTIVATION_CHANGED"
+    HYPOTHESIS_STATUS_CHANGED = "HYPOTHESIS_STATUS_CHANGED"
+    HYPOTHESIS_LEADING_SELECTED = "HYPOTHESIS_LEADING_SELECTED"
+    HYPOTHESIS_COMPETITION_DETECTED = "HYPOTHESIS_COMPETITION_DETECTED"
 
 
 class SessionState(str, Enum):
@@ -1736,4 +1741,80 @@ class ReasoningDecision:
     recommended_next_check_id: Optional[str]
     recommended_next_focus: Optional[str]
     iteration: int
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+class HypothesisStatus(str, Enum):
+    """Status of hypothesis evaluation (Phase 5A Part 1)"""
+    INACTIVE = "inactive"
+    INSUFFICIENT_DATA = "insufficient_data"
+    PARTIAL = "partial"
+    POSSIBLE = "possible"
+    PROBABLE = "probable"
+    LEADING = "leading"
+    CONFLICTED = "conflicted"
+
+
+@dataclass
+class HypothesisEngineConfig:
+    """Configuration for hypothesis evaluation (Phase 5A Part 1)
+
+    Thresholds and weights for evaluating hypotheses from concepts, patterns, and features.
+    """
+    # Contribution weights
+    concept_support_weight: float = 0.35
+    pattern_support_weight: float = 0.35
+    feature_support_weight: float = 0.20
+    context_support_weight: float = 0.10
+
+    # Penalty weights
+    conflict_penalty: float = 0.25
+    missing_required_penalty: float = 0.15
+    critical_contradiction_penalty: float = 0.40
+
+    # Activation thresholds for status classification
+    activation_threshold_inactive: float = 0.1
+    activation_threshold_insufficient: float = 0.2
+    activation_threshold_partial: float = 0.35
+    activation_threshold_possible: float = 0.5
+    activation_threshold_probable: float = 0.65
+    activation_threshold_leading: float = 0.75
+
+    # Confidence thresholds
+    minimum_confidence_for_leading: float = 0.6
+    confidence_conflict_reduction: float = 0.3
+
+    # Competition detection
+    leading_margin_threshold: float = 0.1
+
+    # Clamping
+    clamp_min: float = 0.0
+    clamp_max: float = 1.0
+
+    deterministic: bool = True
+
+
+@dataclass(frozen=True)
+class HypothesisEvaluation:
+    """Session-local evaluation of a hypothesis (Phase 5A Part 1)
+
+    Immutable result of hypothesis assessment based on current session evidence.
+    """
+    hypothesis_id: str
+    activation: float
+    confidence: float
+    status: HypothesisStatus
+
+    supporting_concept_ids: Tuple[str, ...] = ()
+    supporting_pattern_ids: Tuple[str, ...] = ()
+    supporting_feature_ids: Tuple[str, ...] = ()
+    supporting_context_ids: Tuple[str, ...] = ()
+
+    conflicting_evidence_ids: Tuple[str, ...] = ()
+    required_evidence_missing: Tuple[str, ...] = ()
+
+    source_contributions: Dict[str, float] = field(default_factory=dict)
+
+    evaluated_iteration: int = 0
+    explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)

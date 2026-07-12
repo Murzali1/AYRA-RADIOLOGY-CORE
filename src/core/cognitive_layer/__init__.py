@@ -82,6 +82,9 @@ from .types import (
     ReasoningDecisionType,
     ReasoningDecisionConfig,
     ReasoningDecision,
+    HypothesisStatus,
+    HypothesisEngineConfig,
+    HypothesisEvaluation,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -175,6 +178,10 @@ __all__ = [
     "ReasoningDecisionType",
     "ReasoningDecisionConfig",
     "ReasoningDecision",
+    # Hypothesis evaluation (Phase 5A Part 1)
+    "HypothesisStatus",
+    "HypothesisEngineConfig",
+    "HypothesisEvaluation",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

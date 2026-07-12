@@ -110,6 +110,9 @@ class ActivationEventType(str, Enum):
     CONCEPT_REEVALUATED = "CONCEPT_REEVALUATED"
     CONCEPT_ACTIVATION_CHANGED = "CONCEPT_ACTIVATION_CHANGED"
     CONCEPT_STATUS_CHANGED = "CONCEPT_STATUS_CHANGED"
+    CONCEPT_CONTRADICTIONS_REFRESHED = "CONCEPT_CONTRADICTIONS_REFRESHED"
+    CONCEPT_CONTRADICTION_APPEARED = "CONCEPT_CONTRADICTION_APPEARED"
+    CONCEPT_CONTRADICTION_CLEARED = "CONCEPT_CONTRADICTION_CLEARED"
 
 
 class SessionState(str, Enum):
@@ -1146,6 +1149,23 @@ class SessionEvidenceState:
     source_answer: str  # YES, NO, UNCERTAIN
     updated_iteration: int
     previous_polarity: Optional[EvidencePolarity] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ConceptContradictionRefreshResult:
+    """Result of refreshing concept contradictions after re-evaluation (Phase 4A Part 3)
+
+    Compares contradiction state before and after concept re-evaluation.
+    """
+    previous_contradiction_ids: Tuple[str, ...] = ()
+    current_contradiction_ids: Tuple[str, ...] = ()
+    new_contradiction_ids: Tuple[str, ...] = ()
+    resolved_contradiction_ids: Tuple[str, ...] = ()
+    persistent_contradiction_ids: Tuple[str, ...] = ()
+    changed_concept_ids: Tuple[str, ...] = ()
+    refreshed_iteration: int = 0
+    explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 

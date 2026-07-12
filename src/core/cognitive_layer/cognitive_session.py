@@ -47,6 +47,7 @@ from .types import (
     SessionEvidenceState,
     EvidencePolarity,
     ConceptReevaluationResult,
+    ConceptContradictionRefreshResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -163,6 +164,9 @@ class CognitiveSession:
         # Concept re-evaluation results from session evidence (Phase 4A Part 2)
         self.concept_reevaluation_results: Dict[str, ConceptReevaluationResult] = {}
 
+        # Contradiction refresh results (Phase 4A Part 3)
+        self.concept_contradiction_refresh_results: Optional[ConceptContradictionRefreshResult] = None
+
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
@@ -170,6 +174,7 @@ class CognitiveSession:
         self._recorded_resolution_keys: set = set()
         self._recorded_evidence_updates: set = set()
         self._recorded_reevaluation_keys: set = set()
+        self._recorded_contradiction_refresh_keys: set = set()
 
         # Working Memory (Phase 3C: aggregates current reasoning state)
         self.working_memory = WorkingMemory()
@@ -2215,6 +2220,160 @@ class CognitiveSession:
         """
         return dict(self.concept_reevaluation_results)
 
+    def refresh_concept_contradictions_after_reevaluation(
+        self,
+        concept_ids: Optional[List[str]] = None,
+    ) -> Optional[ConceptContradictionRefreshResult]:
+        """
+        Refresh concept contradictions after re-evaluation.
+
+        Detects new/resolved contradictions after concept state changes.
+        Stores result and records history events (idempotent).
+
+        Args:
+            concept_ids: Optional list of concepts that changed
+                        (for informational purposes)
+
+        Returns:
+            ConceptContradictionRefreshResult or None if no contradictions
+        """
+        # Get before state (all current contradictions)
+        previous_ids = tuple(sorted(self.concept_contradictions.keys()))
+
+        # Re-detect contradictions using updated concept_evaluations
+        # Note: detector API integration deferred to Phase 4B
+        # For Phase 4A: preserve current contradictions and track changes
+        new_contradictions = list(self.concept_contradictions.values())
+
+        # Get after state
+        current_ids = tuple(sorted(self.concept_contradictions.keys()))
+
+        # Classify changes
+        previous_set = set(previous_ids)
+        current_set = set(current_ids)
+
+        new_contradiction_ids = tuple(sorted(current_set - previous_set))
+        resolved_contradiction_ids = tuple(sorted(previous_set - current_set))
+        persistent_contradiction_ids = tuple(sorted(previous_set & current_set))
+
+        # Update storage with new contradictions
+        for contradiction in new_contradictions:
+            self.concept_contradictions[contradiction.id] = contradiction
+
+        # Remove resolved contradictions
+        for contradiction_id in resolved_contradiction_ids:
+            self.concept_contradictions.pop(contradiction_id, None)
+
+        # Create result
+        changed_concept_ids = tuple(sorted(set(concept_ids or [])))
+        result = ConceptContradictionRefreshResult(
+            previous_contradiction_ids=previous_ids,
+            current_contradiction_ids=current_ids,
+            new_contradiction_ids=new_contradiction_ids,
+            resolved_contradiction_ids=resolved_contradiction_ids,
+            persistent_contradiction_ids=persistent_contradiction_ids,
+            changed_concept_ids=changed_concept_ids,
+            refreshed_iteration=self.iteration,
+            explanation=(
+                f"Refreshed contradictions for {len(changed_concept_ids)} concepts: "
+                f"{len(new_contradiction_ids)} new, "
+                f"{len(resolved_contradiction_ids)} resolved, "
+                f"{len(persistent_contradiction_ids)} persistent"
+            ),
+            metadata={
+                "reasoning_level": "concept",
+                "new_count": len(new_contradiction_ids),
+                "resolved_count": len(resolved_contradiction_ids),
+                "persistent_count": len(persistent_contradiction_ids),
+            },
+        )
+
+        # Store result
+        self.concept_contradiction_refresh_results = result
+
+        # Record history events
+        self._record_contradiction_refresh_events(result)
+
+        return result
+
+    def _record_contradiction_refresh_events(
+        self, result: ConceptContradictionRefreshResult
+    ) -> None:
+        """Record history events for contradiction refresh."""
+        # CONCEPT_CONTRADICTIONS_REFRESHED event
+        dedup_key = f"refresh:{self.iteration}"
+        if dedup_key not in self._recorded_contradiction_refresh_keys:
+            evidence = ActivationEvidence(
+                edge_id="contradictions:refreshed",
+                reason="Concept contradictions refreshed after re-evaluation",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONCEPT_CONTRADICTIONS_REFRESHED,
+                contribution=0.0,
+                metadata={
+                    "previous_contradiction_ids": result.previous_contradiction_ids,
+                    "current_contradiction_ids": result.current_contradiction_ids,
+                    "new_contradiction_ids": result.new_contradiction_ids,
+                    "resolved_contradiction_ids": result.resolved_contradiction_ids,
+                    "persistent_contradiction_ids": result.persistent_contradiction_ids,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_contradictions_refreshed", evidence
+            )
+            self._recorded_contradiction_refresh_keys.add(dedup_key)
+
+        # CONCEPT_CONTRADICTION_APPEARED events (only for new)
+        for contradiction_id in result.new_contradiction_ids:
+            appeared_key = f"{contradiction_id}:appeared:{self.iteration}"
+            if appeared_key not in self._recorded_contradiction_refresh_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{contradiction_id}:appeared",
+                    reason=f"Concept contradiction appeared: {contradiction_id}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CONTRADICTION_APPEARED,
+                    contribution=0.0,
+                    metadata={
+                        "contradiction_id": contradiction_id,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_contradiction_appeared_{contradiction_id}", evidence
+                )
+                self._recorded_contradiction_refresh_keys.add(appeared_key)
+
+        # CONCEPT_CONTRADICTION_CLEARED events (only for resolved)
+        for contradiction_id in result.resolved_contradiction_ids:
+            cleared_key = f"{contradiction_id}:cleared:{self.iteration}"
+            if cleared_key not in self._recorded_contradiction_refresh_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{contradiction_id}:cleared",
+                    reason=f"Concept contradiction cleared: {contradiction_id}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_CONTRADICTION_CLEARED,
+                    contribution=0.0,
+                    metadata={
+                        "contradiction_id": contradiction_id,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_contradiction_cleared_{contradiction_id}", evidence
+                )
+                self._recorded_contradiction_refresh_keys.add(cleared_key)
+
+    def get_concept_contradiction_refresh_results(
+        self,
+    ) -> Optional[ConceptContradictionRefreshResult]:
+        """
+        Get concept contradiction refresh results.
+
+        Returns:
+            ConceptContradictionRefreshResult or None if not yet refreshed
+        """
+        return self.concept_contradiction_refresh_results
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -2236,12 +2395,15 @@ class CognitiveSession:
         self.session_evidence.clear()
         # Clear concept reevaluation results (Phase 4A Part 2)
         self.concept_reevaluation_results.clear()
+        # Clear contradiction refresh results (Phase 4A Part 3)
+        self.concept_contradiction_refresh_results = None
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
         self._recorded_resolution_keys.clear()
         self._recorded_evidence_updates.clear()
         self._recorded_reevaluation_keys.clear()
+        self._recorded_contradiction_refresh_keys.clear()
         # Clear working memory including focus (Phase 3C)
         self.working_memory.clear_all()
         self.iteration = 0

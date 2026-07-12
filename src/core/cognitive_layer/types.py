@@ -107,6 +107,9 @@ class ActivationEventType(str, Enum):
     CONCEPT_EFFECT_PREVIEWED = "CONCEPT_EFFECT_PREVIEWED"
     CONCEPT_RESOLUTION_EVALUATED = "CONCEPT_RESOLUTION_EVALUATED"
     SESSION_EVIDENCE_UPDATED = "SESSION_EVIDENCE_UPDATED"
+    CONCEPT_REEVALUATED = "CONCEPT_REEVALUATED"
+    CONCEPT_ACTIVATION_CHANGED = "CONCEPT_ACTIVATION_CHANGED"
+    CONCEPT_STATUS_CHANGED = "CONCEPT_STATUS_CHANGED"
 
 
 class SessionState(str, Enum):
@@ -1143,6 +1146,25 @@ class SessionEvidenceState:
     source_answer: str  # YES, NO, UNCERTAIN
     updated_iteration: int
     previous_polarity: Optional[EvidencePolarity] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class ConceptReevaluationResult:
+    """Result of re-evaluating a concept from session evidence (Phase 4A Part 2)
+
+    Compares concept state before and after applying session evidence.
+    """
+    concept_id: str
+    previous_evaluation: Optional["ConceptEvaluation"]
+    new_evaluation: "ConceptEvaluation"
+    activation_delta: float
+    confidence_delta: float
+    previous_status: Optional[str]
+    new_status: str
+    changed_evidence_ids: Tuple[str, ...] = ()
+    reevaluated_iteration: int = 0
+    explanation: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 

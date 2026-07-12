@@ -46,6 +46,7 @@ from .types import (
     ConceptEvaluation,
     SessionEvidenceState,
     EvidencePolarity,
+    ConceptReevaluationResult,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -159,12 +160,16 @@ class CognitiveSession:
         # Session-local evidence from answered checks (Phase 4A: Reactive Mode)
         self.session_evidence: Dict[str, SessionEvidenceState] = {}
 
+        # Concept re-evaluation results from session evidence (Phase 4A Part 2)
+        self.concept_reevaluation_results: Dict[str, ConceptReevaluationResult] = {}
+
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
         self._recorded_check_ids: set = set()
         self._recorded_preview_keys: set = set()
         self._recorded_resolution_keys: set = set()
         self._recorded_evidence_updates: set = set()
+        self._recorded_reevaluation_keys: set = set()
 
         # Working Memory (Phase 3C: aggregates current reasoning state)
         self.working_memory = WorkingMemory()
@@ -1951,6 +1956,265 @@ class CognitiveSession:
         """
         return dict(self.session_evidence)
 
+    def reevaluate_concepts_from_session_evidence(
+        self,
+        concept_ids: Optional[List[str]] = None,
+    ) -> Dict[str, ConceptReevaluationResult]:
+        """
+        Re-evaluate concepts based on session evidence without changing GraphState.
+
+        Applies session evidence on top of current state and re-evaluates affected concepts.
+        Compares before/after states and stores results.
+
+        Args:
+            concept_ids: Optional list of specific concepts to evaluate
+                        (if None, determines affected concepts automatically)
+
+        Returns:
+            Dictionary of concept_id → ConceptReevaluationResult
+        """
+        from dataclasses import replace as dataclass_replace
+
+        results: Dict[str, ConceptReevaluationResult] = {}
+
+        # Determine which concepts to re-evaluate
+        if concept_ids:
+            target_concepts = concept_ids
+        else:
+            # Determine affected concepts from dependency lookup
+            target_concepts = self._get_affected_concepts_for_session_evidence()
+
+        # Re-evaluate each target concept
+        for concept_id in target_concepts:
+            concept_def = self.concept_engine.get_concept(concept_id)
+            if concept_def is None:
+                continue
+
+            # Get before state
+            previous_evaluation = self.concept_evaluations.get(concept_id)
+
+            # Create modified inputs with session evidence overlay
+            modified_activations = self._create_modified_activations_with_evidence()
+
+            # Re-evaluate concept with modified inputs
+            new_evaluation = self.concept_engine.evaluate_concept(
+                concept_id,
+                pattern_evaluations=self.pattern_evaluations,
+                node_states=modified_activations,
+                context_facts=(),
+            )
+
+            if new_evaluation is None:
+                continue
+
+            # Compare before/after
+            if previous_evaluation is None:
+                previous_activation = 0.0
+                previous_confidence = 0.0
+                previous_status = None
+            else:
+                previous_activation = previous_evaluation.activation
+                previous_confidence = previous_evaluation.confidence
+                previous_status = previous_evaluation.status.value if previous_evaluation.status else None
+
+            activation_delta = new_evaluation.activation - previous_activation
+            confidence_delta = new_evaluation.confidence - previous_confidence
+
+            # Get changed evidence IDs
+            changed_evidence_ids = self._get_changed_evidence_for_concept(concept_id)
+
+            # Create result
+            result = ConceptReevaluationResult(
+                concept_id=concept_id,
+                previous_evaluation=previous_evaluation,
+                new_evaluation=new_evaluation,
+                activation_delta=activation_delta,
+                confidence_delta=confidence_delta,
+                previous_status=previous_status,
+                new_status=new_evaluation.status.value if new_evaluation.status else "UNKNOWN",
+                changed_evidence_ids=tuple(changed_evidence_ids),
+                reevaluated_iteration=self.iteration,
+                explanation=f"Re-evaluated from {len(changed_evidence_ids)} changed evidence nodes",
+                metadata={
+                    "reasoning_level": "concept",
+                    "evidence_count": len(changed_evidence_ids),
+                    "status_changed": previous_status != (new_evaluation.status.value if new_evaluation.status else "UNKNOWN"),
+                },
+            )
+
+            # Store result
+            self.concept_reevaluation_results[concept_id] = result
+            results[concept_id] = result
+
+            # Update session concept evaluation
+            self.concept_evaluations[concept_id] = new_evaluation
+
+            # Record history events
+            self._record_reevaluation_events(result)
+
+        return results
+
+    def _create_modified_activations_with_evidence(self) -> Dict[str, NodeActivationState]:
+        """
+        Create temporary copy of activations with session evidence overlaid.
+
+        For each SessionEvidenceState:
+        - FEATURE PRESENT → activation = confidence, polarity = PRESENT
+        - FEATURE ABSENT → confirmed absence
+        - FEATURE UNKNOWN → no positive support
+        - CONTEXT same treatment
+        """
+        # Copy current activations
+        modified = dict(self.activations)
+
+        # Overlay session evidence
+        for node_id, evidence_state in self.session_evidence.items():
+            if node_id not in self.knowledge_nodes:
+                continue
+
+            # Create or update activation based on evidence
+            if evidence_state.polarity == EvidencePolarity.PRESENT:
+                # Positive evidence: set activation from confidence
+                modified[node_id] = NodeActivationState(
+                    node_id=node_id,
+                    activation=evidence_state.confidence,
+                    previous_activation=self.activations.get(node_id, NodeActivationState(node_id=node_id)).activation,
+                    confidence=evidence_state.confidence,
+                    attention=0.0,
+                    iteration=self.iteration,
+                    last_updated=self.iteration,
+                    delta=evidence_state.confidence,
+                )
+            elif evidence_state.polarity == EvidencePolarity.ABSENT:
+                # Negative evidence: set low activation
+                modified[node_id] = NodeActivationState(
+                    node_id=node_id,
+                    activation=0.0,
+                    previous_activation=self.activations.get(node_id, NodeActivationState(node_id=node_id)).activation,
+                    confidence=evidence_state.confidence,
+                    attention=0.0,
+                    iteration=self.iteration,
+                    last_updated=self.iteration,
+                    delta=-0.1,
+                )
+            elif evidence_state.polarity == EvidencePolarity.UNKNOWN:
+                # Unknown: no positive support, treat as incomplete data
+                modified[node_id] = NodeActivationState(
+                    node_id=node_id,
+                    activation=0.0,
+                    previous_activation=self.activations.get(node_id, NodeActivationState(node_id=node_id)).activation,
+                    confidence=0.0,
+                    attention=0.0,
+                    iteration=self.iteration,
+                    last_updated=self.iteration,
+                    delta=0.0,
+                )
+
+        return modified
+
+    def _get_affected_concepts_for_session_evidence(self) -> List[str]:
+        """
+        Determine which concepts are affected by session evidence.
+
+        Returns all embedded concepts if dependency lookup is complex.
+        """
+        # For Phase 4A: Return all concept_ids
+        # (full dependency lookup deferred to Phase 4B)
+        return list(self.concept_engine.concepts.keys())
+
+    def _get_changed_evidence_for_concept(self, concept_id: str) -> List[str]:
+        """
+        Get list of evidence nodes that changed for this concept.
+
+        Returns all session_evidence node_ids as changed (simplified for Phase 4A).
+        Full dependency lookup deferred to Phase 4B.
+        """
+        # Technical debt: Full dependency lookup not yet implemented
+        # For now, return all session evidence node IDs
+        return list(self.session_evidence.keys())
+
+    def _record_reevaluation_events(self, result: ConceptReevaluationResult) -> None:
+        """Record history events for concept re-evaluation."""
+        # CONCEPT_REEVALUATED event
+        dedup_key = f"{result.concept_id}:reevaluated:{self.iteration}"
+        if dedup_key not in self._recorded_reevaluation_keys:
+            evidence = ActivationEvidence(
+                edge_id=f"{result.concept_id}:reevaluated",
+                reason=f"Concept re-evaluated from session evidence",
+                iteration=self.iteration,
+                event_type=ActivationEventType.CONCEPT_REEVALUATED,
+                contribution=result.new_evaluation.activation,
+                metadata={
+                    "concept_id": result.concept_id,
+                    "changed_evidence_ids": result.changed_evidence_ids,
+                    "previous_activation": result.new_evaluation.activation - result.activation_delta,
+                    "new_activation": result.new_evaluation.activation,
+                    "activation_delta": result.activation_delta,
+                    "previous_confidence": result.new_evaluation.confidence - result.confidence_delta,
+                    "new_confidence": result.new_evaluation.confidence,
+                    "confidence_delta": result.confidence_delta,
+                    "reasoning_level": "concept",
+                },
+            )
+            self.history.record_activation_event(
+                f"_concept_reevaluated_{result.concept_id}", evidence
+            )
+            self._recorded_reevaluation_keys.add(dedup_key)
+
+        # CONCEPT_ACTIVATION_CHANGED event (only if activation changed)
+        if abs(result.activation_delta) > 0.001:
+            activation_key = f"{result.concept_id}:activation:{self.iteration}"
+            if activation_key not in self._recorded_reevaluation_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{result.concept_id}:activation_changed",
+                    reason=f"Concept activation changed from session evidence",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_ACTIVATION_CHANGED,
+                    contribution=result.activation_delta,
+                    metadata={
+                        "concept_id": result.concept_id,
+                        "previous_activation": result.new_evaluation.activation - result.activation_delta,
+                        "new_activation": result.new_evaluation.activation,
+                        "activation_delta": result.activation_delta,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_activation_changed_{result.concept_id}", evidence
+                )
+                self._recorded_reevaluation_keys.add(activation_key)
+
+        # CONCEPT_STATUS_CHANGED event (only if status changed)
+        if result.previous_status != result.new_status:
+            status_key = f"{result.concept_id}:status:{self.iteration}"
+            if status_key not in self._recorded_reevaluation_keys:
+                evidence = ActivationEvidence(
+                    edge_id=f"{result.concept_id}:status_changed",
+                    reason=f"Concept status changed: {result.previous_status} → {result.new_status}",
+                    iteration=self.iteration,
+                    event_type=ActivationEventType.CONCEPT_STATUS_CHANGED,
+                    contribution=result.new_evaluation.activation,
+                    metadata={
+                        "concept_id": result.concept_id,
+                        "previous_status": result.previous_status,
+                        "new_status": result.new_status,
+                        "reasoning_level": "concept",
+                    },
+                )
+                self.history.record_activation_event(
+                    f"_status_changed_{result.concept_id}", evidence
+                )
+                self._recorded_reevaluation_keys.add(status_key)
+
+    def get_concept_reevaluation_results(self) -> Dict[str, ConceptReevaluationResult]:
+        """
+        Get safe copy of concept reevaluation results.
+
+        Returns:
+            Dictionary copy of concept_reevaluation_results
+        """
+        return dict(self.concept_reevaluation_results)
+
     def reset(self):
         """Clear all session state"""
         self.activations.clear()
@@ -1970,11 +2234,14 @@ class CognitiveSession:
         self.concept_resolution_evaluations.clear()
         # Clear session evidence (Phase 4A)
         self.session_evidence.clear()
+        # Clear concept reevaluation results (Phase 4A Part 2)
+        self.concept_reevaluation_results.clear()
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
         self._recorded_resolution_keys.clear()
         self._recorded_evidence_updates.clear()
+        self._recorded_reevaluation_keys.clear()
         # Clear working memory including focus (Phase 3C)
         self.working_memory.clear_all()
         self.iteration = 0

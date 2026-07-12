@@ -71,6 +71,7 @@ from .types import (
     ContradictionReport,
     ContradictionDetectorConfig,
     SessionEvidenceState,
+    ConceptReevaluationResult,
 )
 from .cognitive_session import CognitiveSession
 from .activation_history import ActivationHistory
@@ -149,6 +150,7 @@ __all__ = [
     "ConceptEngineConfig",
     # Session evidence (Phase 4A)
     "SessionEvidenceState",
+    "ConceptReevaluationResult",
     # Classes
     "CognitiveSession",
     "ActivationHistory",

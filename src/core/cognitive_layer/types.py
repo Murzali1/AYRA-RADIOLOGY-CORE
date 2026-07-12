@@ -128,6 +128,10 @@ class ActivationEventType(str, Enum):
     REACTIVE_REASONING_STEP_STARTED = "REACTIVE_REASONING_STEP_STARTED"
     REACTIVE_REASONING_STEP_COMPLETED = "REACTIVE_REASONING_STEP_COMPLETED"
     REACTIVE_REASONING_STEP_FAILED = "REACTIVE_REASONING_STEP_FAILED"
+    REASONING_DECISION_EVALUATED = "REASONING_DECISION_EVALUATED"
+    REASONING_CONTINUE_QUESTIONING = "REASONING_CONTINUE_QUESTIONING"
+    REASONING_READY_FOR_HYPOTHESES = "REASONING_READY_FOR_HYPOTHESES"
+    REASONING_INSUFFICIENT_DATA = "REASONING_INSUFFICIENT_DATA"
 
 
 class SessionState(str, Enum):
@@ -1680,3 +1684,56 @@ class ConceptEngineConfig:
         "insufficient_data": 0.0,
         "inactive": 0.0,
     })
+
+
+class ReasoningDecisionType(str, Enum):
+    """Types of reasoning decisions (Phase 4C Part 2)"""
+    CONTINUE_QUESTIONING = "continue_questioning"
+    READY_FOR_HYPOTHESES = "ready_for_hypotheses"
+    INSUFFICIENT_DATA = "insufficient_data"
+
+
+@dataclass
+class ReasoningDecisionConfig:
+    """Configuration for reasoning decision gate (Phase 4C Part 2)
+
+    Thresholds for determining when to continue questioning or proceed to hypotheses.
+    """
+    # Concept confidence thresholds
+    minimum_concept_confidence: float = 0.4
+    minimum_active_concepts: int = 1
+    high_confidence_threshold: float = 0.7
+
+    # Contradiction/Check thresholds
+    maximum_allowed_active_contradictions: int = 5
+    minimum_pending_checks: int = 1
+
+    # Information gain estimation
+    minimum_estimated_information_gain: float = 0.1
+
+    # Decision logic
+    allow_ready_with_uncertain_concepts: bool = False
+    allow_insufficient_data_with_pending_checks: bool = False
+
+    deterministic: bool = True
+
+
+@dataclass(frozen=True)
+class ReasoningDecision:
+    """Immutable decision from reasoning state evaluation (Phase 4C Part 2)
+
+    Represents the system's decision to continue questioning or proceed to hypotheses,
+    with detailed reasoning and metadata for traceability.
+    """
+    decision: ReasoningDecisionType
+    reason: str
+    confidence: float
+    active_contradictions: int
+    pending_checks: int
+    active_concepts: int
+    high_confidence_concepts: int
+    estimated_information_gain: float
+    recommended_next_check_id: Optional[str]
+    recommended_next_focus: Optional[str]
+    iteration: int
+    metadata: Dict[str, Any] = field(default_factory=dict)

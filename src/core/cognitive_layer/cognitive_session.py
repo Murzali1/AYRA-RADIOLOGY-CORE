@@ -53,6 +53,9 @@ from .types import (
     EffectiveEvidenceSource,
     PatternReevaluationResult,
     ReactiveReasoningStepResult,
+    ReasoningDecisionType,
+    ReasoningDecisionConfig,
+    ReasoningDecision,
 )
 from .activation_history import ActivationHistory
 from .context_engine import ContextEngine
@@ -186,6 +189,9 @@ class CognitiveSession:
 
         # Reactive reasoning step results (Phase 4C Part 1)
         self.reactive_reasoning_step_results: Dict[str, ReactiveReasoningStepResult] = {}
+
+        # Reasoning decision (Phase 4C Part 2)
+        self.reasoning_decision: Optional['ReasoningDecision'] = None
 
         # Track recorded events to avoid duplicates
         self._recorded_contradiction_ids: set = set()
@@ -2400,6 +2406,10 @@ class CognitiveSession:
         """Get safe copy of reactive reasoning step results (Phase 4C Part 1)."""
         return dict(self.reactive_reasoning_step_results)
 
+    def get_reasoning_decision(self) -> Optional['ReasoningDecision']:
+        """Get safe copy of reasoning decision (Phase 4C Part 2)."""
+        return self.reasoning_decision
+
     def run_one_reactive_reasoning_step(
         self,
         check_id: Optional[str] = None,
@@ -2418,6 +2428,167 @@ class CognitiveSession:
         from .reactive_step import run_one_reactive_reasoning_step as _run_step
 
         return _run_step(self, check_id)
+
+    def evaluate_reasoning_state(
+        self,
+        config: Optional[ReasoningDecisionConfig] = None,
+    ) -> ReasoningDecision:
+        """Evaluate whether to continue questioning or proceed to hypotheses (Phase 4C Part 2)
+
+        Analyzes current reasoning state and determines if enough information has been gathered
+        to proceed with generating diagnostic hypotheses, or if more questions are needed.
+
+        This method is observe-only: it does not modify any session state.
+
+        Args:
+            config: ReasoningDecisionConfig with thresholds, or None (uses defaults)
+
+        Returns:
+            ReasoningDecision with decision type and detailed reasoning
+        """
+        cfg = config or ReasoningDecisionConfig()
+
+        # Get current state
+        active_contradictions = len([c for c in self.concept_contradictions.values()
+                                    if c.status == ContradictionStatus.ACTIVE])
+        pending_checks = len([ch for ch in self.concept_checks.values()
+                             if ch.status == CheckStatus.PROPOSED])
+        active_concepts = len([ce for ce in self.concept_evaluations.values()
+                              if ce and ce.activation > 0.0])
+        high_confidence_concepts = len([ce for ce in self.concept_evaluations.values()
+                                       if ce and ce.activation >= cfg.high_confidence_threshold])
+
+        # Estimate information gain from pending checks
+        estimated_information_gain = 0.0
+        if pending_checks > 0:
+            estimated_information_gain = min(0.5, pending_checks * 0.1)
+
+        # Determine decision using simple transparent rules
+        decision_type = ReasoningDecisionType.CONTINUE_QUESTIONING
+        reason = ""
+        confidence = 0.5
+
+        # Rule 1: If ACTIVE contradictions exist, must continue questioning
+        if active_contradictions > 0:
+            decision_type = ReasoningDecisionType.CONTINUE_QUESTIONING
+            reason = f"Active contradictions detected ({active_contradictions}). " \
+                     f"Must continue questioning to resolve."
+            confidence = 0.9
+
+        # Rule 2: If pending checks exist, should continue questioning
+        elif pending_checks >= cfg.minimum_pending_checks:
+            decision_type = ReasoningDecisionType.CONTINUE_QUESTIONING
+            reason = f"Pending checks available ({pending_checks}). " \
+                     f"Continuing to gather information."
+            confidence = 0.85
+
+        # Rule 3: No contradictions, no pending checks, have active concepts with high confidence
+        elif (active_contradictions == 0 and pending_checks == 0 and
+              active_concepts >= cfg.minimum_active_concepts and
+              high_confidence_concepts > 0):
+            decision_type = ReasoningDecisionType.READY_FOR_HYPOTHESES
+            reason = f"No active contradictions, no pending checks. " \
+                     f"{active_concepts} active concepts with {high_confidence_concepts} high-confidence. " \
+                     f"Ready to generate hypotheses."
+            confidence = 0.85
+
+        # Rule 4: Insufficient data - too few active concepts
+        elif active_concepts < cfg.minimum_active_concepts:
+            decision_type = ReasoningDecisionType.INSUFFICIENT_DATA
+            reason = f"Insufficient data: only {active_concepts} active concepts. " \
+                     f"Minimum required: {cfg.minimum_active_concepts}. " \
+                     f"Need more focused questioning."
+            confidence = 0.75
+
+        # Rule 5: Insufficient data - active concepts but none with high confidence
+        elif high_confidence_concepts == 0 and active_concepts > 0:
+            decision_type = ReasoningDecisionType.INSUFFICIENT_DATA
+            reason = f"Insufficient confidence: {active_concepts} concepts active but none above " \
+                     f"confidence threshold {cfg.high_confidence_threshold}. Need more confirmatory evidence."
+            confidence = 0.7
+
+        # Rule 6: No active concepts and no pending checks - insufficient data
+        elif active_concepts == 0:
+            decision_type = ReasoningDecisionType.INSUFFICIENT_DATA
+            reason = f"Insufficient data: no active concepts. Need more investigation to identify patterns."
+            confidence = 0.7
+
+        # Determine recommended next check
+        recommended_next_check_id = None
+        recommended_next_focus = None
+
+        if decision_type == ReasoningDecisionType.CONTINUE_QUESTIONING:
+            # Try to get next check from current focus or selection
+            current_focus = self.get_current_focus()
+            if current_focus:
+                recommended_next_focus = current_focus.focus_id
+
+            # Try to select next check if not already focused
+            if not recommended_next_check_id and self.concept_checks:
+                next_check = self.select_next_concept_check()
+                if next_check:
+                    recommended_next_check_id = next_check.id
+                    if not recommended_next_focus:
+                        recommended_next_focus = next_check.id
+
+        # Create immutable result
+        result = ReasoningDecision(
+            decision=decision_type,
+            reason=reason,
+            confidence=confidence,
+            active_contradictions=active_contradictions,
+            pending_checks=pending_checks,
+            active_concepts=active_concepts,
+            high_confidence_concepts=high_confidence_concepts,
+            estimated_information_gain=estimated_information_gain,
+            recommended_next_check_id=recommended_next_check_id,
+            recommended_next_focus=recommended_next_focus,
+            iteration=self.iteration,
+            metadata={
+                "decision_type": decision_type.value,
+                "reasoning_level": "executive",
+                "decision_confidence": confidence,
+                "active_contradictions": active_contradictions,
+                "pending_checks": pending_checks,
+                "active_concepts": active_concepts,
+                "high_confidence_concepts": high_confidence_concepts,
+            },
+        )
+
+        # Store result
+        self.reasoning_decision = result
+
+        # Record event
+        event_type = {
+            ReasoningDecisionType.CONTINUE_QUESTIONING: ActivationEventType.REASONING_CONTINUE_QUESTIONING,
+            ReasoningDecisionType.READY_FOR_HYPOTHESES: ActivationEventType.REASONING_READY_FOR_HYPOTHESES,
+            ReasoningDecisionType.INSUFFICIENT_DATA: ActivationEventType.REASONING_INSUFFICIENT_DATA,
+        }.get(decision_type, ActivationEventType.REASONING_DECISION_EVALUATED)
+
+        evidence = ActivationEvidence(
+            edge_id=f"reasoning:decision:{decision_type.value}",
+            reason=reason,
+            iteration=self.iteration,
+            event_type=event_type,
+            contribution=confidence,
+            metadata={
+                "decision": decision_type.value,
+                "reason": reason,
+                "confidence": confidence,
+                "active_contradictions": active_contradictions,
+                "pending_checks": pending_checks,
+                "active_concepts": active_concepts,
+                "high_confidence_concepts": high_confidence_concepts,
+                "estimated_information_gain": estimated_information_gain,
+                "recommended_next_check_id": recommended_next_check_id,
+                "reasoning_level": "executive",
+            },
+        )
+        self.history.record_activation_event(
+            f"_reasoning_decision_{self.iteration}", evidence
+        )
+
+        return result
 
     def refresh_concept_contradictions_after_reevaluation(
         self,
@@ -3180,6 +3351,8 @@ class CognitiveSession:
         self._recorded_pattern_reevaluation_keys.clear()
         # Clear reactive reasoning step results (Phase 4C Part 1)
         self.reactive_reasoning_step_results.clear()
+        # Clear reasoning decision (Phase 4C Part 2)
+        self.reasoning_decision = None
         self._recorded_contradiction_ids.clear()
         self._recorded_check_ids.clear()
         self._recorded_preview_keys.clear()
